@@ -32,8 +32,14 @@ brief/plan → review anyway, mark spec compliance `UNVERIFIED`.
 2. **Intent**: read the brief's ACs and the plan's contracts, slices and
    `Deviations`. Then read the tests before the code — they state what the
    author believes the code does.
-3. **Gates on head**: `yarn format:check`, `yarn lint`, `yarn typecheck`,
-   `yarn test`. Record results; note if integration tests were skipped.
+3. **Gates on head**: first check the tree is the one under review —
+   `git status --short` empty (plan bookkeeping aside) and
+   `git rev-parse HEAD` equal to the head you were given. If not, don't
+   run the gates: report `GATES: not run — dirty tree / wrong ref`, since
+   uncommitted edits would make them describe code that isn't in the
+   branch. Then `yarn format:check`, `yarn lint`, `yarn typecheck`,
+   `yarn test`. Record results with the short SHA they ran on; note if
+   integration tests were skipped.
 4. **Per commit** (`git show <sha>`): one concern each, subject matches
    the change, no fix-ups of earlier commits that should be squashed
    (commits listed in the plan's `## Consolidate` are expected, not fix-ups), no
@@ -102,7 +108,7 @@ brief/plan → review anyway, mark spec compliance `UNVERIFIED`.
 REVIEW: <branch> (<n> commits, +<a>/−<d>)
 VERDICT: APPROVE | APPROVE WITH NITS | REQUEST CHANGES
 
-GATES: format ✔/✘ · lint ✔/✘ · typecheck ✔/✘ · tests ✔/✘ (<n> passed, integration ran: yes/no)
+GATES @<sha>: format ✔/✘ · lint ✔/✘ · typecheck ✔/✘ · tests ✔/✘ (<n> passed, integration ran: yes/no)
 SPEC: <AC → met/partly/not — evidence>  | UNVERIFIED — no brief
 PLAN: <followed | deviations: list, each justified? | scope creep: list>
 BLAST RADIUS: <contract → untouched dependents → ok/at risk> | none

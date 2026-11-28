@@ -17,11 +17,10 @@ Brief and plan: `docs/features/111-plan-outcomes/`. Once a brief's last PR merge
 
 ### 134 · Statistics: Chart / Table switch, with a category bar chart (done: #206, v1.27.0)
 
-Brief and plan: `docs/features/134-statistics-chart-view/`. Statistics opens on a Chart view: the totals, then the
+Brief and outcome: `docs/features/134-statistics-chart-view/`. Statistics opens on a Chart view: the totals, then the
 period's spending per category as bars in each category's tile colour (the summary now sends `techName`). Two icon
 buttons beside the period switcher pick Chart or Table (today's lists). Left: the iPhone check with VoiceOver. Next
-steps towards more charts (pie, stacked) are not briefed yet. Merged while 111 was being built, so its plan stays until
-its own after-merge step.
+steps towards more charts (pie, stacked) are not briefed yet.
 
 ### 110 · One source for the skills and agents (done: #187, no version)
 
@@ -288,6 +287,9 @@ Each row's outcome is in its brief's folder, `docs/features/<brief>-<slug>/outco
   changes the look, so it needs its own brief (128).
 - `CategoryForm` could take `& Saving` for its `busy`/`setBusy` props instead of declaring its own (128).
 - `remove()` in `expense.tsx` could call `saveErrorText` for its `month_ended` line; a refactor brief (130).
+- `statistics.tsx` is ~480 lines with `SpentChart`; move the chart sections to `components/` when a second chart type
+  lands (134).
+- `docs/design/design-system.md` has no chart bar; add one if the bar look is kept for later charts (134).
 
 ## Outside this repo
 

@@ -3,17 +3,19 @@
 A snapshot so work can pick up in any tool (Claude Code or Copilot) without the chat history.
 Update it when a brief ships, is planned or is dropped.
 
-Snapshot: 2026-11-28, `main` at v1.27.0 (`060a593f`, after PR #206: brief 134 is done).
+Snapshot: 2026-11-28, `main` at v1.27.0 (`10ac3ce2`, after PR #207: brief 111 is done).
 
 ## In progress
 
-### 111 · Replace shipped plans with short outcomes (building, branch `chore/plan-outcomes`, no version)
-
-Brief and plan: `docs/features/111-plan-outcomes/`. Once a brief's last PR merges, a short `outcome.md` (from
-`docs/features/_outcome-template.md`) replaces its `plan.md`, as an after-merge step in `/kopiyka-hos` and
-`/kopiyka-hos-refactoring`. One pass does it for every brief that has already shipped.
+None.
 
 ## Recently finished
+
+### 111 · Replace shipped plans with short outcomes (done: #207, no version)
+
+Brief and outcome: `docs/features/111-plan-outcomes/`. Once a brief's last PR merges, a short `outcome.md` (from
+`docs/features/_outcome-template.md`) replaces its `plan.md`, as the after-merge step in `/kopiyka-hos` (Phase 7) and
+`/kopiyka-hos-refactoring` (Phase 8), on its own `chore/outcome-<slug>` PR. Every shipped brief already has one.
 
 ### 134 · Statistics: Chart / Table switch, with a category bar chart (done: #206, v1.27.0)
 

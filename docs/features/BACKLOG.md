@@ -3,13 +3,20 @@
 A snapshot so work can pick up in any tool (Claude Code or Copilot) without the chat history.
 Update it when a brief ships, is planned or is dropped.
 
-Snapshot: 2026-11-28, `main` at v1.27.0 (`10ac3ce2`, after PR #207: brief 111 is done).
+Snapshot: 2026-11-29, `main` at v1.27.1 (`15efa6cc`, after PR #211: brief 135 is done).
 
 ## In progress
 
 None.
 
 ## Recently finished
+
+### 135 · Drop the four notion\_\* tables (done: #211, v1.27.1)
+
+Brief and outcome: `docs/features/135-drop-notion-tables/`. Migration 020 drops `notion_counted_expenses`,
+`notion_total_adds`, `notion_grocery_rows` and `notion_syncs`, children first, with `IF EXISTS`; nothing had read them
+since brief 109. Dropped outright, with no dump first (user, 2026-11-29). Left: the droplet's row counts before the
+deploy, and a check after it.
 
 ### 111 · Replace shipped plans with short outcomes (done: #207, no version)
 
@@ -195,8 +202,6 @@ Each row's outcome is in its brief's folder, `docs/features/<brief>-<slug>/outco
 
 ### Named in earlier briefs and plans as "its own brief"
 
-- **Drop the four `notion_*` tables** (`notion_grocery_rows`, `notion_syncs`, `notion_total_adds`,
-  `notion_counted_expenses`) once brief 109's release has run fine (109, Out of scope).
 - **One modal-form kit** for `income-item.tsx`, `category-form.tsx` and `actual-end.tsx` (102 follow-up): roadmap R12,
   brief 128 (`ModalFormScreen`), done (#200).
 - **Statistics' category list follows the member's order** as a tie-break, if wanted (092 follow-up).
@@ -208,6 +213,8 @@ Each row's outcome is in its brief's folder, `docs/features/<brief>-<slug>/outco
 
 ### Small follow-ups (no brief needed until one is picked)
 
+- Production: count the four `notion_*` tables' rows on the droplet before deploying v1.27.1, note them on #211, and
+  check after the deploy that the tables are gone and the app loads (135).
 - The expense form's Back stays enabled while a save is in flight; pressing it during an edit's save may go back
   twice when the save ends (read in the code, not reproduced). Pass `disabled` up as the other forms do (104e).
 - `find-short-names.sh` misses a typed single-letter parameter on a line of its own, such as `  q: Db |`. Could also

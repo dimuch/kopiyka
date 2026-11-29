@@ -46,16 +46,16 @@ Base), so it runs on the new schema. The brief also calls it a patch.
 
 ## Slices
 
-- [ ] 0. Bump version to 1.27.1
+- [x] 0. Bump version to 1.27.1
   - Files: package.json, apps/mobile/app.json
   - Change: set both to 1.27.1
-- [ ] 1. Let the old-schema test helper stop at any migration (~10 lines)
+- [x] 1. Let the old-schema test helper stop at any migration (~10 lines)
   - Files: apps/api/test/migrations.int.test.ts
   - Change: `oldSchema(last)` copies `(await readdir(MIGRATIONS_DIR)).filter(f => f.endsWith('.sql')).sort()` up to
     and including `last`, in place of the fixed 001–008 list. This matches `runMigrations`' own listing. The JSDoc
     stays. For today's callers (`last` ≤ 008) it copies the same files.
   - Tests: the existing 003, 007, 008 and 009 cases pass unchanged (they are the evidence the helper behaves as before).
-- [ ] 2. Drop the four notion tables Notion's sync and import left (~80 lines)
+- [x] 2. Drop the four notion tables Notion's sync and import left (~80 lines)
   - Files: apps/api/migrations/020_drop_notion_tables.sql (new), apps/api/test/migrations.int.test.ts
   - Change: the migration above, and a `describe.skipIf(!(await testDbReachable()))('020_drop_notion_tables (MySQL)')`
     block with a small `notionTables()` query (`SHOW TABLES LIKE 'notion\_%'`, names only).
@@ -119,7 +119,11 @@ None found.
 
 ## Deviations
 
-<filled by the developer during build>
+- Slice 2's third case seeds a half-dropped state (`notion_syncs` back, the other three gone, no 020 row) instead of
+  "all gone", per the skeptic's suggestion and conventions §6. Its pattern is `'notion%'`, not `'notion\\_%'`, so lint
+  sees no useless escape.
+- Checked that the tests catch a broken migration: a no-op 020 fails all three cases, and 020 without `IF EXISTS`
+  fails the crash case.
 
 ## Consolidate
 

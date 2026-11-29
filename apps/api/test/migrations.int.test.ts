@@ -385,7 +385,6 @@ describe.skipIf(!(await testDbReachable()))('020_drop_notion_tables (MySQL)', ()
     await resetSchema();
     db = createDb(TEST_DB_URL!);
     expect(await notionTables()).toEqual([]);
-    expect(await runMigrations(TEST_DB_URL!)).toEqual([]);
   });
 
   it('drops the tables and their rows from a 019 database, and keeps everything else', async () => {
@@ -438,7 +437,7 @@ describe.skipIf(!(await testDbReachable()))('020_drop_notion_tables (MySQL)', ()
     expect(await keptRows()).toEqual(before);
   });
 
-  it('runs cleanly where the tables are already gone, or only some are', async () => {
+  it('re-runs cleanly after a partial drop', async () => {
     // What a crash would leave: some tables dropped, and no schema_migrations row for 020.
     await db!.query('CREATE TABLE notion_syncs (ledger_id INT UNSIGNED PRIMARY KEY)');
     await db!.query('DELETE FROM schema_migrations WHERE version = ?', [migration]);

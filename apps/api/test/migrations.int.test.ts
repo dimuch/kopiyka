@@ -15,6 +15,7 @@ import { DEFAULT_CATEGORIES } from '../src/defaultCategories.js';
 import { MIGRATIONS_DIR, runMigrations } from '../src/migrate.js';
 import {
   authHeader,
+  makeUser,
   offlineRates,
   resetSchema,
   TEST_DB_URL,
@@ -350,5 +351,99 @@ describe.skipIf(!(await testDbReachable()))('009_category_month_names (MySQL)', 
     expect(seeded).toHaveLength(15);
     expect(new Set(seeded.map((r) => `${r.list_month}/${r.deleted_at}`))).toEqual(new Set(['2026-11-01/null']));
     expect(seeded.map((r) => r.display_name)).toEqual(DEFAULT_CATEGORIES.map((c) => c.displayName));
+  });
+});
+
+describe.skipIf(!(await testDbReachable()))('020_drop_notion_tables (MySQL)', () => {
+  const config = testConfig();
+  const migration = '020_drop_notion_tables.sql';
+  const keptTables = ['expenses', 'categories', 'ledgers', 'income_items', 'month_balances'];
+  let dir: string | undefined;
+  let db: Db | undefined;
+
+  afterAll(async () => {
+    await db?.end();
+    if (dir) await rm(dir, { recursive: true, force: true });
+  });
+
+  async function notionTables(): Promise<string[]> {
+    const [tables] = await db!.query<RowDataPacket[]>("SHOW TABLES LIKE 'notion%'");
+    return tables.map((table) => Object.values(table)[0] as string);
+  }
+
+  /** Every row of each kept table, in primary-key order. */
+  async function keptRows(): Promise<Record<string, RowDataPacket[]>> {
+    const snapshot: Record<string, RowDataPacket[]> = {};
+    for (const table of keptTables) {
+      const [rows] = await db!.query<RowDataPacket[]>(`SELECT * FROM ${table} ORDER BY 1, 2`);
+      snapshot[table] = rows;
+    }
+    return snapshot;
+  }
+
+  it('leaves a fresh database with no notion tables', async () => {
+    await resetSchema();
+    db = createDb(TEST_DB_URL!);
+    expect(await notionTables()).toEqual([]);
+    expect(await runMigrations(TEST_DB_URL!)).toEqual([]);
+  });
+
+  it('drops the tables and their rows from a 019 database, and keeps everything else', async () => {
+    dir = await oldSchema('019_category_icons.sql');
+    const owner = await makeUser(db!, config, 'ivanka');
+    const [[groceries]] = await db!.query<RowDataPacket[]>(
+      "SELECT category_id FROM categories WHERE ledger_id = ? AND tech_name = 'groceries'",
+      [owner.ledgerId],
+    );
+    const categoryId = groceries!.category_id as number;
+    const [grocery] = await db!.query<ResultSetHeader>(
+      "INSERT INTO expenses (category_id, expense_date, name, amount_eur, created_by) VALUES (?, '2026-10-01', 'Lidl', 12.5, ?)",
+      [categoryId, owner.userId],
+    );
+    const [counted] = await db!.query<ResultSetHeader>(
+      "INSERT INTO expenses (category_id, expense_date, name, amount_eur, created_by) VALUES (?, '2026-10-02', 'Billa', 7, ?)",
+      [categoryId, owner.userId],
+    );
+    await db!.query(
+      "INSERT INTO income_items (ledger_id, income_month, title, amount_eur, created_by) VALUES (?, '2026-10-01', 'Salary', 3000, ?)",
+      [owner.ledgerId, owner.userId],
+    );
+    await db!.query(
+      "INSERT INTO month_balances (ledger_id, balance_month, opening_eur, closing_eur) VALUES (?, '2026-10-01', 100, 80)",
+      [owner.ledgerId],
+    );
+    const pageId = 'a'.repeat(32);
+    await db!.query('INSERT INTO notion_syncs (ledger_id, last_synced_at) VALUES (?, NOW())', [owner.ledgerId]);
+    await db!.query(
+      "INSERT INTO notion_grocery_rows (expense_id, notion_page_id, sent_name, sent_amount_eur, sent_date) VALUES (?, ?, 'Lidl', 12.5, '2026-10-01')",
+      [grocery.insertId, pageId],
+    );
+    const [add] = await db!.query<ResultSetHeader>(
+      "INSERT INTO notion_total_adds (category_id, add_month, notion_page_id, base_amount, expected_amount) VALUES (?, '2026-10-01', ?, 0, 7)",
+      [categoryId, pageId],
+    );
+    await db!.query('INSERT INTO notion_counted_expenses (expense_id, add_id) VALUES (?, ?)', [
+      counted.insertId,
+      add.insertId,
+    ]);
+    expect(await notionTables()).toHaveLength(4);
+    const before = await keptRows();
+    expect(before.expenses).toHaveLength(2);
+
+    await copyFile(join(MIGRATIONS_DIR, migration), join(dir, migration));
+    expect(await runMigrations(TEST_DB_URL!, dir)).toEqual([migration]);
+    expect(await runMigrations(TEST_DB_URL!, dir)).toEqual([]);
+
+    expect(await notionTables()).toEqual([]);
+    expect(await keptRows()).toEqual(before);
+  });
+
+  it('runs cleanly where the tables are already gone, or only some are', async () => {
+    // What a crash would leave: some tables dropped, and no schema_migrations row for 020.
+    await db!.query('CREATE TABLE notion_syncs (ledger_id INT UNSIGNED PRIMARY KEY)');
+    await db!.query('DELETE FROM schema_migrations WHERE version = ?', [migration]);
+
+    expect(await runMigrations(TEST_DB_URL!, dir)).toEqual([migration]);
+    expect(await notionTables()).toEqual([]);
   });
 });

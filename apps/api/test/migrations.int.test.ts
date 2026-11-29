@@ -1,4 +1,4 @@
-import { copyFile, mkdtemp, rm } from 'node:fs/promises';
+import { copyFile, mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
@@ -26,16 +26,9 @@ import {
 /** Resets the test DB to the schema after migrations 001…`last`, copied to a temp dir that is returned. */
 async function oldSchema(last: string): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), 'kopiyka-migrations-'));
-  for (const file of [
-    '001_initial.sql',
-    '002_exchange_rates.sql',
-    '003_category_soft_delete.sql',
-    '004_notion_grocery_rows.sql',
-    '005_notion_sync.sql',
-    '006_notion_totals.sql',
-    '007_category_months.sql',
-    '008_months_stand_alone.sql',
-  ]) {
+  // The same listing as runMigrations: every .sql file, in name order.
+  const files = (await readdir(MIGRATIONS_DIR)).filter((file) => file.endsWith('.sql')).sort();
+  for (const file of files) {
     await copyFile(join(MIGRATIONS_DIR, file), join(dir, file));
     if (file === last) break;
   }

@@ -127,4 +127,9 @@ None found.
 
 ## Consolidate
 
-<filled in /kopiyka-hos Phase 3a: CONSOLIDATE line, each reuse/extract, each LEAVE + reason>
+CONSOLIDATE: reused 0 · extracted 0 · left 2
+
+- `notionTables()` (020 block) — LEAVE: its only near twin, `resetSchema`'s `SHOW TABLES` in `test/helpers.ts`,
+  lists every table to drop it, on its own connection; sharing would be one line for two different jobs.
+- `keptRows()` (020 block) — LEAVE: no other test snapshots whole tables.
+- Reused as planned: `oldSchema` (generalised in slice 1), `makeUser`, `resetSchema`, `runMigrations`.

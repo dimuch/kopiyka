@@ -464,7 +464,9 @@ questions' assumptions stand as written.
 
 ## Deviations
 
-<filled by the developer during build>
+PR A: none from the slices. Review round 1 added, as their own commits: tests that a refused or malformed
+registration uses its challenge up, the missing no-session and body cases, de-duplicated transports (capped at 20), and
+a start-time check that each origin's host is the rp id or under it.
 
 ## Consolidate
 

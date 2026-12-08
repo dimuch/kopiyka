@@ -160,7 +160,7 @@ in B is `patch`-level and folds into B's minor.
     `check` body, moved as is: same-time check for unknown usernames, `last_totp_step` guard. The login route calls
     it.
   - Tests: `auth.int.test.ts` and `throttle.int.test.ts` pass unchanged.
-- [ ] A4. Store passkey challenges hashed, single-use, for 5 minutes (~110)
+- [x] A4. Store passkey challenges hashed, single-use, for 5 minutes (~110)
   - Files: apps/api/src/passkeys/challenges.ts (new), apps/api/test/passkeyChallenges.int.test.ts
   - Change: `issueChallenge(db, { ceremony, userId }, at): Promise<string>` deletes expired rows, then stores
     `hashToken` of 32 random bytes as base64url, expiring 5 min later. A5/B2 pass it to the library as bytes,

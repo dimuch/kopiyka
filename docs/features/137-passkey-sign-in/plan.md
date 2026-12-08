@@ -468,4 +468,12 @@ questions' assumptions stand as written.
 
 ## Consolidate
 
-<filled in /kopiyka-hos Phase 3a>
+PR A (2026-12-08): reused 0 · extracted 0 · left 5.
+
+- `redeemCode` is already the shared code check (A3); the login and the step-up both call it.
+- LEAVE `DeviceId` and the 6-digit code regex in `passkeys/routes.ts`: they repeat the login body's fields, two copies
+  in two domains. B3's sign-in body adds a third `deviceId`, so PR B extracts both next to `redeemCode` then.
+- LEAVE `PasskeyParams`: each domain keeps its own `<Thing>Params`, as the other routes do.
+- LEAVE `challengeCookie` beside the login's inline session-cookie options: different path, lifetime and name.
+- LEAVE the `PasskeyDto` built in the list and in registration/verify: two copies of three lines in one file.
+- LEAVE `isDuplicate`: the only `ER_DUP_ENTRY` check in `apps/api/src`.

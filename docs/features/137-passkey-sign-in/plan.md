@@ -172,7 +172,7 @@ Promise<{ userId: number | null } | null>` reads the row, then `DELETE` and requ
     `challengeCookie(cookieSecure)` hold the cookie options.
   - Tests: the stored hash ≠ the challenge and = `hashToken(challenge)`; take → `{ userId }` once, then null; at
     expiry +1 s → null and the row is gone; the wrong ceremony → null and the row is gone; issue prunes expired rows.
-- [ ] A5. List passkeys and start adding one after a fresh code (~160)
+- [x] A5. List passkeys and start adding one after a fresh code (~160)
   - Files: apps/api/package.json + yarn.lock (`@simplewebauthn/server@^14.1.0`), apps/api/src/passkeys/routes.ts
     (new), apps/api/src/app.ts, apps/api/test/passkeys.int.test.ts (new)
   - Change: `passkeyRoutes` returns early when `!config.passkeys`. Routes `GET /api/passkeys` and

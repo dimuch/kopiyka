@@ -51,6 +51,12 @@ function passkeysConfig(rpIdSetting: string, originsSetting: string): Config['pa
     if (!URL.canParse(origin) || new URL(origin).origin !== origin) {
       throw new Error(`WEBAUTHN_ORIGINS: "${origin}" is not exactly a URL origin, like https://example.com`);
     }
+    // Browsers only use a passkey whose rp id is the page's host or a domain it belongs to; a typo would refuse
+    // every passkey with no clue why, so it stops the start instead.
+    const host = new URL(origin).hostname;
+    if (host !== rpId && !host.endsWith(`.${rpId}`)) {
+      throw new Error(`WEBAUTHN_RP_ID: "${rpId}" is neither the host of ${origin} nor a domain it belongs to`);
+    }
   }
   return { rpId, origins };
 }

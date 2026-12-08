@@ -189,7 +189,7 @@ req.auth.username, ip: ipKey(req.ip), deviceId }), … redeemCode …)` and answ
     `hotp(secret, step + 1)`, because `authHeader` spends the current step. verifyTotp's ±1 window means a fixed
     clock has no third code. So a test that needs a second step-up (A7 "same authenticator again", A8 add then
     delete) either moves the injected clock forward 30 s before it or seeds the passkey row directly.
-- [ ] A6. Add a software authenticator for the passkey tests (~130)
+- [x] A6. Add a software authenticator for the passkey tests (~130)
   - Files: apps/api/test/passkeyAuthenticator.ts (new), apps/api/test/passkeyAuthenticator.test.ts (new)
   - Change: a P-256 key from `node:crypto` builds `RegistrationResponseJSON` (fmt `none`, `isoCBOR.encode` for the
     attestation object and the COSE key) and `AuthenticationResponseJSON` (DER ECDSA over authData ‖

@@ -35,7 +35,7 @@ const RegistrationBody = z.object({
     response: z.looseObject({
       clientDataJSON: Base64Url,
       attestationObject: Base64Url,
-      transports: z.array(z.string()).optional(),
+      transports: z.array(z.string().max(32)).max(20).optional(),
     }),
     clientExtensionResults: z.looseObject({}),
   }),
@@ -169,12 +169,14 @@ export async function passkeyRoutes(app: FastifyInstance, deps: AppDeps): Promis
     }
     if (!verified.verified) return rejected();
     const { credential, credentialBackedUp } = verified.registrationInfo;
-    const transports = (credential.transports ?? []).filter((transport) => KNOWN_TRANSPORTS.has(transport));
+    // Each known one once: all seven fit the column, however many times a client repeats them.
+    const transports = [...new Set(credential.transports ?? [])].filter((transport) => KNOWN_TRANSPORTS.has(transport));
 
     let passkeyId: number | null;
     try {
       passkeyId = await withTransaction(db, async (conn) => {
-        // Locking the user row makes two verifies at once take turns, so they can't both pass the limit.
+        // Locking the user row makes two verifies at once take turns, so they can't both pass the limit. Keep it the
+        // first read: under REPEATABLE READ the COUNT's snapshot starts at the first plain read, after the lock.
         await conn.query('SELECT 1 FROM users WHERE user_id = ? FOR UPDATE', [userId]);
         const [counted] = await conn.query<RowDataPacket[]>('SELECT COUNT(*) AS n FROM passkeys WHERE user_id = ?', [
           userId,

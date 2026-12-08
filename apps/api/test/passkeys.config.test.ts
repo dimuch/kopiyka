@@ -13,11 +13,11 @@ describe('loadConfig: passkeys', () => {
     const config = loadConfig({
       ...base,
       WEBAUTHN_RP_ID: ' kopiyka.example.com ',
-      WEBAUTHN_ORIGINS: ' https://kopiyka.example.com , ,http://localhost:8081,',
+      WEBAUTHN_ORIGINS: ' https://kopiyka.example.com , ,https://www.kopiyka.example.com,',
     });
     expect(config.passkeys).toEqual({
       rpId: 'kopiyka.example.com',
-      origins: ['https://kopiyka.example.com', 'http://localhost:8081'],
+      origins: ['https://kopiyka.example.com', 'https://www.kopiyka.example.com'],
     });
   });
 
@@ -37,4 +37,20 @@ describe('loadConfig: passkeys', () => {
       );
     },
   );
+
+  it('accepts an origin on a subdomain of the rp id', () => {
+    const config = loadConfig({ ...base, WEBAUTHN_RP_ID: 'example.com', WEBAUTHN_ORIGINS: 'https://app.example.com' });
+    expect(config.passkeys).toEqual({ rpId: 'example.com', origins: ['https://app.example.com'] });
+  });
+
+  it.each([
+    ['https://example.com', 'https://example.com'],
+    ['example.com:443', 'https://example.com'],
+    ['Example.com', 'https://example.com'],
+    ['example.com', 'https://notexample.com'],
+    ['example.com', 'https://example.com.evil.test'],
+    ['app.example.com', 'https://example.com'],
+  ])('refuses the rp id %s for the origin %s', (rpId, origin) => {
+    expect(() => loadConfig({ ...base, WEBAUTHN_RP_ID: rpId, WEBAUTHN_ORIGINS: origin })).toThrow(/WEBAUTHN_RP_ID/);
+  });
 });

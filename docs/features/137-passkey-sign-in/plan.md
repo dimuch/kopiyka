@@ -197,7 +197,7 @@ req.auth.username, ip: ipKey(req.ip), deviceId }), … redeemCode …)` and answ
     with a different P-256 key).
   - Tests: the library's verify functions accept its registration and its sign-in output, offline. This proves the
     helper and that verification makes no network call (Risk 2).
-- [ ] A7. Finish adding a passkey and log it (~170)
+- [x] A7. Finish adding a passkey and log it (~170)
   - Files: apps/api/src/passkeys/routes.ts, apps/api/test/passkeys.int.test.ts
   - Change: `POST /api/passkeys/registration/verify` takes the challenge from the cookie (it's deleted whatever the
     outcome) and clears the cookie. It requires ceremony `register` and the caller's `userId`, then

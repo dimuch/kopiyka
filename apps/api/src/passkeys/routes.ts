@@ -1,14 +1,19 @@
 import { randomBytes } from 'node:crypto';
-import { generateRegistrationOptions } from '@simplewebauthn/server';
+import {
+  generateRegistrationOptions,
+  type RegistrationResponseJSON,
+  verifyRegistrationResponse,
+} from '@simplewebauthn/server';
 import { isoBase64URL } from '@simplewebauthn/server/helpers';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import type { RowDataPacket } from 'mysql2/promise';
+import type { ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import { z } from 'zod';
 import type { AppDeps } from '../app.js';
 import { redeemCode } from '../auth/codes.js';
 import { ipKey } from '../auth/ipKey.js';
 import { throttledAttempt, throttleKeys } from '../auth/throttle.js';
-import { CHALLENGE_COOKIE, challengeCookie, issueChallenge } from './challenges.js';
+import { withTransaction } from '../db.js';
+import { CHALLENGE_COOKIE, challengeCookie, issueChallenge, takeChallenge } from './challenges.js';
 
 /** More would only mean forgotten ones; the brief's limit. */
 const MAX_PASSKEYS = 10;
@@ -18,6 +23,26 @@ const DeviceId = z
   .regex(/^[A-Za-z0-9_-]{8,64}$/)
   .optional();
 const StepUpBody = z.object({ code: z.string().regex(/^\d{6}$/), deviceId: DeviceId });
+const Base64Url = z.string().regex(/^[A-Za-z0-9_-]*$/);
+/** The browser's answer to the registration options; the library checks what's inside. */
+const RegistrationBody = z.object({
+  response: z.looseObject({
+    id: Base64Url,
+    rawId: Base64Url,
+    type: z.literal('public-key'),
+    response: z.looseObject({
+      clientDataJSON: Base64Url,
+      attestationObject: Base64Url,
+      transports: z.array(z.string()).optional(),
+    }),
+    clientExtensionResults: z.looseObject({}),
+  }),
+});
+
+/** Transports a browser may report; others are dropped, not refused, so a new one can't break adding a passkey. */
+const KNOWN_TRANSPORTS = new Set(['ble', 'cable', 'hybrid', 'internal', 'nfc', 'smart-card', 'usb']);
+
+const isDuplicate = (err: unknown) => (err as { code?: string }).code === 'ER_DUP_ENTRY';
 
 /** Passkeys (brief 137): nothing is registered while they're switched off, so every route answers the global 404. */
 export async function passkeyRoutes(app: FastifyInstance, deps: AppDeps): Promise<void> {
@@ -114,5 +139,67 @@ export async function passkeyRoutes(app: FastifyInstance, deps: AppDeps): Promis
     });
     reply.setCookie(CHALLENGE_COOKIE, challenge, challengeCookie(config.cookieSecure));
     return options;
+  });
+
+  app.post('/api/passkeys/registration/verify', { preHandler: app.requireAuth }, async (req, reply) => {
+    const { userId } = req.auth!;
+    const at = now();
+    const challenge = req.cookies[CHALLENGE_COOKIE];
+    reply.clearCookie(CHALLENGE_COOKIE, { path: challengeCookie(config.cookieSecure).path });
+    const rejected = () => reply.code(400).send({ error: 'passkey_rejected' });
+
+    // Used up first, whatever happens next, even a malformed body; only this user's own registration challenge will do.
+    const owner = challenge ? await takeChallenge(db, challenge, 'register', at) : null;
+    const body = RegistrationBody.parse(req.body);
+    if (!challenge || owner?.userId !== userId) return rejected();
+
+    let verified;
+    try {
+      verified = await verifyRegistrationResponse({
+        response: body.response as RegistrationResponseJSON,
+        expectedChallenge: challenge,
+        expectedOrigin: passkeys.origins,
+        expectedRPID: passkeys.rpId,
+        requireUserVerification: true,
+      });
+    } catch {
+      return rejected();
+    }
+    if (!verified.verified) return rejected();
+    const { credential, credentialBackedUp } = verified.registrationInfo;
+    const transports = (credential.transports ?? []).filter((transport) => KNOWN_TRANSPORTS.has(transport));
+
+    let passkeyId: number | null;
+    try {
+      passkeyId = await withTransaction(db, async (conn) => {
+        // Locking the user row makes two verifies at once take turns, so they can't both pass the limit.
+        await conn.query('SELECT 1 FROM users WHERE user_id = ? FOR UPDATE', [userId]);
+        const [counted] = await conn.query<RowDataPacket[]>('SELECT COUNT(*) AS n FROM passkeys WHERE user_id = ?', [
+          userId,
+        ]);
+        if (Number(counted[0]!.n) >= MAX_PASSKEYS) return null;
+        const [res] = await conn.query<ResultSetHeader>(
+          `INSERT INTO passkeys (user_id, credential_id, public_key, sign_count, transports, backed_up, name, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, 'Passkey', ?)`,
+          [
+            userId,
+            Buffer.from(isoBase64URL.toBuffer(credential.id)),
+            Buffer.from(credential.publicKey),
+            credential.counter,
+            transports.join(','),
+            credentialBackedUp,
+            at,
+          ],
+        );
+        return res.insertId;
+      });
+    } catch (err) {
+      if (isDuplicate(err)) return reply.code(409).send({ error: 'passkey_exists' });
+      throw err;
+    }
+    if (passkeyId === null) return reply.code(409).send({ error: 'passkey_limit' });
+
+    req.log.info({ userId, passkeyId }, 'passkey added');
+    return reply.code(201).send({ passkeyId, name: 'Passkey', createdAt: at.toISOString(), lastUsedAt: null });
   });
 }

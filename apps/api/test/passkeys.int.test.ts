@@ -275,6 +275,16 @@ describe.skipIf(!(await testDbReachable()))('passkey routes (MySQL)', () => {
       ]);
     });
 
+    it('stores each known transport once and drops unknown ones', async () => {
+      const { headers, options: opts } = await startAdding(ann);
+      const response = authenticator().register(opts);
+      response.response.transports = [...Array(15).fill('internal'), 'hybrid', 'teleport'];
+
+      expect((await verify(headers, opts.challenge, response)).statusCode).toBe(201);
+      const [rows] = await db.query<RowDataPacket[]>('SELECT transports FROM passkeys');
+      expect(rows).toEqual([{ transports: 'internal,hybrid' }]);
+    });
+
     it('logs the new passkey without any of the response', async () => {
       const passkey = authenticator();
       const { headers, options: opts } = await startAdding(ann);

@@ -11,13 +11,13 @@
       "source": "expo/skills",
       "sourceType": "github",
       "skillPath": "plugins/expo/skills/expo-data-fetching/SKILL.md",
-      "computedHash": "61e2e98db962edd74389fe74e41c08c502eb6a25e129f4623421c4afe2dae3de"
+      "computedHash": "bdd21f94749dda2bc2c42c9f29eae1ea4e74bbcbc6dc40959cf556a143da7eb2"
     },
     "expo-router": {
       "source": "expo/skills",
       "sourceType": "github",
       "skillPath": "plugins/expo/skills/expo-router/SKILL.md",
-      "computedHash": "8cd1a4358b14380b259b79e22c4170016a077ec316dc36a09f810efd8120ece3"
+      "computedHash": "62db4c05ac2825ec9b3754cee064a01115318a69b3e4cfa4cc836051d8fe16d5"
     },
     "fastify-best-practices": {
       "source": "mcollina/skills",

@@ -142,7 +142,7 @@ in B is `patch`-level and folds into B's minor.
 - [x] A0. Bump version to 1.28.0
   - Files: package.json, apps/mobile/app.json
   - Change: set both to 1.28.0
-- [ ] A1. Read the passkey settings from the environment (~60)
+- [x] A1. Read the passkey settings from the environment (~60)
   - Files: apps/api/src/config.ts, apps/api/.env.example, apps/api/test/passkeys.config.test.ts
   - Change: `WEBAUTHN_RP_ID`, `WEBAUTHN_ORIGINS` → `Config.passkeys?`. Off when both are unset. Throws when only one
     is set or an origin isn't its own `new URL(o).origin`. `.env.example` gets the two lines, commented, with the dev

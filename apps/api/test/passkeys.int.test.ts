@@ -8,6 +8,7 @@ import { buildApp } from '../src/app.js';
 import { hotp, timeStep } from '../src/auth/totp.js';
 import type { Config } from '../src/config.js';
 import { createDb, type Db } from '../src/db.js';
+import { issueChallenge } from '../src/passkeys/challenges.js';
 import {
   authHeader,
   clearData,
@@ -84,6 +85,8 @@ describe.skipIf(!(await testDbReachable()))('passkey routes (MySQL)', () => {
     ]);
     return rows[0]!.id as number;
   }
+
+  const challengeRows = async () => (await db.query<RowDataPacket[]>('SELECT 1 FROM passkey_challenges'))[0];
 
   async function seedPasskeys(user: TestUser, count: number): Promise<void> {
     for (let i = 0; i < count; i++) {
@@ -302,6 +305,52 @@ describe.skipIf(!(await testDbReachable()))('passkey routes (MySQL)', () => {
 
       expect([res.statusCode, res.json()]).toEqual([400, { error: 'passkey_rejected' }]);
       expect((await list(headers)).json()).toEqual({ passkeys: [] });
+      expect(await challengeRows()).toEqual([]);
+    });
+
+    it('uses the challenge up on a refusal, so a good response with it is refused too', async () => {
+      const passkey = authenticator();
+      const { headers, options: opts } = await startAdding(ann);
+      expect(
+        (await verify(headers, opts.challenge, passkey.register(opts, { origin: 'https://evil.example' }))).statusCode,
+      ).toBe(400);
+
+      const res = await verify(headers, opts.challenge, passkey.register(opts));
+
+      expect([res.statusCode, res.json()]).toEqual([400, { error: 'passkey_rejected' }]);
+      expect((await list(headers)).json()).toEqual({ passkeys: [] });
+    });
+
+    it('uses the challenge up on a malformed body', async () => {
+      const passkey = authenticator();
+      const { headers, options: opts } = await startAdding(ann);
+      const malformed = await verify(headers, opts.challenge, { id: 'not a response' });
+      expect([malformed.statusCode, malformed.json().error]).toEqual([400, 'invalid_request']);
+
+      const res = await verify(headers, opts.challenge, passkey.register(opts));
+
+      expect([res.statusCode, res.json()]).toEqual([400, { error: 'passkey_rejected' }]);
+      expect(await challengeRows()).toEqual([]);
+    });
+
+    it('refuses a sign-in challenge', async () => {
+      const { headers, options: opts } = await startAdding(ann);
+      const signInChallenge = await issueChallenge(db, { ceremony: 'sign_in', userId: null }, clock);
+
+      const res = await verify(
+        headers,
+        signInChallenge,
+        authenticator().register({ ...opts, challenge: signInChallenge }),
+      );
+
+      expect([res.statusCode, res.json()]).toEqual([400, { error: 'passkey_rejected' }]);
+      expect((await list(headers)).json()).toEqual({ passkeys: [] });
+    });
+
+    it('needs a session', async () => {
+      const { options: opts } = await startAdding(ann);
+      const res = await verify({}, opts.challenge, authenticator().register(opts));
+      expect(res.statusCode).toBe(401);
     });
 
     it('refuses a response without the challenge cookie', async () => {
@@ -370,6 +419,11 @@ describe.skipIf(!(await testDbReachable()))('passkey routes (MySQL)', () => {
   });
 
   describe('PATCH /api/passkeys/:passkeyId', () => {
+    it('needs a session', async () => {
+      const passkeyId = await seedPasskey(ann);
+      expect((await rename({}, passkeyId, { name: 'Phone' })).statusCode).toBe(401);
+    });
+
     it('renames a passkey, trimmed', async () => {
       const passkeyId = await seedPasskey(ann);
       const headers = await authHeader(app, ann, clock);
@@ -406,6 +460,19 @@ describe.skipIf(!(await testDbReachable()))('passkey routes (MySQL)', () => {
 
   describe('DELETE /api/passkeys/:passkeyId', () => {
     const count = async () => (await db.query<RowDataPacket[]>('SELECT COUNT(*) AS n FROM passkeys'))[0][0]!.n;
+
+    it('needs a session', async () => {
+      const passkeyId = await seedPasskey(ann);
+      expect((await remove({}, passkeyId, { code: nextCode(ann) })).statusCode).toBe(401);
+      expect(await count()).toBe(1);
+    });
+
+    it.each([[{}], [{ code: '12345' }]])('refuses the body %j', async (payload) => {
+      const passkeyId = await seedPasskey(ann);
+      const res = await remove(await authHeader(app, ann, clock), passkeyId, payload);
+      expect([res.statusCode, res.json().error]).toEqual([400, 'invalid_request']);
+      expect(await count()).toBe(1);
+    });
 
     it('deletes a passkey after a fresh code and logs it without key material', async () => {
       const passkeyId = await seedPasskey(ann);

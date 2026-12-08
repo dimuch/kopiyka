@@ -139,7 +139,7 @@ in B is `patch`-level and folds into B's minor.
 
 ### PR A: `feat/passkey-sign-in`, Base `origin/main`
 
-- [ ] A0. Bump version to 1.28.0
+- [x] A0. Bump version to 1.28.0
   - Files: package.json, apps/mobile/app.json
   - Change: set both to 1.28.0
 - [ ] A1. Read the passkey settings from the environment (~60)

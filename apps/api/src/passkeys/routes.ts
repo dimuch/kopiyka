@@ -23,6 +23,8 @@ const DeviceId = z
   .regex(/^[A-Za-z0-9_-]{8,64}$/)
   .optional();
 const StepUpBody = z.object({ code: z.string().regex(/^\d{6}$/), deviceId: DeviceId });
+const PasskeyParams = z.object({ passkeyId: z.coerce.number().int().positive() });
+const RenameBody = z.object({ name: z.string().trim().min(1).max(100) });
 const Base64Url = z.string().regex(/^[A-Za-z0-9_-]*$/);
 /** The browser's answer to the registration options; the library checks what's inside. */
 const RegistrationBody = z.object({
@@ -201,5 +203,35 @@ export async function passkeyRoutes(app: FastifyInstance, deps: AppDeps): Promis
 
     req.log.info({ userId, passkeyId }, 'passkey added');
     return reply.code(201).send({ passkeyId, name: 'Passkey', createdAt: at.toISOString(), lastUsedAt: null });
+  });
+
+  app.patch('/api/passkeys/:passkeyId', { preHandler: app.requireAuth }, async (req, reply) => {
+    const { passkeyId } = PasskeyParams.parse(req.params);
+    const { name } = RenameBody.parse(req.body);
+    const [res] = await db.query<ResultSetHeader>('UPDATE passkeys SET name = ? WHERE passkey_id = ? AND user_id = ?', [
+      name,
+      passkeyId,
+      req.auth!.userId,
+    ]);
+    // A rename to the same name changes no row but still matched one, so count matches, not changes.
+    if (res.affectedRows === 0) return reply.code(404).send({ error: 'not_found' });
+    return reply.code(204).send();
+  });
+
+  app.delete('/api/passkeys/:passkeyId', { preHandler: app.requireAuth }, async (req, reply) => {
+    const { passkeyId } = PasskeyParams.parse(req.params);
+    const body = StepUpBody.parse(req.body);
+    const { userId } = req.auth!;
+    // Someone else's or a missing passkey is answered before the code is spent.
+    const [own] = await db.query<RowDataPacket[]>('SELECT 1 FROM passkeys WHERE passkey_id = ? AND user_id = ?', [
+      passkeyId,
+      userId,
+    ]);
+    if (own.length === 0) return reply.code(404).send({ error: 'not_found' });
+    if (!(await stepUp(req, reply, body.code, body.deviceId))) return reply;
+
+    await db.query('DELETE FROM passkeys WHERE passkey_id = ? AND user_id = ?', [passkeyId, userId]);
+    req.log.info({ userId, passkeyId }, 'passkey deleted');
+    return reply.code(204).send();
   });
 }

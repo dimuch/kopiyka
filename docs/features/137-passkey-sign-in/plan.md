@@ -149,7 +149,7 @@ in B is `patch`-level and folds into B's minor.
     values `localhost` / `http://localhost:8081`.
   - Tests: unset → undefined; both → `{ rpId, origins }` (trimmed, empty entries dropped); only one → throws;
     `https://x.test/path` → throws.
-- [ ] A2. Add the passkeys, passkey_challenges and user handle schema (~75)
+- [x] A2. Add the passkeys, passkey_challenges and user handle schema (~75)
   - Files: apps/api/migrations/021_passkeys.sql, apps/api/test/passkeys.migration.int.test.ts, apps/api/test/helpers.ts
     (DATA_TABLES += `passkey_challenges`, `passkeys`)
   - Change: as in Contracts, with a comment on every column.

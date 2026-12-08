@@ -67,6 +67,8 @@ const DATA_TABLES = [
   'ledger_invites',
   'ledger_members',
   'ledgers',
+  'passkey_challenges',
+  'passkeys',
   'sessions',
   'login_throttle',
   'known_devices',

@@ -1,4 +1,6 @@
 import { randomBytes } from 'node:crypto';
+import { Writable } from 'node:stream';
+import type { PublicKeyCredentialCreationOptionsJSON } from '@simplewebauthn/server';
 import type { FastifyInstance } from 'fastify';
 import type { RowDataPacket } from 'mysql2/promise';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -17,6 +19,7 @@ import {
   testDbReachable,
   type TestUser,
 } from './helpers.js';
+import { TestAuthenticator } from './passkeyAuthenticator.js';
 
 const T = new Date('2026-10-06T10:00:00Z');
 const RP_ID = 'localhost';
@@ -24,7 +27,18 @@ const ORIGIN = 'http://localhost:8081';
 
 describe.skipIf(!(await testDbReachable()))('passkey routes (MySQL)', () => {
   const totpKey = randomBytes(32);
-  const config: Config = { ...testConfig(totpKey), passkeys: { rpId: RP_ID, origins: [ORIGIN] } };
+  const config: Config = {
+    ...testConfig(totpKey),
+    logLevel: 'info',
+    passkeys: { rpId: RP_ID, origins: [ORIGIN] },
+  };
+  let logs = '';
+  const logStream = new Writable({
+    write(chunk, _encoding, done) {
+      logs += String(chunk);
+      done();
+    },
+  });
   let db: Db;
   let app: FastifyInstance;
   let offApp: FastifyInstance;
@@ -37,6 +51,25 @@ describe.skipIf(!(await testDbReachable()))('passkey routes (MySQL)', () => {
   const list = (headers: Record<string, string>) => app.inject({ method: 'GET', url: '/api/passkeys', headers });
   const options = (headers: Record<string, string>, payload: object, on = app) =>
     on.inject({ method: 'POST', url: '/api/passkeys/registration/options', headers, payload });
+
+  const verify = (headers: Record<string, string>, challenge: string | undefined, response: object) =>
+    app.inject({
+      method: 'POST',
+      url: '/api/passkeys/registration/verify',
+      headers,
+      cookies: challenge ? { kopiyka_passkey: challenge } : {},
+      payload: { response },
+    });
+
+  /** Signs in and asks for registration options: the session header and the options (their challenge is the cookie's). */
+  async function startAdding(
+    user: TestUser,
+  ): Promise<{ headers: Record<string, string>; options: PublicKeyCredentialCreationOptionsJSON }> {
+    const headers = await authHeader(app, user, clock);
+    const res = await options(headers, { code: nextCode(user) });
+    expect(res.statusCode).toBe(200);
+    return { headers, options: res.json() };
+  }
 
   async function seedPasskeys(user: TestUser, count: number): Promise<void> {
     for (let i = 0; i < count; i++) {
@@ -51,7 +84,7 @@ describe.skipIf(!(await testDbReachable()))('passkey routes (MySQL)', () => {
   beforeAll(async () => {
     await resetSchema();
     db = createDb(TEST_DB_URL!);
-    app = await buildApp({ config, db, now: () => clock, fetchRate: offlineRates });
+    app = await buildApp({ config, db, now: () => clock, fetchRate: offlineRates, logStream });
     offApp = await buildApp({ config: testConfig(totpKey), db, now: () => clock, fetchRate: offlineRates });
   });
 
@@ -64,6 +97,7 @@ describe.skipIf(!(await testDbReachable()))('passkey routes (MySQL)', () => {
   beforeEach(async () => {
     await clearData(db);
     clock = T;
+    logs = '';
     ann = await makeUser(db, config, 'ann');
     bob = await makeUser(db, config, 'bob');
   });
@@ -173,6 +207,136 @@ describe.skipIf(!(await testDbReachable()))('passkey routes (MySQL)', () => {
     it('refuses a code that is not 6 digits', async () => {
       const res = await options(await authHeader(app, ann, clock), { code: '12345' });
       expect([res.statusCode, res.json().error]).toEqual([400, 'invalid_request']);
+    });
+  });
+
+  describe('POST /api/passkeys/registration/verify', () => {
+    const authenticator = () => new TestAuthenticator({ origin: ORIGIN, rpId: RP_ID });
+
+    it('stores the passkey, clears the challenge cookie and lists it', async () => {
+      const passkey = authenticator();
+      const { headers, options: opts } = await startAdding(ann);
+
+      const res = await verify(headers, opts.challenge, passkey.register(opts));
+
+      expect(res.statusCode).toBe(201);
+      const added = res.json();
+      expect(added).toEqual({
+        passkeyId: expect.any(Number),
+        name: 'Passkey',
+        createdAt: T.toISOString(),
+        lastUsedAt: null,
+      });
+      expect(res.cookies.find((c) => c.name === 'kopiyka_passkey')).toMatchObject({ value: '', path: '/api/passkeys' });
+      expect((await list(headers)).json()).toEqual({ passkeys: [added] });
+      const [rows] = await db.query<RowDataPacket[]>(
+        'SELECT user_id, credential_id, sign_count, transports, backed_up FROM passkeys',
+      );
+      expect(rows).toEqual([
+        {
+          user_id: ann.userId,
+          credential_id: passkey.credentialId,
+          sign_count: 0,
+          transports: 'hybrid,internal',
+          backed_up: 1,
+        },
+      ]);
+    });
+
+    it('logs the new passkey without any of the response', async () => {
+      const passkey = authenticator();
+      const { headers, options: opts } = await startAdding(ann);
+      const response = passkey.register(opts);
+
+      const res = await verify(headers, opts.challenge, response);
+
+      expect(logs).toContain('"msg":"passkey added"');
+      expect(logs).toContain(`"passkeyId":${res.json().passkeyId}`);
+      for (const value of [
+        response.id,
+        response.response.attestationObject,
+        response.response.clientDataJSON,
+        opts.challenge,
+      ]) {
+        expect(logs).not.toContain(value);
+      }
+    });
+
+    it.each([
+      ['another origin', { origin: 'https://evil.example' }],
+      ['another rp id', { rpId: 'evil.example' }],
+      ['no user verification', { uv: false }],
+    ])('refuses a response from %s and stores nothing', async (_case, knobs) => {
+      const { headers, options: opts } = await startAdding(ann);
+
+      const res = await verify(headers, opts.challenge, authenticator().register(opts, knobs));
+
+      expect([res.statusCode, res.json()]).toEqual([400, { error: 'passkey_rejected' }]);
+      expect((await list(headers)).json()).toEqual({ passkeys: [] });
+    });
+
+    it('refuses a response without the challenge cookie', async () => {
+      const { headers, options: opts } = await startAdding(ann);
+      const res = await verify(headers, undefined, authenticator().register(opts));
+      expect([res.statusCode, res.json()]).toEqual([400, { error: 'passkey_rejected' }]);
+    });
+
+    it('refuses the same response twice', async () => {
+      const { headers, options: opts } = await startAdding(ann);
+      const response = authenticator().register(opts);
+      expect((await verify(headers, opts.challenge, response)).statusCode).toBe(201);
+
+      await db.query('DELETE FROM passkeys');
+      const res = await verify(headers, opts.challenge, response);
+      expect([res.statusCode, res.json()]).toEqual([400, { error: 'passkey_rejected' }]);
+    });
+
+    it('refuses a response after the 5 minutes, and the challenge is gone', async () => {
+      const { headers, options: opts } = await startAdding(ann);
+      clock = new Date(T.getTime() + 301_000);
+
+      const res = await verify(headers, opts.challenge, authenticator().register(opts));
+
+      expect([res.statusCode, res.json()]).toEqual([400, { error: 'passkey_rejected' }]);
+      expect((await db.query<RowDataPacket[]>('SELECT 1 FROM passkey_challenges'))[0]).toEqual([]);
+    });
+
+    it("refuses another user's challenge", async () => {
+      const bobs = await startAdding(bob);
+      const anns = await authHeader(app, ann, clock);
+
+      const res = await verify(anns, bobs.options.challenge, authenticator().register(bobs.options));
+
+      expect([res.statusCode, res.json()]).toEqual([400, { error: 'passkey_rejected' }]);
+      expect((await db.query<RowDataPacket[]>('SELECT 1 FROM passkeys'))[0]).toEqual([]);
+    });
+
+    it('refuses a passkey that is already registered, for this user or another', async () => {
+      const passkey = authenticator();
+      const first = await startAdding(ann);
+      expect((await verify(first.headers, first.options.challenge, passkey.register(first.options))).statusCode).toBe(
+        201,
+      );
+      clock = new Date(T.getTime() + 60_000); // two steps on: fresh codes for the login and the step-up
+
+      const again = await startAdding(ann);
+      const byAnn = await verify(again.headers, again.options.challenge, passkey.register(again.options));
+      const bobs = await startAdding(bob);
+      const byBob = await verify(bobs.headers, bobs.options.challenge, passkey.register(bobs.options));
+
+      expect([byAnn.statusCode, byAnn.json()]).toEqual([409, { error: 'passkey_exists' }]);
+      expect([byBob.statusCode, byBob.json()]).toEqual([409, { error: 'passkey_exists' }]);
+      expect((await db.query<RowDataPacket[]>('SELECT user_id FROM passkeys'))[0]).toEqual([{ user_id: ann.userId }]);
+    });
+
+    it('refuses an 11th passkey that got its options before the 10th was stored', async () => {
+      const { headers, options: opts } = await startAdding(ann);
+      await seedPasskeys(ann, 10);
+
+      const res = await verify(headers, opts.challenge, authenticator().register(opts));
+
+      expect([res.statusCode, res.json()]).toEqual([409, { error: 'passkey_limit' }]);
+      expect((await list(headers)).json().passkeys).toHaveLength(10);
     });
   });
 });

@@ -16,6 +16,10 @@ const Env = z.object({
   // MCP connector (brief 063): off unless true; its tokens end this long after they're issued.
   MCP_ENABLED: z.stringbool().default(false),
   API_TOKEN_TTL_MINUTES: z.coerce.number().int().positive().default(60),
+  // Passkeys (brief 137): off unless both are set. The rp id is the site's domain; the origins are where the web app
+  // runs, comma-separated, each exactly a URL's origin. Both are pinned here, never taken from a request.
+  WEBAUTHN_RP_ID: z.string().default(''),
+  WEBAUTHN_ORIGINS: z.string().default(''),
 });
 
 export interface Config {
@@ -30,10 +34,30 @@ export interface Config {
   corsOrigins: string[];
   /** Set only when the MCP connector is on (brief 063). */
   apiTokens?: { ttlMinutes: number };
+  /** Set only when passkeys are on (brief 137). */
+  passkeys?: { rpId: string; origins: string[] };
+}
+
+function passkeysConfig(rpIdSetting: string, originsSetting: string): Config['passkeys'] {
+  const rpId = rpIdSetting.trim();
+  const origins = originsSetting
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+  if (!rpId && origins.length === 0) return undefined;
+  if (!rpId || origins.length === 0) throw new Error('Set both WEBAUTHN_RP_ID and WEBAUTHN_ORIGINS, or neither');
+  for (const origin of origins) {
+    // A path, a trailing slash or upper case would never equal the origin a browser reports, so passkeys would fail.
+    if (!URL.canParse(origin) || new URL(origin).origin !== origin) {
+      throw new Error(`WEBAUTHN_ORIGINS: "${origin}" is not exactly a URL origin, like https://example.com`);
+    }
+  }
+  return { rpId, origins };
 }
 
 export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
   const env = Env.parse(source);
+  const passkeys = passkeysConfig(env.WEBAUTHN_RP_ID, env.WEBAUTHN_ORIGINS);
   return {
     env: env.NODE_ENV,
     host: env.HOST,
@@ -47,5 +71,6 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
       .map((origin) => origin.trim())
       .filter(Boolean),
     ...(env.MCP_ENABLED ? { apiTokens: { ttlMinutes: env.API_TOKEN_TTL_MINUTES } } : {}),
+    ...(passkeys ? { passkeys } : {}),
   };
 }

@@ -71,6 +71,20 @@ describe.skipIf(!(await testDbReachable()))('passkey routes (MySQL)', () => {
     return { headers, options: res.json() };
   }
 
+  const rename = (headers: Record<string, string>, passkeyId: number, payload: object, on = app) =>
+    on.inject({ method: 'PATCH', url: `/api/passkeys/${passkeyId}`, headers, payload });
+  const remove = (headers: Record<string, string>, passkeyId: number, payload: object, on = app) =>
+    on.inject({ method: 'DELETE', url: `/api/passkeys/${passkeyId}`, headers, payload });
+
+  /** Stores one passkey for `user` directly and returns its id. */
+  async function seedPasskey(user: TestUser): Promise<number> {
+    await seedPasskeys(user, 1);
+    const [rows] = await db.query<RowDataPacket[]>('SELECT MAX(passkey_id) AS id FROM passkeys WHERE user_id = ?', [
+      user.userId,
+    ]);
+    return rows[0]!.id as number;
+  }
+
   async function seedPasskeys(user: TestUser, count: number): Promise<void> {
     for (let i = 0; i < count; i++) {
       await db.query(
@@ -103,6 +117,21 @@ describe.skipIf(!(await testDbReachable()))('passkey routes (MySQL)', () => {
   });
 
   describe('switched off', () => {
+    it('answers 404 for finishing, renaming and deleting', async () => {
+      const headers = await authHeader(offApp, ann, clock);
+      const finished = await offApp.inject({
+        method: 'POST',
+        url: '/api/passkeys/registration/verify',
+        headers,
+        payload: { response: {} },
+      });
+      const renamed = await rename(headers, 1, { name: 'Phone' }, offApp);
+      const deleted = await remove(headers, 1, { code: nextCode(ann) }, offApp);
+
+      for (const res of [finished, renamed, deleted])
+        expect([res.statusCode, res.json()]).toEqual([404, { error: 'not_found' }]);
+    });
+
     it('answers 404 for the list and the registration options', async () => {
       const headers = await authHeader(offApp, ann, clock);
       const listed = await offApp.inject({ method: 'GET', url: '/api/passkeys', headers });
@@ -337,6 +366,88 @@ describe.skipIf(!(await testDbReachable()))('passkey routes (MySQL)', () => {
 
       expect([res.statusCode, res.json()]).toEqual([409, { error: 'passkey_limit' }]);
       expect((await list(headers)).json().passkeys).toHaveLength(10);
+    });
+  });
+
+  describe('PATCH /api/passkeys/:passkeyId', () => {
+    it('renames a passkey, trimmed', async () => {
+      const passkeyId = await seedPasskey(ann);
+      const headers = await authHeader(app, ann, clock);
+
+      const res = await rename(headers, passkeyId, { name: '  iPhone  ' });
+
+      expect(res.statusCode).toBe(204);
+      expect((await list(headers)).json().passkeys.map((p: { name: string }) => p.name)).toEqual(['iPhone']);
+    });
+
+    it('accepts the name it already has', async () => {
+      const passkeyId = await seedPasskey(ann);
+      expect((await rename(await authHeader(app, ann, clock), passkeyId, { name: 'Passkey' })).statusCode).toBe(204);
+    });
+
+    it.each([[''], ['   '], ['x'.repeat(101)]])('refuses the name %j', async (name) => {
+      const passkeyId = await seedPasskey(ann);
+      const res = await rename(await authHeader(app, ann, clock), passkeyId, { name });
+      expect([res.statusCode, res.json().error]).toEqual([400, 'invalid_request']);
+    });
+
+    it("doesn't rename or show another user's passkey", async () => {
+      const passkeyId = await seedPasskey(bob);
+      const headers = await authHeader(app, ann, clock);
+
+      const res = await rename(headers, passkeyId, { name: 'Mine now' });
+
+      expect([res.statusCode, res.json()]).toEqual([404, { error: 'not_found' }]);
+      expect((await list(headers)).json()).toEqual({ passkeys: [] });
+      const [rows] = await db.query<RowDataPacket[]>('SELECT name FROM passkeys WHERE passkey_id = ?', [passkeyId]);
+      expect(rows).toEqual([{ name: 'Passkey' }]);
+    });
+  });
+
+  describe('DELETE /api/passkeys/:passkeyId', () => {
+    const count = async () => (await db.query<RowDataPacket[]>('SELECT COUNT(*) AS n FROM passkeys'))[0][0]!.n;
+
+    it('deletes a passkey after a fresh code and logs it without key material', async () => {
+      const passkeyId = await seedPasskey(ann);
+      const [stored] = await db.query<RowDataPacket[]>('SELECT credential_id, public_key FROM passkeys');
+      const headers = await authHeader(app, ann, clock);
+
+      const res = await remove(headers, passkeyId, { code: nextCode(ann) });
+
+      expect(res.statusCode).toBe(204);
+      expect((await list(headers)).json()).toEqual({ passkeys: [] });
+      expect(logs).toContain('"msg":"passkey deleted"');
+      expect(logs).toContain(`"passkeyId":${passkeyId}`);
+      for (const bytes of [stored[0]!.credential_id, stored[0]!.public_key] as Buffer[]) {
+        expect(logs).not.toContain(bytes.toString('base64url'));
+        expect(logs).not.toContain(bytes.toString('base64'));
+      }
+    });
+
+    it('keeps the passkey after a wrong code, and blocks after 5', async () => {
+      const passkeyId = await seedPasskey(ann);
+      const headers = await authHeader(app, ann, clock);
+
+      for (let i = 0; i < 5; i++) {
+        const res = await remove(headers, passkeyId, { code: '000000' });
+        expect([res.statusCode, res.json()]).toEqual([403, { error: 'invalid_code' }]);
+      }
+      const blocked = await remove(headers, passkeyId, { code: nextCode(ann) });
+
+      expect([blocked.statusCode, blocked.json()]).toEqual([429, { error: 'blocked' }]);
+      expect(await count()).toBe(1);
+    });
+
+    it("answers 404 for another user's passkey before it spends the code", async () => {
+      const passkeyId = await seedPasskey(bob);
+      const headers = await authHeader(app, ann, clock);
+
+      const res = await remove(headers, passkeyId, { code: nextCode(ann) });
+
+      expect([res.statusCode, res.json()]).toEqual([404, { error: 'not_found' }]);
+      expect(await count()).toBe(1);
+      const ownId = await seedPasskey(ann);
+      expect((await remove(headers, ownId, { code: nextCode(ann) })).statusCode).toBe(204);
     });
   });
 });

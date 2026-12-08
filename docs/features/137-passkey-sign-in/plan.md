@@ -209,7 +209,7 @@ req.auth.username, ip: ipKey(req.ip), deviceId }), … redeemCode …)` and answ
     origin, wrong rp id, no UV, no cookie, the same response replayed, finished after 5 min + 1 s, another user's
     challenge cookie. The same authenticator again (this user, then another) → 409 `passkey_exists`; with 10 rows →
     409 `passkey_limit`; the log stream has "passkey added" and none of the response's base64 strings.
-- [ ] A8. Rename and delete passkeys, delete after a fresh code (~140)
+- [x] A8. Rename and delete passkeys, delete after a fresh code (~140)
   - Files: apps/api/src/passkeys/routes.ts, apps/api/test/passkeys.int.test.ts
   - Change: PATCH (`UPDATE … WHERE passkey_id = ? AND user_id = ?`, 0 rows → 404). DELETE: `SELECT` own → 404 first,
     then `stepUp`, then `DELETE … AND user_id = ?`. Logs "passkey deleted".

@@ -1,13 +1,11 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import type { RowDataPacket, ResultSetHeader } from 'mysql2/promise';
 import { z } from 'zod';
 import { API_TOKEN_PREFIX, apiTokenAuth } from '../apiTokens/auth.js';
 import type { AppDeps } from '../app.js';
+import { redeemCode } from './codes.js';
 import { ipKey } from './ipKey.js';
-import { decryptSecret } from './secretBox.js';
 import { createSession, deleteSession, findSession } from './sessions.js';
 import { pruneThrottle, throttledAttempt, throttleKeys } from './throttle.js';
-import { generateSecret, verifyTotp } from './totp.js';
 
 const SESSION_COOKIE = 'kopiyka_session';
 
@@ -46,23 +44,9 @@ export async function authRoutes(app: FastifyInstance, deps: AppDeps): Promise<v
     const at = now();
     const keys = throttleKeys({ username: body.username, ip: ipKey(req.ip), deviceId: body.deviceId ?? '' });
 
-    const attempt = await throttledAttempt(db, keys, at, async (conn) => {
-      const [rows] = await conn.query<RowDataPacket[]>(
-        'SELECT user_id, username, totp_secret_enc, last_totp_step FROM users WHERE username = ?',
-        [body.username],
-      );
-      const user = rows[0];
-      // Unknown usernames still run a check, so both cases take about as long and answer the same.
-      const secret = user ? decryptSecret(user.totp_secret_enc, config.totpKey) : generateSecret();
-      const step = verifyTotp(secret, body.code, at.getTime(), user ? Number(user.last_totp_step) : 0);
-      if (!user || step === null) return null;
-      // Guard against the same code racing in twice.
-      const [res] = await conn.query<ResultSetHeader>(
-        'UPDATE users SET last_totp_step = ? WHERE user_id = ? AND last_totp_step < ?',
-        [step, user.user_id, step],
-      );
-      return res.affectedRows === 1 ? { userId: user.user_id as number, username: user.username as string } : null;
-    });
+    const attempt = await throttledAttempt(db, keys, at, (conn) =>
+      redeemCode(conn, config.totpKey, body.username, body.code, at),
+    );
     if (attempt.outcome === 'blocked') return reply.code(429).send({ error: 'blocked' });
     if (attempt.outcome === 'rejected') return reply.code(401).send({ error: 'invalid_credentials' });
 

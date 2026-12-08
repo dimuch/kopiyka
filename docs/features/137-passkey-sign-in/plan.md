@@ -154,7 +154,7 @@ in B is `patch`-level and folds into B's minor.
     (DATA_TABLES += `passkey_challenges`, `passkeys`)
   - Change: as in Contracts, with a comment on every column.
   - Tests: `SHOW COLUMNS` of both tables and `users.passkey_user_id` (type, null); `runMigrations` again → `[]`.
-- [ ] A3. Move the login's one-time code check into auth/codes.ts (~45, behaviour-preserving)
+- [x] A3. Move the login's one-time code check into auth/codes.ts (~45, behaviour-preserving)
   - Files: apps/api/src/auth/codes.ts (new), apps/api/src/auth/routes.ts
   - Change: `redeemCode(conn, totpKey, username, code, at): Promise<{ userId; username } | null>` is the login
     `check` body, moved as is: same-time check for unknown usernames, `last_totp_step` guard. The login route calls

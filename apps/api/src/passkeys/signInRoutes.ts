@@ -6,6 +6,7 @@ import {
 import { decodeClientDataJSON, isoBase64URL } from '@simplewebauthn/server/helpers';
 import type { FastifyInstance } from 'fastify';
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
+import { z } from 'zod';
 import type { AppDeps } from '../app.js';
 import { DeviceIdField } from '../auth/codes.js';
 import { ipKey } from '../auth/ipKey.js';
@@ -13,14 +14,28 @@ import { finishSignIn } from '../auth/signIn.js';
 import { throttledAttempt, throttleKeys } from '../auth/throttle.js';
 import type { Config } from '../config.js';
 import { CHALLENGE_COOKIE, challengeCookie, issueChallenge, takeChallenge } from './challenges.js';
-import { Base64Url, credentialBody } from './credentialBody.js';
 
-/** The browser's answer to the sign-in options. The handle is missing when the authenticator didn't send one. */
-const SignInBody = credentialBody({
-  authenticatorData: Base64Url,
-  signature: Base64Url,
-  userHandle: Base64Url.nullish(),
-}).extend({ deviceId: DeviceIdField });
+const Base64Url = z.string().regex(/^[A-Za-z0-9_-]*$/);
+/**
+ * The browser's answer to the sign-in options, as `@simplewebauthn/browser` sends it. Only the shape is checked here,
+ * loosely, so a new browser field can't break anything; the library checks what's inside. The handle is missing when the
+ * authenticator didn't send one.
+ */
+const SignInBody = z.object({
+  response: z.looseObject({
+    id: Base64Url,
+    rawId: Base64Url,
+    type: z.literal('public-key'),
+    response: z.looseObject({
+      clientDataJSON: Base64Url,
+      authenticatorData: Base64Url,
+      signature: Base64Url,
+      userHandle: Base64Url.nullish(),
+    }),
+    clientExtensionResults: z.looseObject({}),
+  }),
+  deviceId: DeviceIdField,
+});
 
 /** Why a sign-in was refused, for the log: the passkey's own id once it's known, so a cloned one can be traced. */
 interface Refusal {
@@ -94,7 +109,10 @@ async function checkPasskey(
   return { user: { userId: passkey.user_id as number, username: passkey.username as string } };
 }
 
-/** Signing in with a passkey (brief 137): public, and like the other passkey routes not registered while off. */
+/**
+ * Signing in with a passkey (brief 137): public, and not registered while passkeys are off, so every route answers the
+ * global 404. These are the only passkey routes: passkeys are added and deleted with scripts/passkeys.ts, never over HTTP.
+ */
 export async function passkeySignInRoutes(app: FastifyInstance, deps: AppDeps): Promise<void> {
   const { db, config, now } = deps;
   const { passkeys } = config;
@@ -104,7 +122,7 @@ export async function passkeySignInRoutes(app: FastifyInstance, deps: AppDeps): 
   app.get('/api/passkeys/status', async (_req, reply) => reply.code(204).send());
 
   app.post('/api/passkeys/sign-in/options', async (_req, reply) => {
-    const challenge = await issueChallenge(db, { ceremony: 'sign_in', userId: null }, now());
+    const challenge = await issueChallenge(db, now());
     // No username and no allowCredentials: the browser offers the passkeys it has, so nothing here says who has one.
     const options = await generateAuthenticationOptions({
       rpID: passkeys.rpId,
@@ -120,7 +138,7 @@ export async function passkeySignInRoutes(app: FastifyInstance, deps: AppDeps): 
     const challenge = req.cookies[CHALLENGE_COOKIE];
     reply.clearCookie(CHALLENGE_COOKIE, { path: challengeCookie(config.cookieSecure).path });
     // Used up first, whatever happens next, even a malformed body.
-    const taken = challenge ? await takeChallenge(db, challenge, 'sign_in', at) : null;
+    const taken = challenge ? await takeChallenge(db, challenge, at) : false;
     const { response, deviceId } = SignInBody.parse(req.body);
 
     // Counted like a wrong code, per address and device (there is no username), and an answer without a challenge counts

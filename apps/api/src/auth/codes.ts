@@ -13,8 +13,7 @@ export const DeviceIdField = z
   .optional();
 
 /**
- * Checks a user's one-time code and spends it, for the login and for the passkey step-up (brief 137). Run it inside
- * `throttledAttempt`, which counts a null as a failure.
+ * Checks a user's one-time code and spends it. Run it inside `throttledAttempt`, which counts a null as a failure.
  */
 export async function redeemCode(
   conn: PoolConnection,

@@ -655,6 +655,9 @@ happened on webauthn.io in the owner's normal Chrome and with a second phone, so
 the reason wasn't found. The first run left its temporary folder behind, for a reason that wasn't found; it was deleted by hand. After the second run everything
 was removed, the script too (step 9). Step 8, deleting `trial-client-device` from Passwords: still open.
 
+PR C: C3's script was run from `dist` against the test database, through every command and refusal, not on the owner's local database, which has
+no passkeys tables yet. `deletePasskey` finds the passkey through `listPasskeys`. C6's `journalctl` check waits for the deploy.
+
 ## Consolidate
 
 PR A (2026-12-08): reused 0 · extracted 0 · left 5.
@@ -673,3 +676,9 @@ PR B (2026-12-09): reused 0 · extracted 1 · left 2.
 - B1's `finishSignIn` and B3's `credentialBody` were already the shared versions.
 - LEAVE issue-challenge-and-set-cookie in the two options routes, and read-clear-take in the two verify routes: two
   copies of three lines each, with different ceremonies and owners.
+
+PR C (2026-12-09): reused 0 · extracted 0 · left 2.
+
+- C5 already removed the twin of the import's limit check, the second passkey DTO and `credentialBody`.
+- LEAVE the `ER_DUP_ENTRY` check in `passkeys/admin.ts` and in `scripts/create-user.ts`: one line each, with different meanings.
+- LEAVE the two admin scripts' shape (arguments, db, `finally`): two copies, and create-user also prints a QR code.

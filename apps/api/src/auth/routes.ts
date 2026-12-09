@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { API_TOKEN_PREFIX, apiTokenAuth } from '../apiTokens/auth.js';
 import type { AppDeps } from '../app.js';
-import { redeemCode } from './codes.js';
+import { CodeField, DeviceIdField, redeemCode } from './codes.js';
 import { ipKey } from './ipKey.js';
 import { deleteSession, findSession } from './sessions.js';
 import { finishSignIn, SESSION_COOKIE } from './signIn.js';
@@ -10,12 +10,8 @@ import { throttledAttempt, throttleKeys } from './throttle.js';
 
 const LoginBody = z.object({
   username: z.string().trim().min(1).max(64),
-  code: z.string().regex(/^\d{6}$/),
-  // Random id the app generates once and keeps (SecureStore / localStorage).
-  deviceId: z
-    .string()
-    .regex(/^[A-Za-z0-9_-]{8,64}$/)
-    .optional(),
+  code: CodeField,
+  deviceId: DeviceIdField,
   // 'web' gets only the httpOnly cookie; 'native' (iPhone) also gets the token to keep in SecureStore.
   client: z.enum(['web', 'native']).default('web'),
 });

@@ -131,8 +131,10 @@ rule, refusal or DTO in `categories`, `expenses`, `income` or `rates` changes `s
 - **Errors**: API replies `{ error: 'snake_case_code' }`; Zod errors become
   400 via the global handler; the app maps codes to human text at the screen
   (`errorText`).
-- **Auth**: TOTP only, no signup; web uses an httpOnly cookie, native a
-  bearer token in SecureStore. Never log secrets, codes or tokens.
+- **Auth**: TOTP, plus passkeys (WebAuthn) on web when `WEBAUTHN_*` is set
+  (brief 137); no signup; web uses an httpOnly cookie, native a bearer token
+  in SecureStore. Never log secrets, codes, tokens, passkey answers or
+  challenges.
 
 ## 4. API patterns (Fastify 5 + Zod 4 + mysql2)
 

@@ -310,6 +310,7 @@ stops before Node and the database. Each refusal is a
 | ---------------------- | ---------- | ----: | -------------------------------------------------------- |
 | All of `/api/`         | 300 a min  |   100 | A normal session is about 42 requests, counted from code |
 | `POST /api/auth/login` | 20 a min   |    10 | Two people's typos fit; the API's lockout comes first    |
+| Passkey sign-in POSTs  | (shared)   |       | Counted with the login: `/api/passkeys/sign-in/…`        |
 | Requests in flight     | 30 at once |     — | One person peaks at 6, at launch                         |
 
 Two people on one address fit: both doing that session inside a minute is 84 requests. `/api/health` is inside the limit,
@@ -423,6 +424,24 @@ didn't start, or run with sudo): don't restore anything, and keep the output.
 
 With IPv6 on both the droplet and the laptop, a real check is also possible: the "Checks after rollout" login loop with
 `curl -6` and `--resolve` to the droplet's IPv6 address, then one request from another address in the laptop's /64 gives 429. Skip it otherwise.
+
+## Passkeys
+
+Signing in with a passkey (brief 137) is off until both lines are in `api.env`; until then every passkey route answers 404
+and the web shows no passkey button. Add them with `sudoedit /etc/kopiyka/api.env`:
+
+```
+WEBAUTHN_RP_ID=kopiyka.englishplus.com.ua
+WEBAUTHN_ORIGINS=https://kopiyka.englishplus.com.ua
+```
+
+The rp id is the site's domain: passkeys belong to it, so changing it later orphans every stored passkey. Then
+`sudo systemctl restart kopiyka`; the API refuses to start, with the reason in the journal, if the two don't fit. Install
+the vhost first if it's older than this section (its login limit covers the passkey sign-in), as in "After changing the
+vhost". Check: `curl -s -o /dev/null -w '%{http_code}\n' https://kopiyka.englishplus.com.ua/api/passkeys/status` → 204.
+
+**To turn it off:** take both lines out and restart. Stored passkeys stay in the database and work again if you turn it
+back on; the code sign-in works throughout.
 
 ## Service hardening
 

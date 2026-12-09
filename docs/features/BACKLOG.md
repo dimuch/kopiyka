@@ -3,11 +3,16 @@
 A snapshot so work can pick up in any tool (Claude Code or Copilot) without the chat history.
 Update it when a brief ships, is planned or is dropped.
 
-Snapshot: 2026-11-29, `main` at v1.27.1 (`15efa6cc`, after PR #211: brief 135 is done).
+Snapshot: 2026-12-09, `main` at v1.28.0 (`211dceae`, after PR #213: part 1 of brief 137).
 
 ## In progress
 
-None.
+### 137 · Passkey sign-in (three PRs; part 1 done: #213, v1.28.0)
+
+Brief and plan: `docs/features/137-passkey-sign-in/`. Split at Gate A. Part 1 (A) is the API for adding, listing, renaming
+and deleting passkeys; part 2 (B) signs in with one; part 3 (C) is the web: Settings → Passkeys and "Sign in with passkey".
+Off in production until `WEBAUTHN_*` is in `api.env` (`deploy/README.md`, "Passkeys"), best set once part 3 is live. Safari
+and iPhone checks belong to part 3.
 
 ## Recently finished
 

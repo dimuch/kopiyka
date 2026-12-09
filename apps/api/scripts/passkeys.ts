@@ -12,6 +12,7 @@ import { parseArgs } from 'node:util';
 import { z } from 'zod';
 import { loadConfig } from '../src/config.js';
 import { createDb, type Db } from '../src/db.js';
+import { errForLog } from '../src/errForLog.js';
 import { deletePasskey, importPasskey, type ImportError, listPasskeys } from '../src/passkeys/admin.js';
 import { type PasskeyFileError, readPasskeyFile } from '../src/passkeys/passkeyFile.js';
 
@@ -104,8 +105,8 @@ const db = createDb(config.databaseUrl);
 try {
   console.log(await run(command, db, config.passkeys?.rpId));
 } catch (err) {
-  if (!(err instanceof Refused)) throw err;
-  console.error(err.message);
+  // Not the raw error: a failed query carries its values, the passkey among them.
+  console.error(err instanceof Refused ? err.message : errForLog(err as Error));
   process.exitCode = 1;
 } finally {
   await db.end();

@@ -183,7 +183,10 @@ describe.skipIf(!(await testDbReachable()))('passkey sign-in (MySQL)', () => {
       const session = res.cookies.find((cookie) => cookie.name === 'kopiyka_session')!;
       expect(session).toMatchObject({ httpOnly: true, sameSite: 'Strict', path: '/api' });
       expect(session.expires).toEqual(new Date(T.getTime() + 30 * 60_000));
-      expect(res.cookies.find((cookie) => cookie.name === 'kopiyka_passkey')).toMatchObject({ value: '' });
+      expect(res.cookies.find((cookie) => cookie.name === 'kopiyka_passkey')).toMatchObject({
+        value: '',
+        path: '/api/passkeys',
+      });
       const ledgers = await app.inject({
         method: 'GET',
         url: '/api/ledgers',

@@ -121,6 +121,20 @@ describe.skipIf(!(await testDbReachable()))('passkey admin (MySQL)', () => {
       expect(passkeys.map((passkey) => passkey.credential_id)).toEqual([Buffer.from(winner.credentialId, 'base64url')]);
       expect(users[0]!.passkey_user_id).toEqual(Buffer.from(winner.userHandle, 'base64url'));
     });
+
+    it("stores one passkey once when it's imported for two users at once, and leaves the other user's handle alone", async () => {
+      const annsFile = await newFile('ann');
+      const { credentialId, publicKey } = annsFile;
+      const files = [annsFile, await newFile('bob', { credentialId, publicKey })];
+
+      const results = await Promise.all(files.map((file) => importPasskey(db, file, T)));
+
+      expect(results).toContainEqual({ error: 'already_stored' });
+      const { users, passkeys } = await stored();
+      expect(passkeys).toHaveLength(1);
+      const loser = files[results.findIndex((result) => 'error' in result)]!;
+      expect(users.find((user) => user.username === loser.username)!.passkey_user_id).toBeNull();
+    });
   });
 
   /** Stores a new passkey and returns its id. */

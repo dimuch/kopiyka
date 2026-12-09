@@ -7,9 +7,11 @@ import { decodeClientDataJSON, isoBase64URL } from '@simplewebauthn/server/helpe
 import type { FastifyInstance } from 'fastify';
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
 import type { AppDeps } from '../app.js';
+import { DeviceIdField } from '../auth/codes.js';
+import { ipKey } from '../auth/ipKey.js';
 import { finishSignIn } from '../auth/signIn.js';
+import { throttledAttempt, throttleKeys } from '../auth/throttle.js';
 import type { Config } from '../config.js';
-import { withTransaction } from '../db.js';
 import { CHALLENGE_COOKIE, challengeCookie, issueChallenge, takeChallenge } from './challenges.js';
 import { Base64Url, credentialBody } from './credentialBody.js';
 
@@ -18,7 +20,7 @@ const SignInBody = credentialBody({
   authenticatorData: Base64Url,
   signature: Base64Url,
   userHandle: Base64Url.nullish(),
-});
+}).extend({ deviceId: DeviceIdField });
 
 type Checked = { user: { userId: number; username: string } } | { user: null; reason: string };
 const refused = (reason: string): Checked => ({ user: null, reason });
@@ -114,20 +116,31 @@ export async function passkeySignInRoutes(app: FastifyInstance, deps: AppDeps): 
     reply.clearCookie(CHALLENGE_COOKIE, { path: challengeCookie(config.cookieSecure).path });
     // Used up first, whatever happens next, even a malformed body.
     const taken = challenge ? await takeChallenge(db, challenge, 'sign_in', at) : null;
-    const { response } = SignInBody.parse(req.body);
+    const { response, deviceId } = SignInBody.parse(req.body);
 
-    const checked = await withTransaction(db, async (conn) =>
-      challenge && taken
-        ? checkPasskey(conn, passkeys, response as AuthenticationResponseJSON, challenge, at)
-        : refused('no_challenge'),
-    );
-    if (!checked.user) {
-      req.log.warn({ reason: checked.reason }, 'passkey sign-in failed');
+    // Counted like a wrong code, per address and device (there is no username), and an answer without a challenge counts
+    // too, so dropping the cookie gives no free tries. Lock order: throttle rows, then the passkey row, then
+    // known_devices, the order throttledAttempt keeps for the code login.
+    const keys = throttleKeys({ username: '', ip: ipKey(req.ip), deviceId: deviceId ?? '' });
+    let reason = '';
+    const attempt = await throttledAttempt(db, keys, at, async (conn) => {
+      const checked =
+        challenge && taken
+          ? await checkPasskey(conn, passkeys, response as AuthenticationResponseJSON, challenge, at)
+          : refused('no_challenge');
+      if (checked.user) return checked.user;
+      reason = checked.reason;
+      return null;
+    });
+    if (attempt.outcome === 'blocked') return reply.code(429).send({ error: 'blocked' });
+    if (attempt.outcome === 'rejected') {
+      req.log.warn({ reason }, 'passkey sign-in failed');
       // The same answer as a wrong code, whatever went wrong, so it doesn't say which passkeys exist.
       return reply.code(401).send({ error: 'invalid_credentials' });
     }
 
-    const session = await finishSignIn(deps, req, reply, checked.user.userId, at);
-    return { expiresAt: session.expiresAt.toISOString(), user: checked.user };
+    const user = attempt.value;
+    const session = await finishSignIn(deps, req, reply, user.userId, at);
+    return { expiresAt: session.expiresAt.toISOString(), user };
   });
 }

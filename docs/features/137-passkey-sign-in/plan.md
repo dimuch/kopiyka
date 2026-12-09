@@ -371,7 +371,7 @@ at, check)`, so `no_challenge` failures count too (a client that drops the cooki
 - [x] C0. Bump version to 1.30.0
   - Files: package.json, apps/mobile/app.json
   - Change: set both to 1.30.0
-- [ ] C1. Define the passkey file and refuse a changed or foreign one (~95)
+- [x] C1. Define the passkey file and refuse a changed or foreign one (~95)
   - Files: apps/api/src/passkeys/passkeyFile.ts (new), apps/api/test/passkeyFile.test.ts (new)
   - Change: the schema and `readPasskeyFile`, as in Contracts. The checksum comes first, then JSON and shape, then the rp id.
   - Tests: a good file; one changed byte → `checksum`; with a matching checksum: not JSON, a missing field, an extra field, a

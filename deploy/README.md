@@ -456,11 +456,19 @@ The other two commands run the same way, with a different last line:
 - **Add:** `… passkeys.js import --file /tmp/<file>.json --sha256 <checksum>`. The file is made on the owner's laptop, and the
   checksum is the one printed there, not one worked out from the copy: it's what stops a swapped file, which would let someone else
   in as that user. The file itself holds nothing secret. Delete it from `/tmp` afterwards.
-- **Delete:** `… passkeys.js delete --id <number>`, with the number from `list`. It can't sign in from then on; a session it opened
-  ends by itself within 30 minutes. Delete it in that person's Passwords app too: five refused tries with it would block their address for
+- **Delete:** `… passkeys.js delete --id <number>`, with the number from `list`. It can't sign in from then on. What it already opened ends by itself: a
+  session within 30 minutes, and Claude's access, if connected from that session, up to an hour after that. Delete it in that person's Passwords app too: five refused tries with it would block their address for
   24 hours, the code sign-in included.
 
-For a lost laptop, delete its passkey here and sign in with a code. To replace a passkey, delete the old one, then add the new one.
+For a lost laptop, delete its passkey here, then end that user's open sessions and Claude connections at once. They sign in again with
+a code:
+
+```bash
+mysql -h 127.0.0.1 -u kopiyka -p kopiyka -e "DELETE s FROM sessions s JOIN users u USING (user_id) WHERE u.username = '<name>';
+  DELETE t FROM api_tokens t JOIN users u USING (user_id) WHERE u.username = '<name>'"
+```
+
+To replace a passkey, delete the old one, then add the new one.
 The result shows in the terminal; the journal keeps which command ran and when.
 
 ### Turning it off

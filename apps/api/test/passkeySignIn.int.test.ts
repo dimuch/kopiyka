@@ -5,12 +5,11 @@ import type { FastifyInstance } from 'fastify';
 import type { RowDataPacket } from 'mysql2/promise';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
-import { hotp, timeStep } from '../src/auth/totp.js';
 import type { Config } from '../src/config.js';
 import { createDb, type Db } from '../src/db.js';
+import { deletePasskey, importPasskey } from '../src/passkeys/admin.js';
 import { issueChallenge } from '../src/passkeys/challenges.js';
 import {
-  authHeader,
   clearData,
   makeUser,
   offlineRates,
@@ -20,7 +19,7 @@ import {
   testDbReachable,
   type TestUser,
 } from './helpers.js';
-import { type Knobs, newKey, TestAuthenticator } from './passkeyAuthenticator.js';
+import { type Knobs, newKey, passkeyFileOf, TestAuthenticator } from './passkeyAuthenticator.js';
 
 const T = new Date('2026-10-06T10:00:00Z');
 const RP_ID = 'localhost';
@@ -62,28 +61,12 @@ describe.skipIf(!(await testDbReachable()))('passkey sign-in (MySQL)', () => {
       payload: { response, deviceId },
     });
 
-  /** Adds a passkey for `user` through the real routes; its session and step-up use this clock step's codes. */
-  async function addPasskey(
-    user: TestUser,
-  ): Promise<{ passkey: TestAuthenticator; headers: { authorization: string } }> {
-    const headers = await authHeader(app, user, clock);
-    const started = await app.inject({
-      method: 'POST',
-      url: '/api/passkeys/registration/options',
-      headers,
-      payload: { code: hotp(user.secret, timeStep(clock.getTime()) + 1) },
-    });
+  /** Gives `user` a passkey the only way there is: the admin import. */
+  async function addPasskey(user: TestUser): Promise<TestAuthenticator> {
     const passkey = new TestAuthenticator({ origin: ORIGIN, rpId: RP_ID });
-    const options = started.json();
-    const added = await app.inject({
-      method: 'POST',
-      url: '/api/passkeys/registration/verify',
-      headers,
-      cookies: { kopiyka_passkey: options.challenge },
-      payload: { response: passkey.register(options) },
-    });
-    expect(added.statusCode).toBe(201);
-    return { passkey, headers };
+    const file = await passkeyFileOf(passkey, { username: user.username });
+    expect(await importPasskey(db, file, clock)).toHaveProperty('passkeyId');
+    return passkey;
   }
 
   /** The whole sign-in with the browser's answer varied by `knobs`. */
@@ -156,7 +139,7 @@ describe.skipIf(!(await testDbReachable()))('passkey sign-in (MySQL)', () => {
     });
 
     it('signs in without a username, with the same session cookie as a code sign-in', async () => {
-      const { passkey } = await addPasskey(ann);
+      const passkey = await addPasskey(ann);
 
       const res = await signIn(passkey);
 
@@ -178,19 +161,17 @@ describe.skipIf(!(await testDbReachable()))('passkey sign-in (MySQL)', () => {
     });
 
     it('records when the passkey was last used, and its counter', async () => {
-      const { passkey, headers } = await addPasskey(ann);
+      const passkey = await addPasskey(ann);
       clock = new Date(T.getTime() + 60_000);
 
       expect((await signIn(passkey, { counter: 5, backedUp: false })).statusCode).toBe(200);
 
-      const listed = await app.inject({ method: 'GET', url: '/api/passkeys', headers });
-      expect(listed.json().passkeys[0].lastUsedAt).toBe(clock.toISOString());
-      const [rows] = await db.query<RowDataPacket[]>('SELECT sign_count, backed_up FROM passkeys');
-      expect(rows).toEqual([{ sign_count: 5, backed_up: 0 }]);
+      const [rows] = await db.query<RowDataPacket[]>('SELECT sign_count, backed_up, last_used_at FROM passkeys');
+      expect(rows).toEqual([{ sign_count: 5, backed_up: 0, last_used_at: clock }]);
     });
 
     it('accepts a passkey that never counts, again and again', async () => {
-      const { passkey } = await addPasskey(ann);
+      const passkey = await addPasskey(ann);
       expect((await signIn(passkey, { counter: 0 })).statusCode).toBe(200);
       expect((await signIn(passkey, { counter: 0 })).statusCode).toBe(200);
     });
@@ -218,7 +199,7 @@ describe.skipIf(!(await testDbReachable()))('passkey sign-in (MySQL)', () => {
       [
         "another user's handle",
         async (passkey) => {
-          const { passkey: bobs } = await addPasskey(await makeUser(db, config, 'bob'));
+          const bobs = await addPasskey(await makeUser(db, config, 'bob'));
           return answer({ userHandle: bobs.userHandle })(passkey);
         },
       ],
@@ -261,7 +242,7 @@ describe.skipIf(!(await testDbReachable()))('passkey sign-in (MySQL)', () => {
         },
       ],
     ])('refuses %s with the same answer and no session', async (_case, attempt) => {
-      const { passkey } = await addPasskey(ann);
+      const passkey = await addPasskey(ann);
       const { challenge, response } = await attempt(passkey);
       const before = await sessionCount();
 
@@ -275,7 +256,7 @@ describe.skipIf(!(await testDbReachable()))('passkey sign-in (MySQL)', () => {
     const challengeRows = async () => (await db.query<RowDataPacket[]>('SELECT 1 FROM passkey_challenges'))[0];
 
     it('uses the challenge up on a refusal, so a good answer to it is refused too', async () => {
-      const { passkey } = await addPasskey(ann);
+      const passkey = await addPasskey(ann);
       const { challenge } = (await startSignIn()).json();
       expect((await verify(challenge, passkey.signIn({ challenge }, { signWith: newKey() }))).statusCode).toBe(401);
       expect(await challengeRows()).toEqual([]);
@@ -285,7 +266,7 @@ describe.skipIf(!(await testDbReachable()))('passkey sign-in (MySQL)', () => {
     });
 
     it('answers 400 to a malformed body and uses the challenge up', async () => {
-      const { passkey } = await addPasskey(ann);
+      const passkey = await addPasskey(ann);
       const { challenge } = (await startSignIn()).json();
       const malformed = await verify(challenge, { id: 'not an answer' });
       expect([malformed.statusCode, malformed.json().error]).toEqual([400, 'invalid_request']);
@@ -296,7 +277,7 @@ describe.skipIf(!(await testDbReachable()))('passkey sign-in (MySQL)', () => {
     });
 
     it('refuses a captured answer sent with a fresh challenge, and logs neither challenge', async () => {
-      const { passkey } = await addPasskey(ann);
+      const passkey = await addPasskey(ann);
       const captured = (await startSignIn()).json().challenge;
       const fresh = (await startSignIn()).json().challenge;
       const before = await sessionCount();
@@ -311,17 +292,9 @@ describe.skipIf(!(await testDbReachable()))('passkey sign-in (MySQL)', () => {
     });
 
     it('refuses a deleted passkey', async () => {
-      const { passkey } = await addPasskey(ann);
-      clock = new Date(T.getTime() + 60_000); // fresh codes for a new session and the step-up
-      const headers = await authHeader(app, ann, clock);
+      const passkey = await addPasskey(ann);
       const [rows] = await db.query<RowDataPacket[]>('SELECT passkey_id FROM passkeys');
-      const deleted = await app.inject({
-        method: 'DELETE',
-        url: `/api/passkeys/${rows[0]!.passkey_id}`,
-        headers,
-        payload: { code: hotp(ann.secret, timeStep(clock.getTime()) + 1) },
-      });
-      expect(deleted.statusCode).toBe(204);
+      expect(await deletePasskey(db, rows[0]!.passkey_id)).toEqual({ username: 'ann', name: 'MacBook' });
 
       expect((await signIn(passkey)).json()).toEqual({ error: 'invalid_credentials' });
     });
@@ -338,7 +311,7 @@ describe.skipIf(!(await testDbReachable()))('passkey sign-in (MySQL)', () => {
       }
 
       it('blocks an address after 5 failures, even for a good passkey', async () => {
-        const { passkey } = await addPasskey(ann);
+        const passkey = await addPasskey(ann);
         for (let i = 0; i < 5; i++) expect((await fail(passkey, { ip: '203.0.113.7' })).statusCode).toBe(401);
 
         const res = await succeed(passkey, { ip: '203.0.113.7' });
@@ -347,7 +320,7 @@ describe.skipIf(!(await testDbReachable()))('passkey sign-in (MySQL)', () => {
       });
 
       it('counts one device across addresses', async () => {
-        const { passkey } = await addPasskey(ann);
+        const passkey = await addPasskey(ann);
         const deviceId = 'device-0123456789';
         for (let i = 0; i < 5; i++) {
           expect((await fail(passkey, { ip: `203.0.113.${i + 1}`, deviceId })).statusCode).toBe(401);
@@ -358,7 +331,7 @@ describe.skipIf(!(await testDbReachable()))('passkey sign-in (MySQL)', () => {
       });
 
       it('counts an answer without a challenge, so dropping the cookie gives no free tries', async () => {
-        const { passkey } = await addPasskey(ann);
+        const passkey = await addPasskey(ann);
         const { challenge } = (await startSignIn()).json();
         for (let i = 0; i < 5; i++) {
           const res = await verify(undefined, passkey.signIn({ challenge }), { ip: '203.0.113.7' });
@@ -373,7 +346,7 @@ describe.skipIf(!(await testDbReachable()))('passkey sign-in (MySQL)', () => {
         ['a counter that went back', { counter: 3 }, 'Response counter value 3 was lower than expected 5'],
         ['a signature by another key', { counter: 6, signWith: newKey() }, 'bad_signature'],
       ])('gives the reason for %s and none of the answer', async (_case, knobs, reason) => {
-        const { passkey } = await addPasskey(ann);
+        const passkey = await addPasskey(ann);
         expect((await signIn(passkey, { counter: 5 })).statusCode).toBe(200);
         logs = '';
         const { challenge } = (await startSignIn()).json();
@@ -391,7 +364,7 @@ describe.skipIf(!(await testDbReachable()))('passkey sign-in (MySQL)', () => {
       });
 
       it('never quotes client data it could not read', async () => {
-        const { passkey } = await addPasskey(ann);
+        const passkey = await addPasskey(ann);
         const { challenge } = (await startSignIn()).json();
         const response = passkey.signIn({ challenge });
         response.response.clientDataJSON = Buffer.from(`{"challenge":"${challenge}", oops`).toString('base64url');

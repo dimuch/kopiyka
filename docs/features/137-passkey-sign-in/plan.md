@@ -396,7 +396,7 @@ at, check)`, so `no_challenge` failures count too (a client that drops the cooki
   - Tests: the list has both users' passkeys with name, created and last used; delete removes one row, returns whose it was and leaves
     the others; an unknown id → null.
   - Verify: on the local database, `yarn api passkeys list`, then `import` with a wrong `--sha256` → one line, exit 1.
-- [ ] C4. Store the sign-in tests' passkeys through the import (~70, tests only)
+- [x] C4. Store the sign-in tests' passkeys through the import (~70, tests only)
   - Files: apps/api/test/passkeySignIn.int.test.ts
   - Change: `addPasskey` uses `TestAuthenticator`, `passkeyFileOf` and `importPasskey`; "deleted" uses `deletePasskey`; last-used reads
     the row. No test here uses PR A's routes any more.

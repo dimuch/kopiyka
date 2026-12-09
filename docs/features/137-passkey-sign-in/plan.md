@@ -228,7 +228,7 @@ req.auth.username, ip: ipKey(req.ip), deviceId }), … redeemCode …)` and answ
   - Change: `finishSignIn(deps, req, reply, userId, at): Promise<{ token; expiresAt }>` holds `createSession`, the
     best-effort `pruneThrottle` (with its comment) and the `kopiyka_session` cookie. `SESSION_COOKIE` moves with it.
   - Tests: `auth.int.test.ts` passes unchanged (cookie flags, TTL, native token).
-- [ ] B2. Let the web ask whether passkeys are on and start a passkey sign-in (~90)
+- [x] B2. Let the web ask whether passkeys are on and start a passkey sign-in (~90)
   - Files: apps/api/src/passkeys/signInRoutes.ts (new), apps/api/src/app.ts, apps/api/test/passkeySignIn.int.test.ts
     (new)
   - Change: `GET /api/passkeys/status` → 204. `POST /api/passkeys/sign-in/options` issues a `sign_in` challenge and

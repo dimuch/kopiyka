@@ -1,6 +1,11 @@
 import { createHash, generateKeyPairSync, randomBytes, sign, type KeyObject } from 'node:crypto';
-import type { AuthenticationResponseJSON, RegistrationResponseJSON } from '@simplewebauthn/server';
+import {
+  type AuthenticationResponseJSON,
+  type RegistrationResponseJSON,
+  verifyRegistrationResponse,
+} from '@simplewebauthn/server';
 import { isoCBOR } from '@simplewebauthn/server/helpers';
+import type { PasskeyFile } from '../src/passkeys/passkeyFile.js';
 
 /** What a real browser and authenticator would vary; the defaults make a valid passkey for localhost. */
 export interface Knobs {
@@ -39,7 +44,7 @@ export class TestAuthenticator {
   readonly key = newKey();
   userHandle = '';
 
-  constructor(private readonly defaults: Required<Pick<Knobs, 'origin' | 'rpId'>>) {}
+  constructor(readonly defaults: Required<Pick<Knobs, 'origin' | 'rpId'>>) {}
 
   register(options: { challenge: string; user: { id: string } }, knobs: Knobs = {}): RegistrationResponseJSON {
     const { origin, rpId } = { ...this.defaults, ...knobs };
@@ -113,4 +118,34 @@ export class TestAuthenticator {
   private clientData(type: string, challenge: string, origin: string): string {
     return Buffer.from(JSON.stringify({ type, challenge, origin, crossOrigin: false })).toString('base64url');
   }
+}
+
+/** Makes `authenticator`'s passkey with a new user handle and returns its file, read out by the library's own check. */
+export async function passkeyFileOf(
+  authenticator: TestAuthenticator,
+  fields: Pick<PasskeyFile, 'username'> & Partial<PasskeyFile>,
+): Promise<PasskeyFile> {
+  const { origin, rpId } = authenticator.defaults;
+  const challenge = randomBytes(32).toString('base64url');
+  const userHandle = fields.userHandle ?? randomBytes(32).toString('base64url');
+  const result = await verifyRegistrationResponse({
+    response: authenticator.register({ challenge, user: { id: userHandle } }),
+    expectedChallenge: challenge,
+    expectedOrigin: origin,
+    expectedRPID: rpId,
+  });
+  if (!result.verified) throw new Error('registration not verified');
+  const { credential, credentialBackedUp } = result.registrationInfo;
+  return {
+    format: 'kopiyka-passkey-1',
+    rpId,
+    name: 'MacBook',
+    userHandle,
+    credentialId: credential.id,
+    publicKey: b64url(credential.publicKey),
+    signCount: credential.counter,
+    transports: ['hybrid', 'internal'],
+    backedUp: credentialBackedUp,
+    ...fields,
+  };
 }

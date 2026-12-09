@@ -3,16 +3,17 @@
 A snapshot so work can pick up in any tool (Claude Code or Copilot) without the chat history.
 Update it when a brief ships, is planned or is dropped.
 
-Snapshot: 2026-12-09, `main` at v1.28.0 (`211dceae`, after PR #213: part 1 of brief 137).
+Snapshot: 2026-12-09, `main` at v1.29.0 (`cbe53cb5`, after PR #215: passkey sign-in in the API, brief 137).
 
 ## In progress
 
-### 137 · Passkey sign-in (three PRs; part 1 done: #213, v1.28.0)
+### 137 · Passkey sign-in (four PRs; A #213 v1.28.0 and B #215 v1.29.0 done)
 
-Brief and plan: `docs/features/137-passkey-sign-in/`. Split at Gate A. Part 1 (A) is the API for adding, listing, renaming
-and deleting passkeys; part 2 (B) signs in with one; part 3 (C) is the web: Settings → Passkeys and "Sign in with passkey".
-Off in production until `WEBAUTHN_*` is in `api.env` (`deploy/README.md`, "Passkeys"), best set once part 3 is live. Safari
-and iPhone checks belong to part 3.
+Brief and plan: `docs/features/137-passkey-sign-in/`. A added the schema and routes to manage passkeys, B signs in with one. The
+owner then changed the brief (2026-12-09): passkeys only for users the owner picks, made with Touch ID on the owner's Mac and imported on
+the server; no Settings screen and no phones. C replaces A's routes with a server script (import, list, delete). D is the tool that
+makes a passkey on the Mac and the "Sign in with passkey" button, with the Safari check. Off in production until `WEBAUTHN_*` is in
+`api.env` (`deploy/README.md`, "Passkeys"), best set once D is live.
 
 ## Recently finished
 

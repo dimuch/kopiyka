@@ -411,7 +411,7 @@ at, check)`, so `no_challenge` failures count too (a client that drops the cooki
   - Tests: the five old routes → 404 `not_found`, on and off, signed in and not. With passkeys on, the app's only routes containing
     `passkey` are status, sign-in options and sign-in verify, read from `app.printRoutes({ commonPrefix: false })`, so a new one fails the test. Five
     refused passkey sign-ins → a good code from that address gets 429 `blocked` too (no test covers the two together today).
-- [ ] C6. Document the passkey scripts (~50)
+- [x] C6. Document the passkey scripts (~50)
   - Files: deploy/README.md, docs/features/BACKLOG.md
   - Change: "Passkeys" gets import, list and delete as `systemd-run` commands like step 10's, the order (config, restart, import), and
     what to do for a lost laptop: delete, and the code sign-in still works. BACKLOG's entry for 137 drops Settings and lists C and D.

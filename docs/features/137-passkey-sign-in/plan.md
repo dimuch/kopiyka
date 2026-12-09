@@ -656,7 +656,8 @@ the reason wasn't found. The first run left its temporary folder behind, for a r
 was removed, the script too (step 9). Step 8, deleting `trial-client-device` from Passwords: still open.
 
 PR C: C3's script was run from `dist` against the test database, through every command and refusal, not on the owner's local database, which has
-no passkeys tables yet. `deletePasskey` finds the passkey through `listPasskeys`. C6's `journalctl` check waits for the deploy.
+no passkeys tables yet. `deletePasskey` finds the passkey through `listPasskeys`. C6's `journalctl` check waits for the deploy. The review's nits were fixed as their own commits: two race
+tests, the cleared cookie's path, no passkey data in the script's unexpected errors, and how to end open sessions after a lost laptop.
 
 ## Consolidate
 

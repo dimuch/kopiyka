@@ -468,6 +468,11 @@ PR A: none from the slices. Review round 1 added, as their own commits: tests th
 registration uses its challenge up, the missing no-session and body cases, de-duplicated transports (capped at 20), and
 a start-time check that each origin's host is the rp id or under it.
 
+PR B: branched from `main`, not stacked, because #213 had merged. The browser credential's Zod shape went into
+`passkeys/credentialBody.ts` in B3, shared by both verify routes. Unreadable client data is refused with the fixed log
+reason `client_data` (Node's JSON error can quote the input), and the library's messages are cut to 200 characters. B5
+also lists the brief in BACKLOG.md.
+
 ## Consolidate
 
 PR A (2026-12-08): reused 0 · extracted 0 · left 5.
@@ -479,3 +484,10 @@ PR A (2026-12-08): reused 0 · extracted 0 · left 5.
 - LEAVE `challengeCookie` beside the login's inline session-cookie options: different path, lifetime and name.
 - LEAVE the `PasskeyDto` built in the list and in registration/verify: two copies of three lines in one file.
 - LEAVE `isDuplicate`: the only `ER_DUP_ENTRY` check in `apps/api/src`.
+
+PR B (2026-12-09): reused 0 · extracted 1 · left 2.
+
+- EXTRACT `CodeField` and `DeviceIdField` (`auth/codes.ts`): the third copy came with the sign-in body (3e4691c6).
+- B1's `finishSignIn` and B3's `credentialBody` were already the shared versions.
+- LEAVE issue-challenge-and-set-cookie in the two options routes, and read-clear-take in the two verify routes: two
+  copies of three lines each, with different ceremonies and owners.

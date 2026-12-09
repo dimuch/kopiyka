@@ -5,11 +5,12 @@ import type { FastifyInstance } from 'fastify';
 import type { RowDataPacket } from 'mysql2/promise';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
+import { hotp, timeStep } from '../src/auth/totp.js';
 import type { Config } from '../src/config.js';
 import { createDb, type Db } from '../src/db.js';
 import { deletePasskey, importPasskey } from '../src/passkeys/admin.js';
-import { issueChallenge } from '../src/passkeys/challenges.js';
 import {
+  authHeader,
   clearData,
   makeUser,
   offlineRates,
@@ -96,6 +97,37 @@ describe.skipIf(!(await testDbReachable()))('passkey sign-in (MySQL)', () => {
     clock = T;
     logs = '';
     ann = await makeUser(db, config, 'ann');
+  });
+
+  describe('what the API can do with passkeys', () => {
+    it('is asking whether they are on and signing in, nothing else', () => {
+      const paths = app
+        .printRoutes({ commonPrefix: false })
+        .split('\n')
+        .filter((line) => line.includes('passkey'))
+        .map((line) => line.replace(/^[^/]*/, ''));
+      expect(paths.sort()).toEqual([
+        '/api/passkeys/sign-in/options (POST)',
+        '/api/passkeys/sign-in/verify (POST)',
+        '/api/passkeys/status (GET, HEAD)',
+      ]);
+    });
+
+    it.each([
+      ['GET', '/api/passkeys'],
+      ['POST', '/api/passkeys/registration/options'],
+      ['POST', '/api/passkeys/registration/verify'],
+      ['PATCH', '/api/passkeys/1'],
+      ['DELETE', '/api/passkeys/1'],
+    ] as const)('is not %s %s, on or off, signed in or not', async (method, url) => {
+      const signedIn = await authHeader(app, ann, clock);
+      for (const on of [app, offApp]) {
+        for (const headers of [signedIn, {}]) {
+          const res = await on.inject({ method, url, headers });
+          expect([res.statusCode, res.json()]).toEqual([404, { error: 'not_found' }]);
+        }
+      }
+    });
   });
 
   describe('GET /api/passkeys/status', () => {
@@ -234,13 +266,6 @@ describe.skipIf(!(await testDbReachable()))('passkey sign-in (MySQL)', () => {
         'no challenge cookie',
         async (passkey) => ({ challenge: undefined, response: (await answer({})(passkey)).response }),
       ],
-      [
-        'a challenge made for adding a passkey',
-        async (passkey) => {
-          const challenge = await issueChallenge(db, { ceremony: 'register', userId: ann.userId }, clock);
-          return { challenge, response: passkey.signIn({ challenge }) };
-        },
-      ],
     ])('refuses %s with the same answer and no session', async (_case, attempt) => {
       const passkey = await addPasskey(ann);
       const { challenge, response } = await attempt(passkey);
@@ -317,6 +342,22 @@ describe.skipIf(!(await testDbReachable()))('passkey sign-in (MySQL)', () => {
         const res = await succeed(passkey, { ip: '203.0.113.7' });
         expect([res.statusCode, res.json()]).toEqual([429, { error: 'blocked' }]);
         expect((await succeed(passkey, { ip: '203.0.113.8' })).statusCode).toBe(200);
+      });
+
+      it('blocks the code sign-in from that address too', async () => {
+        const passkey = await addPasskey(ann);
+        const codeSignIn = (remoteAddress: string) =>
+          app.inject({
+            method: 'POST',
+            url: '/api/auth/login',
+            remoteAddress,
+            payload: { username: 'ann', code: hotp(ann.secret, timeStep(clock.getTime())) },
+          });
+        for (let i = 0; i < 5; i++) expect((await fail(passkey, { ip: '203.0.113.7' })).statusCode).toBe(401);
+
+        const res = await codeSignIn('203.0.113.7');
+        expect([res.statusCode, res.json()]).toEqual([429, { error: 'blocked' }]);
+        expect((await codeSignIn('203.0.113.8')).statusCode).toBe(200);
       });
 
       it('counts one device across addresses', async () => {

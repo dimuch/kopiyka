@@ -3,8 +3,6 @@ import type { ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import { hashToken } from '../auth/sessions.js';
 import type { Db } from '../db.js';
 
-export type Ceremony = 'register' | 'sign_in';
-
 /** Long enough to read the browser's prompt and approve; after that a challenge is useless. */
 const CHALLENGE_TTL_MS = 5 * 60 * 1000;
 
@@ -25,42 +23,29 @@ export function challengeCookie(cookieSecure: boolean) {
  * Makes a random challenge (32 bytes, base64url) and stores its hash for 5 minutes, clearing expired ones first. Pass
  * it to the library as bytes (`isoBase64URL.toBuffer`) so the options carry this same string back.
  */
-export async function issueChallenge(
-  db: Db,
-  owner: { ceremony: Ceremony; userId: number | null },
-  at: Date,
-): Promise<string> {
+export async function issueChallenge(db: Db, at: Date): Promise<string> {
   await db.query('DELETE FROM passkey_challenges WHERE expires_at < ?', [at]);
   const challenge = randomBytes(32).toString('base64url');
-  await db.query('INSERT INTO passkey_challenges (challenge_hash, ceremony, user_id, expires_at) VALUES (?, ?, ?, ?)', [
+  // Only sign-ins use challenges here. The table's 'register' and user_id are from adding passkeys over the web, which
+  // v1.30.0 removed.
+  await db.query("INSERT INTO passkey_challenges (challenge_hash, ceremony, expires_at) VALUES (?, 'sign_in', ?)", [
     hashToken(challenge),
-    owner.ceremony,
-    owner.userId,
     new Date(at.getTime() + CHALLENGE_TTL_MS),
   ]);
   return challenge;
 }
 
 /**
- * Uses a challenge up: it's deleted on the first try, whatever the outcome, and only a caller whose DELETE removed the
- * row gets it, so two requests racing with the same challenge can't both pass. Null when it's unknown, already used,
- * expired or made for the other ceremony.
+ * Uses a challenge up and says whether it was good: it's deleted on the first try, whatever the outcome, and only a caller
+ * whose DELETE removed the row may go on, so two requests racing with the same challenge can't both pass. False when it's
+ * unknown, already used or expired.
  */
-export async function takeChallenge(
-  db: Db,
-  challenge: string,
-  ceremony: Ceremony,
-  at: Date,
-): Promise<{ userId: number | null } | null> {
+export async function takeChallenge(db: Db, challenge: string, at: Date): Promise<boolean> {
   const hash = hashToken(challenge);
-  const [rows] = await db.query<RowDataPacket[]>(
-    'SELECT ceremony, user_id, expires_at FROM passkey_challenges WHERE challenge_hash = ?',
-    [hash],
-  );
-  const row = rows[0];
-  if (!row) return null;
+  const [rows] = await db.query<RowDataPacket[]>('SELECT expires_at FROM passkey_challenges WHERE challenge_hash = ?', [
+    hash,
+  ]);
+  if (!rows[0]) return false;
   const [res] = await db.query<ResultSetHeader>('DELETE FROM passkey_challenges WHERE challenge_hash = ?', [hash]);
-  if (res.affectedRows !== 1) return null;
-  if ((row.expires_at as Date).getTime() < at.getTime() || row.ceremony !== ceremony) return null;
-  return { userId: row.user_id === null ? null : Number(row.user_id) };
+  return res.affectedRows === 1 && (rows[0].expires_at as Date).getTime() >= at.getTime();
 }

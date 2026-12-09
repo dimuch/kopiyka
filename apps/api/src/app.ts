@@ -15,7 +15,6 @@ import type { Db } from './db.js';
 import { errForLog } from './errForLog.js';
 import { ledgerAccess } from './ledgers/access.js';
 import { ledgerRoutes } from './ledgers/routes.js';
-import { passkeyRoutes } from './passkeys/routes.js';
 import { passkeySignInRoutes } from './passkeys/signInRoutes.js';
 import type { RateFetcher } from './rates/nbu.js';
 import { rateRoutes } from './rates/routes.js';
@@ -95,7 +94,6 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await rateRoutes(app, deps);
   await expenseRoutes(app, deps);
   await apiTokenRoutes(app, deps);
-  await passkeyRoutes(app, deps);
   await passkeySignInRoutes(app, deps);
 
   return app;

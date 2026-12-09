@@ -401,7 +401,7 @@ at, check)`, so `no_challenge` failures count too (a client that drops the cooki
   - Change: `addPasskey` uses `TestAuthenticator`, `passkeyFileOf` and `importPasskey`; "deleted" uses `deletePasskey`; last-used reads
     the row. No test here uses PR A's routes any more.
   - Tests: every case keeps its assertions.
-- [ ] C5. Remove the routes that add and manage passkeys (~55 new, ~850 out)
+- [x] C5. Remove the routes that add and manage passkeys (~55 new, ~850 out)
   - Files: delete apps/api/src/passkeys/routes.ts, apps/api/src/passkeys/credentialBody.ts and apps/api/test/passkeys.int.test.ts;
     change src/app.ts, src/passkeys/challenges.ts, src/passkeys/signInRoutes.ts, src/auth/codes.ts (comment), and the tests
     passkeyChallenges.int and passkeySignIn.int

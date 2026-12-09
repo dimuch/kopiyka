@@ -440,7 +440,32 @@ The rp id is the site's domain: passkeys belong to it, so changing it later orph
 the vhost first if it's older than this section (its login limit covers the passkey sign-in), as in "After changing the
 vhost". Check: `curl -s -o /dev/null -w '%{http_code}\n' https://kopiyka.englishplus.com.ua/api/passkeys/status` → 204.
 
-**To turn it off:** take both lines out and restart. Stored passkeys stay in the database and work again if you turn it
+### Who has one
+
+Only the owner gives someone a passkey, with a script on the droplet: no page or route can add, list or delete one. Each user has
+one at most. The config above must be in place first. To see them:
+
+```bash
+sudo systemd-run --pty --wait --collect -p User=kopiyka -p EnvironmentFile=/etc/kopiyka/api.env \
+  -p WorkingDirectory=/opt/kopiyka/current/apps/api \
+  /usr/bin/node dist/scripts/passkeys.js list
+```
+
+The other two commands run the same way, with a different last line:
+
+- **Add:** `… passkeys.js import --file /tmp/<file>.json --sha256 <checksum>`. The file is made on the owner's laptop, and the
+  checksum is the one printed there, not one worked out from the copy: it's what stops a swapped file, which would let someone else
+  in as that user. The file itself holds nothing secret. Delete it from `/tmp` afterwards.
+- **Delete:** `… passkeys.js delete --id <number>`, with the number from `list`. It can't sign in from then on; a session it opened
+  ends by itself within 30 minutes. Delete it in that person's Passwords app too: five refused tries with it would block their address for
+  24 hours, the code sign-in included.
+
+For a lost laptop, delete its passkey here and sign in with a code. To replace a passkey, delete the old one, then add the new one.
+The result shows in the terminal; the journal keeps which command ran and when.
+
+### Turning it off
+
+Take both lines out and restart. Stored passkeys stay in the database and work again if you turn it
 back on; the code sign-in works throughout.
 
 ## Service hardening

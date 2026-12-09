@@ -253,7 +253,7 @@ expectedChallenge: challenge)`, which must return `verified: true` (`false` → 
     and a register-ceremony cookie (13 cases): each gets the identical 401 body, no session cookie, and the
     `sessions` count unchanged. A passkey deleted through A8 → 401. With no config, `POST /api/passkeys/sign-in/verify`
     → 404.
-- [ ] B4. Throttle failed passkey sign-ins like code sign-ins (~90)
+- [x] B4. Throttle failed passkey sign-ins like code sign-ins (~90)
   - Files: apps/api/src/passkeys/signInRoutes.ts, apps/api/test/passkeySignIn.int.test.ts
   - Change: the transaction becomes `throttledAttempt(db, throttleKeys({ username: '', ip: ipKey(req.ip), deviceId }),
 at, check)`, so `no_challenge` failures count too (a client that drops the cookie can't try for free). Blocked →

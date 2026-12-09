@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { Writable } from 'node:stream';
 import type { AuthenticationResponseJSON } from '@simplewebauthn/server';
 import type { FastifyInstance } from 'fastify';
 import type { RowDataPacket } from 'mysql2/promise';
@@ -27,7 +28,18 @@ const ORIGIN = 'http://localhost:8081';
 
 describe.skipIf(!(await testDbReachable()))('passkey sign-in (MySQL)', () => {
   const totpKey = randomBytes(32);
-  const config: Config = { ...testConfig(totpKey), passkeys: { rpId: RP_ID, origins: [ORIGIN] } };
+  const config: Config = {
+    ...testConfig(totpKey),
+    logLevel: 'info',
+    passkeys: { rpId: RP_ID, origins: [ORIGIN] },
+  };
+  let logs = '';
+  const logStream = new Writable({
+    write(chunk, _encoding, done) {
+      logs += String(chunk);
+      done();
+    },
+  });
   let db: Db;
   let app: FastifyInstance;
   let offApp: FastifyInstance;
@@ -37,12 +49,17 @@ describe.skipIf(!(await testDbReachable()))('passkey sign-in (MySQL)', () => {
   const status = (on = app) => on.inject({ method: 'GET', url: '/api/passkeys/status' });
   const startSignIn = (on = app) => on.inject({ method: 'POST', url: '/api/passkeys/sign-in/options' });
 
-  const verify = (challenge: string | undefined, response: object, on = app) =>
+  const verify = (
+    challenge: string | undefined,
+    response: object,
+    { on = app, ip = '127.0.0.1', deviceId }: { on?: FastifyInstance; ip?: string; deviceId?: string } = {},
+  ) =>
     on.inject({
       method: 'POST',
       url: '/api/passkeys/sign-in/verify',
+      remoteAddress: ip,
       cookies: challenge ? { kopiyka_passkey: challenge } : {},
-      payload: { response },
+      payload: { response, deviceId },
     });
 
   /** Adds a passkey for `user` through the real routes; its session and step-up use this clock step's codes. */
@@ -81,7 +98,7 @@ describe.skipIf(!(await testDbReachable()))('passkey sign-in (MySQL)', () => {
   beforeAll(async () => {
     await resetSchema();
     db = createDb(TEST_DB_URL!);
-    app = await buildApp({ config, db, now: () => clock, fetchRate: offlineRates });
+    app = await buildApp({ config, db, now: () => clock, fetchRate: offlineRates, logStream });
     offApp = await buildApp({ config: testConfig(totpKey), db, now: () => clock, fetchRate: offlineRates });
   });
 
@@ -94,6 +111,7 @@ describe.skipIf(!(await testDbReachable()))('passkey sign-in (MySQL)', () => {
   beforeEach(async () => {
     await clearData(db);
     clock = T;
+    logs = '';
     ann = await makeUser(db, config, 'ann');
   });
 
@@ -133,7 +151,7 @@ describe.skipIf(!(await testDbReachable()))('passkey sign-in (MySQL)', () => {
 
   describe('POST /api/passkeys/sign-in/verify', () => {
     it('answers 404 when passkeys are off', async () => {
-      const res = await verify('anything', {}, offApp);
+      const res = await verify('anything', {}, { on: offApp });
       expect([res.statusCode, res.json()]).toEqual([404, { error: 'not_found' }]);
     });
 
@@ -262,6 +280,82 @@ describe.skipIf(!(await testDbReachable()))('passkey sign-in (MySQL)', () => {
       expect(deleted.statusCode).toBe(204);
 
       expect((await signIn(passkey)).json()).toEqual({ error: 'invalid_credentials' });
+    });
+
+    describe('throttle', () => {
+      /** A refused sign-in (signed by another key) from `from`. */
+      async function fail(passkey: TestAuthenticator, from: { ip?: string; deviceId?: string }) {
+        const { challenge } = (await startSignIn()).json();
+        return verify(challenge, passkey.signIn({ challenge }, { signWith: newKey() }), from);
+      }
+      async function succeed(passkey: TestAuthenticator, from: { ip?: string; deviceId?: string }) {
+        const { challenge } = (await startSignIn()).json();
+        return verify(challenge, passkey.signIn({ challenge }), from);
+      }
+
+      it('blocks an address after 5 failures, even for a good passkey', async () => {
+        const { passkey } = await addPasskey(ann);
+        for (let i = 0; i < 5; i++) expect((await fail(passkey, { ip: '203.0.113.7' })).statusCode).toBe(401);
+
+        const res = await succeed(passkey, { ip: '203.0.113.7' });
+        expect([res.statusCode, res.json()]).toEqual([429, { error: 'blocked' }]);
+        expect((await succeed(passkey, { ip: '203.0.113.8' })).statusCode).toBe(200);
+      });
+
+      it('counts one device across addresses', async () => {
+        const { passkey } = await addPasskey(ann);
+        const deviceId = 'device-0123456789';
+        for (let i = 0; i < 5; i++) {
+          expect((await fail(passkey, { ip: `203.0.113.${i + 1}`, deviceId })).statusCode).toBe(401);
+        }
+
+        const res = await succeed(passkey, { ip: '203.0.113.99', deviceId });
+        expect([res.statusCode, res.json()]).toEqual([429, { error: 'blocked' }]);
+      });
+
+      it('counts an answer without a challenge, so dropping the cookie gives no free tries', async () => {
+        const { passkey } = await addPasskey(ann);
+        const { challenge } = (await startSignIn()).json();
+        for (let i = 0; i < 5; i++) {
+          const res = await verify(undefined, passkey.signIn({ challenge }), { ip: '203.0.113.7' });
+          expect(res.statusCode).toBe(401);
+        }
+        expect((await succeed(passkey, { ip: '203.0.113.7' })).statusCode).toBe(429);
+      });
+    });
+
+    describe('logs', () => {
+      it.each<[string, Knobs, string]>([
+        ['a counter that went back', { counter: 3 }, 'Response counter value 3 was lower than expected 5'],
+        ['a signature by another key', { counter: 6, signWith: newKey() }, 'bad_signature'],
+      ])('gives the reason for %s and none of the answer', async (_case, knobs, reason) => {
+        const { passkey } = await addPasskey(ann);
+        expect((await signIn(passkey, { counter: 5 })).statusCode).toBe(200);
+        logs = '';
+        const { challenge } = (await startSignIn()).json();
+        const response = passkey.signIn({ challenge }, knobs);
+
+        expect((await verify(challenge, response)).statusCode).toBe(401);
+
+        const line = logs.split('\n').find((entry) => entry.includes('passkey sign-in failed'))!;
+        expect(JSON.parse(line)).toMatchObject({ level: 40, reason });
+        const { clientDataJSON, authenticatorData, signature, userHandle } = response.response;
+        for (const value of [challenge, response.id, clientDataJSON, authenticatorData, signature, userHandle!]) {
+          expect(logs).not.toContain(value);
+        }
+      });
+
+      it('never quotes client data it could not read', async () => {
+        const { passkey } = await addPasskey(ann);
+        const { challenge } = (await startSignIn()).json();
+        const response = passkey.signIn({ challenge });
+        response.response.clientDataJSON = Buffer.from(`{"challenge":"${challenge}", oops`).toString('base64url');
+
+        expect((await verify(challenge, response)).statusCode).toBe(401);
+
+        expect(logs).toContain('"reason":"client_data"');
+        expect(logs).not.toContain(challenge.slice(0, 10));
+      });
     });
   });
 });

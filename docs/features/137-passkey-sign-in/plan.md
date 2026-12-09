@@ -235,7 +235,7 @@ req.auth.username, ip: ipKey(req.ip), deviceId }), … redeemCode …)` and answ
     sets the cookie. Both are registered only when on.
   - Tests: off → both 404; status → 204; options take no username, have no `allowCredentials`,
     `userVerification: 'required'`, the rp id, and set the cookie; a row with ceremony `sign_in` and `user_id` NULL.
-- [ ] B3. Sign in with a passkey, with one generic refusal (~150)
+- [x] B3. Sign in with a passkey, with one generic refusal (~150)
   - Files: apps/api/src/passkeys/signInRoutes.ts, apps/api/test/passkeySignIn.int.test.ts
   - Change: `POST /api/passkeys/sign-in/verify` takes the challenge first (deleted whatever the outcome) and clears
     the cookie. Then, in a plain transaction on one connection, a `check(conn)`: find the passkey by credential id

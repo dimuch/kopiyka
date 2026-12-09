@@ -471,7 +471,9 @@ a start-time check that each origin's host is the rp id or under it.
 PR B: branched from `main`, not stacked, because #213 had merged. The browser credential's Zod shape went into
 `passkeys/credentialBody.ts` in B3, shared by both verify routes. Unreadable client data is refused with the fixed log
 reason `client_data` (Node's JSON error can quote the input), and the library's messages are cut to 200 characters. B5
-also lists the brief in BACKLOG.md.
+also lists the brief in BACKLOG.md. Review round 1 added tests for a mismatched challenge and for using the challenge up after a
+refusal or a malformed body, and `passkeyId` beside `reason` in the "passkey sign-in failed" log once the passkey is
+known.
 
 ## Consolidate
 
@@ -487,7 +489,7 @@ PR A (2026-12-08): reused 0 · extracted 0 · left 5.
 
 PR B (2026-12-09): reused 0 · extracted 1 · left 2.
 
-- EXTRACT `CodeField` and `DeviceIdField` (`auth/codes.ts`): the third copy came with the sign-in body (3e4691c6).
+- EXTRACT `CodeField` and `DeviceIdField` (`auth/codes.ts`): the third copy came with the sign-in body.
 - B1's `finishSignIn` and B3's `credentialBody` were already the shared versions.
 - LEAVE issue-challenge-and-set-cookie in the two options routes, and read-clear-take in the two verify routes: two
   copies of three lines each, with different ceremonies and owners.

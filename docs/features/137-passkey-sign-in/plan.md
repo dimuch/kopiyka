@@ -1,139 +1,233 @@
 # Plan: Passkey sign-in
 
 Status: approved <!-- draft → skeptic-approved → approved (by the user) -->
-Brief: ./brief.md
-Branch: feat/passkey-sign-in (PR A); PRs B–D stack on it, see "Split" below
-Base: origin/main (`c00667b8`, v1.27.1)
+Brief: ./brief.md (changed by the owner on 2026-12-09, see Revision 3)
+Branch: feat/passkey-scripts (PR C), then feat/passkey-web (PR D); PRs A and B are merged
+Base: origin/main (`cbe53cb5`, v1.29.0)
 
 ## Approach
 
-A new `passkeys` API domain, switched on only when `WEBAUTHN_RP_ID` and `WEBAUTHN_ORIGINS` are both set (the
-`apiTokens` pattern: nothing is registered while it's off, so every route answers the global 404). It uses
-`@simplewebauthn/server` for the WebAuthn checks and keeps the rest in this repo's shapes. Challenges are random, sit
-in a new `passkey_challenges` table as `hashToken(challenge)` for 5 minutes, and reach the browser in an httpOnly
-`SameSite=Strict` cookie. A verify route deletes the row before it checks anything. Sign-in runs inside the existing
-`throttledAttempt`, keyed by IP and device only (there's no username), and ends in the same session and cookie as the
-code login, through a helper both routes share. Add and delete need a fresh code (the step-up). That check is the
-login's code check moved into `auth/codes.ts`, run through the same throttle with the session's username. The web app
-uses `@simplewebauthn/browser`. All passkey calls live in `data/passkeys.ts`. A `passkeysOn()` probe (web, WebAuthn in
-the browser, the API's status route answers 204) decides whether the login button and the Settings → Passkeys row
-show, so native and the switched-off web look as they do today.
+PRs A and B are merged: config, schema, challenges, throttled sign-in. The last deployment is v1.27.1, from before
+them, so none of it has ever run in production. From here only the owner can give someone a passkey, in three steps:
 
-Alternative considered: our own WebAuthn parsing (CBOR, COSE, signature checks) with no dependency. Lost because it
-means hundreds of lines of security code with no reviewed upstream, and the brief names the library. Smaller
-alternatives lost too. Keeping challenges in memory breaks the brief's "stored hashed in the DB" rule and a restart.
-Using the session age as the step-up was the brief's open question, and the user chose the code.
+1. **Laptop:** `yarn api make-passkey` serves one page over HTTPS on loopback and opens it in a separate, throwaway Chrome.
+   Two Chrome flags make the production name lead to that page, in that Chrome only. The passkey is made there, checked with
+   `@simplewebauthn/server`, and written to a small JSON file. No database, no Expo screen, no API.
+2. **Server:** `passkeys import | list | delete` runs like `create-user`, from `dist/scripts` through `systemd-run`.
+3. **Web:** a "Sign in with passkey" button on the login page, using PR B's routes as they are.
 
-### Split (the brief is about 1,900 changed lines, so it's four stacked PRs)
+The five signed-in routes of PR A and everything only they used are deleted.
 
-| PR  | Branch                     | What ships                                                                  | Slices | ~Lines |
-| --- | -------------------------- | --------------------------------------------------------------------------- | ------ | ------ |
-| A   | `feat/passkey-sign-in`     | Config, schema, challenge store, step-up, register / list / rename / delete | A0–A8  | 890    |
-| B   | `feat/passkey-api-sign-in` | Status probe, sign-in options/verify, nginx limit, deploy notes             | B0–B5  | 450    |
-| C   | `feat/passkey-web`         | Web Settings → Passkeys and the "Sign in with passkey" button (C + D)       | C0–D2  | 600    |
+Alternatives considered:
 
-Each PR is safe to ship alone. A and B are off until the env is set and have no UI. C without D lets people add
-passkeys they can't use yet, so deploy C and D together, or merge them into one app PR (~600 lines, one bump) if the
-user prefers. PR A is over the ~400 target: about 70% of it is the integration tests that the security rules need. If it
-must shrink, cut it after A6 (~580: config, migration, code check, challenge store, list and registration options,
-test authenticator), so that every module it ships has a caller.
+- **The whole app run locally under the production name**: needs the setup routes and a screen kept somewhere, a local
+  database and a proxy. The page needs none of them.
+- **A hosts entry plus a local certificate authority**: needs sudo twice, cuts every browser on the laptop off from the real
+  site, and leaves a root key that could impersonate any site. With the flags there's no system setting to undo.
+- **Safari for the setup**: it follows the system's hosts file and certificate trust, so it needs those changes. Firefox wasn't
+  examined further, because Chrome needs none.
+
+### What was checked (2026-12-09, macOS 26.7, Chrome 158, Node 24)
+
+Run in headless Chrome with a throwaway profile, a mock keychain and virtual authenticators; sources are Chromium's `main`
+and the WebAuthn Level 3 spec.
+
+- **Port.** The rp id is a domain with no port, so a high port works. `--host-resolver-rules="MAP <host> 127.0.0.1:<port>"`
+  also rewrites the port, so the page's origin is exactly `https://kopiyka.englishplus.com.ua`. No sudo.
+- **Certificate.** Chrome refuses WebAuthn unless the page's security level is `SECURE` (`IsSecurityLevelAcceptableForWebAuthn`),
+  and HSTS takes away the "proceed anyway" link. `--ignore-certificate-errors-spki-list=<hash>` accepts one self-signed key
+  and only works with `--user-data-dir`. With it the page was `secure`; without it, `ERR_CERT_AUTHORITY_INVALID`.
+- **Starting Chrome.** Chrome makes no Bluetooth calls when a terminal started it (`fido_request_handler_base.cc`: "Launch from
+  Finder to fix"), and the QR code needs Bluetooth. So it's started with `open -W -n -a`, which also waits for it to quit.
+- **Where a passkey lands.**
+
+  | Made with                         | Kept in                                                         | Use                                                                                                |
+  | --------------------------------- | --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+  | Chrome, "iCloud Keychain" / Apple | iCloud Keychain, synced to the owner's devices                  | Wanted. The default when iCloud is set up                                                          |
+  | Chrome, "Your Chrome profile"     | The Mac's keychain, usable only from that profile, never synced | Refused. Delete it at chrome://settings/passkeys before quitting, or its key stays in the keychain |
+  | Chrome, QR code                   | The phone's own store (Apple or Google), synced                 | Wanted, for the second person                                                                      |
+  | Safari, Firefox                   | macOS's passkey store, normally iCloud Keychain                 | Signing in only, not the setup                                                                     |
+
+  Chrome's profile passkeys have no "can sync" flag, so the tool refuses anything `singleDevice`.
+
+- **Key type.** On this laptop the library prefers ML-DSA-44 (a 1,322-byte key) because this Node supports it. The droplet's
+  Node might not, and then that passkey could never sign in. The tool pins ES256 and RS256, which every Node verifies.
+- **Same handle twice.** An authenticator keeps one passkey per site and handle: a second one replaced the first. With the
+  first in `excludeCredentials` it was refused (`InvalidStateError`) and the first stayed.
+
+**Not checked, because only a person can:** Touch ID, the real iCloud Keychain, and a real phone over the QR code. That's T0.
+
+### Split
+
+| PR  | Branch                     | What ships                                                      | Slices | ~Lines           |
+| --- | -------------------------- | --------------------------------------------------------------- | ------ | ---------------- |
+| A   | `feat/passkey-sign-in`     | Merged (#213): config, schema, challenges, the signed-in routes | A0–A8  | done             |
+| B   | `feat/passkey-api-sign-in` | Merged (#215): sign-in routes, throttle, nginx, deploy notes    | B0–B5  | done             |
+| —   | none                       | T0: the owner's trial, outside the repo. Must pass first        | T0     | 0                |
+| C   | `feat/passkey-scripts`     | Server scripts replace the signed-in routes                     | C0–C6  | 560 new, 850 out |
+| D   | `feat/passkey-web`         | The laptop tool and the login button                            | D0–D5  | 480              |
+
+One PR would be about 1,050 new lines. Each step is safe: after C there are fewer routes than now and passkeys are still off;
+after D they stay off until the owner sets `WEBAUTHN_*`. If D must shrink, cut it after D2.
+
+## Trial (T0)
+
+Before any product code. It needs no sudo and changes no certificate trust, hosts entry or database, and it never contacts the
+real site (the QR code does use the browser's and phone's own relay servers). The owner does one step at a time and says what they see. **Any FAIL stops the work and the owner decides again.** Steps 6, 8 and 9 are still done after a FAIL.
+
+1. Turn Bluetooth on, on the Mac and on an iPhone. Ready when both show it on.
+2. Paste the block under "The trial script" below into a terminal. Ready when it returns to the prompt with no message.
+3. Run `node ~/kopiyka-passkey-trial/trial.mjs`. **Pass:** a new Chrome window shows "Passkey trial (this laptop, not the real
+   site)" at `https://kopiyka.englishplus.com.ua`. A bar at the top about an unsupported command-line flag is
+   expected and is not a fail. **Fail:** a full-page "Your connection is not private", or the real login page.
+4. Click **1. Make on this Mac**. If Chrome offers places, pick iCloud Keychain (Apple Passwords), then use Touch ID. If macOS
+   asks whether Chrome may use passkeys, allow it. **Pass:** a line `PASS made (platform), verified: true, syncs: true`.
+   `syncs: false` means it went into the Chrome profile: in that same window open chrome://settings/passkeys, delete
+   `trial-client-device`, then try once more with iCloud Keychain.
+5. Click **2. Make on a phone (QR)** and scan the code with the iPhone's camera. If macOS asks, allow Chrome to use Bluetooth.
+   **Pass:** `PASS made (cross-platform), verified: true, syncs: true`.
+6. Quit that Chrome with Cmd-Q. **Pass:** the terminal says the temporary files are deleted. Don't stop the script with
+   Ctrl-C: that leaves Chrome open and a `kopiyka-trial-…` folder (key, certificate, profile) in $TMPDIR.
+7. Run the script again and click **3. Sign in**, choosing `trial-client-device`. This is a new profile, so it proves the passkey
+   isn't tied to the old one. **Pass:** `PASS signed in`. Then Cmd-Q.
+8. Undo: in the Passwords app on the Mac, and on the iPhone if it uses another Apple account, delete `trial-client-device` and
+   `trial-hybrid` for `kopiyka.englishplus.com.ua`. Left there, the real login page would offer them.
+9. Undo: `rm -r ~/kopiyka-passkey-trial`. Chrome's two permissions can stay. To take them back: System Settings → Privacy &
+   Security → Bluetooth, and Passkeys Access for Web Browsers.
+
+The script was run as written here against headless Chrome with virtual authenticators. It gave PASS for passkeys that sync and
+FAIL for ones that don't, and left no temporary files.
+
+### The trial script
+
+```bash
+mkdir -p ~/kopiyka-passkey-trial && cat > ~/kopiyka-passkey-trial/trial.mjs <<'EOF'
+// Throwaway trial for brief 137: can this Mac make a passkey for the production domain, with nothing installed or trusted?
+import { execFileSync, spawn } from 'node:child_process';
+import { createHash, X509Certificate } from 'node:crypto';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { createServer } from 'node:https';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const HOST = 'kopiyka.englishplus.com.ua';
+const page = `<!doctype html><meta charset="utf-8"><title>Passkey trial</title>
+<body style="font:18px system-ui;max-width:40em;margin:3em auto"><h1>Passkey trial (this laptop, not the real site)</h1>
+<p><button id="mac">1. Make on this Mac</button> <button id="phone">2. Make on a phone (QR)</button>
+<button id="use">3. Sign in</button></p><pre id="log"></pre><script>
+const log = (text) => { document.getElementById('log').textContent += text + '\\n'; };
+const random = () => crypto.getRandomValues(new Uint8Array(32));
+// Flags byte: 4 = verified (Touch ID, Face ID, PIN), 8 = can sync to other devices.
+const flags = (data) => new Uint8Array(data)[32];
+const run = (id, what) => { document.getElementById(id).onclick = () =>
+  what().then(log, (err) => log('FAIL ' + id + ': ' + err.name + ': ' + err.message)); };
+const make = (attachment, hint) => async () => {
+  const made = await navigator.credentials.create({ publicKey: {
+    rp: { id: '${HOST}', name: 'Kopiyka trial' }, user: { id: random(), name: 'trial-' + hint, displayName: '' },
+    challenge: random(), pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+    authenticatorSelection: { authenticatorAttachment: attachment, residentKey: 'required', userVerification: 'required' },
+    hints: [hint] } });
+  const bits = flags(made.response.getAuthenticatorData());
+  const good = (bits & 4) && (bits & 8) && made.authenticatorAttachment === attachment;
+  return (good ? 'PASS' : 'FAIL') + ' made (' + made.authenticatorAttachment + '), verified: ' + !!(bits & 4) +
+    ', syncs: ' + !!(bits & 8) + ', origin: ' + JSON.parse(new TextDecoder().decode(made.response.clientDataJSON)).origin;
+};
+run('mac', make('platform', 'client-device'));
+run('phone', make('cross-platform', 'hybrid'));
+run('use', async () => {
+  const used = await navigator.credentials.get({ publicKey: { rpId: '${HOST}', challenge: random(), userVerification: 'required' } });
+  return (used.response.userHandle ? 'PASS' : 'FAIL') + ' signed in (' + used.authenticatorAttachment + ')';
+});
+</script>`;
+
+const dir = mkdtempSync(join(tmpdir(), 'kopiyka-trial-'));
+const [key, cert] = [join(dir, 'key.pem'), join(dir, 'cert.pem')];
+execFileSync('/usr/bin/openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', `/CN=${HOST}`,
+  '-addext', `subjectAltName=DNS:${HOST}`, '-keyout', key, '-out', cert], { stdio: 'ignore' });
+const spki = new X509Certificate(readFileSync(cert)).publicKey.export({ type: 'spki', format: 'der' });
+const server = createServer({ key: readFileSync(key), cert: readFileSync(cert) }, (_req, res) => {
+  res.setHeader('content-type', 'text/html; charset=utf-8').end(page);
+});
+server.listen(0, '127.0.0.1', () => {
+  console.log('A separate Chrome opens. Quit it with Cmd-Q when you are done.');
+  // `open`, not the Chrome binary: started by a terminal, Chrome may not use Bluetooth, which the QR code needs.
+  const chrome = spawn('open', ['-W', '-n', '-a', 'Google Chrome', '--args', `--user-data-dir=${join(dir, 'profile')}`,
+    '--no-first-run', '--no-default-browser-check', `--host-resolver-rules=MAP ${HOST} 127.0.0.1:${server.address().port}`,
+    `--ignore-certificate-errors-spki-list=${createHash('sha256').update(spki).digest('base64')}`, `https://${HOST}/`]);
+  chrome.on('exit', () => {
+    server.close();
+    server.closeAllConnections();
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    console.log('Closed; the temporary key, certificate and Chrome profile are deleted.');
+  });
+});
+EOF
+```
 
 ## Contracts
 
-- DB: `021_passkeys.sql` (in this order, so a re-run after a crash halfway only meets `IF NOT EXISTS` before the last
-  statement; the ALTER is plain, like 019, and the runner's "fix forward" covers a crash after it):
-  - `passkeys`: `passkey_id INT UNSIGNED AI PK`, `user_id INT UNSIGNED NOT NULL` (FK users ON DELETE CASCADE,
-    INDEX), `credential_id VARBINARY(1023) NOT NULL UNIQUE` (raw bytes; binary so ids that differ only in case don't
-    collide under the default collation), `public_key BLOB NOT NULL` (COSE; ML-DSA keys are over 1 KB),
-    `sign_count INT UNSIGNED NOT NULL` (uint32; 0 = the authenticator doesn't count, as synced passkeys do),
-    `transports VARCHAR(100) NOT NULL DEFAULT ''` (comma-separated, only the known values), `backed_up TINYINT(1)
-NOT NULL`, `name VARCHAR(100) NOT NULL`, `created_at DATETIME NOT NULL`, `last_used_at DATETIME NULL` (NULL means
-    never used). Times are UTC from the app clock, like `api_tokens`.
-  - `passkey_challenges`: `challenge_hash CHAR(64) PK` (`hashToken` of the base64url challenge; the challenge itself
-    is only in the browser's cookie and the response), `ceremony ENUM('register','sign_in') NOT NULL`,
-    `user_id INT UNSIGNED NULL` (who is adding a passkey; NULL for a sign-in; FK CASCADE), `expires_at DATETIME NOT
-NULL` (issued + 5 min, INDEX).
-  - `ALTER TABLE users ADD COLUMN passkey_user_id BINARY(32) NULL UNIQUE`: the WebAuthn user handle, 32 random
-    bytes, set on the first registration and never the numeric id or the username.
-- Config: `WEBAUTHN_RP_ID` (e.g. `kopiyka.englishplus.com.ua`, `localhost`) and `WEBAUTHN_ORIGINS` (comma-separated,
-  each must be exactly a URL's `.origin`) → `Config.passkeys?: { rpId: string; origins: string[] }`. Both unset means
-  off. Only one set, or a bad origin, throws at start.
-- API (all are 404 `not_found` while `config.passkeys` is unset). `PasskeyDto = { passkeyId: number; name: string;
-createdAt: string /* ISO */; lastUsedAt: string | null }`.
-  - `GET /api/passkeys` (requireAuth) → 200 `{ passkeys: PasskeyDto[] }`, own only, oldest first.
-  - `POST /api/passkeys/registration/options` (requireAuth), body `{ code: /^\d{6}$/, deviceId? }` →
-    200 `PublicKeyCredentialCreationOptionsJSON` (rp `{ id: rpId, name: 'Kopiyka' }`, user.id = handle,
-    `attestation: 'none'`, `authenticatorSelection: { residentKey: 'required', userVerification: 'required' }`,
-    `excludeCredentials` = own passkeys) plus `Set-Cookie: kopiyka_passkey=<challenge>; HttpOnly; SameSite=Strict;
-Path=/api/passkeys; Max-Age=300` (Secure per `cookieSecure`). Errors: 409 `passkey_limit` (10 already, checked
-    before the code is spent), 403 `invalid_code` (a wrong or already-used code; not 401, which signs the app out),
-    429 `blocked`, 400 `invalid_request`, 401 `unauthorized`.
-  - `POST /api/passkeys/registration/verify` (requireAuth), body `{ response: RegistrationResponseJSON }` →
-    201 `PasskeyDto` (name `'Passkey'`), and the cookie is cleared. Errors: 400 `passkey_rejected` (no, used, expired,
-    another user's or a sign-in challenge; wrong origin or rp id; no UV; any library refusal), 409 `passkey_exists`
-    (UNIQUE credential_id, any user), 409 `passkey_limit`, 400 `invalid_request`, 401.
-  - `PATCH /api/passkeys/:passkeyId` (requireAuth), body `{ name: trim, 1–100 }` → 204. 404 `not_found` if it isn't
-    the caller's.
-  - `DELETE /api/passkeys/:passkeyId` (requireAuth), JSON body `{ code, deviceId? }` (Fastify parses DELETE bodies)
-    → 204. Errors: 404 `not_found` (checked before the code is spent), 403 `invalid_code`, 429 `blocked`.
-  - `GET /api/passkeys/status` (public) → 204. It's only the on/off probe.
-  - `POST /api/passkeys/sign-in/options` (public, no body) → 200 `PublicKeyCredentialRequestOptionsJSON`
-    (`rpId`, `userVerification: 'required'`, no `allowCredentials`) plus the challenge cookie.
-  - `POST /api/passkeys/sign-in/verify` (public), body `{ response: AuthenticationResponseJSON, deviceId? }` → 200
-    `{ expiresAt, user: { userId, username } }`, the `kopiyka_session` cookie exactly as the web code login sets it,
-    and the challenge cookie cleared. Any failure is 401 `invalid_credentials`, the same as a wrong code. 429
-    `blocked` comes from the throttle.
-  - Zod mirrors the two response JSON shapes with `z.looseObject`. Ids are base64url. `transports` is
-    `string[]`, and unknown values are dropped, not refused, so a new browser transport can't break registration.
-  - Logs: `info` "passkey added" `{ userId, passkeyId }`, `info` "passkey deleted" `{ userId, passkeyId }`, `warn`
-    "passkey sign-in failed" `{ reason }` (`no_challenge`, `challenge_mismatch`, `unknown_credential`, `user_handle`,
-    `bad_signature`, or the library's error message for the rest, such as the counter or origin case). The route
-    compares the response's challenge (`decodeClientDataJSON` from `@simplewebauthn/server/helpers`) with the
-    cookie's before it calls the library. A mismatch is logged as the fixed reason `challenge_mismatch`, so the
-    library's own challenge error, which quotes both challenges, is never reached or logged. Never a key, a
-    signature, a credential id or a challenge.
-- App: `types.ts` gets `Passkey` (the DTO mirror). In `data/passkeys.ts`: `passkeysOn(): Promise<boolean>`,
-  `addPasskey(code): Promise<Passkey>`, `renamePasskey(id, name)`, `deletePasskey(id, code)`, and in D
-  `passkeySignIn(): Promise<void>`. Hooks: `data/usePasskeys.ts` → `{ data, error, reload }` (useFocusLoad's `value` renamed to `data`, as `useMembers` does) and
-  `data/usePasskeysOn.ts` → `boolean` (starts false; login and Settings use it). Pure text goes in
-  `data/passkeyText.ts`: `passkeyErrorText(err: unknown)`, `passkeyDates(p: Passkey, ...)`, and in D
-  `passkeySignInErrorText(err)`. New route `app/passkeys.tsx`. `AuthApi.loginWithPasskey(): Promise<void>`.
-  Options and response types come from `@simplewebauthn/browser` (a library contract, not one of our DTOs).
-- Reuses: `throttledAttempt`, `throttleKeys` (an empty username drops that key), `ipKey`, `hashToken`,
-  `createSession`, `pruneThrottle`, `verifyTotp` and `decryptSecret` (through `redeemCode`), `app.requireAuth`, the
-  global Zod → 400 handler; app: `api()`, `ApiError`, `deviceId()`, `useFocusLoad`, `LoadState`, `ScreenHeader`,
-  `Card`, `Button`, `TextField`/`fieldStyle`, `ErrorLine`, `useAnnouncedError`, `usePushOnce`, `backOr`,
-  `kyivToday` + `shortDate`; tests: `testConfig`, `makeUser`, `authHeader`, `clearData`, the `errForLog.test.ts`
-  log-stream pattern. Left alone: `members.tsx`'s local `ConfirmPanel`, which has no input slot. The passkey screen
-  keeps a local `CodePanel` (two callers in one file); Consolidate can revisit it.
-- New dependencies:
-  - `@simplewebauthn/server@^14.1.0` (apps/api): 14.1.0 was published 2026-11-06, so it's past the 24 h gate. Needs Node
-    22 or later (the repo runs 24). It does WebAuthn verification (CBOR/COSE, signatures, origin, rp id, UV, counter), which
-    nothing in the repo does now. Server only, so bundle size doesn't matter.
-  - `@simplewebauthn/browser@^14.0.0` (apps/mobile, through `npx expo install`): 14.0.0 was published 2026-09-02,
-    and there is no newer one on npm (the docs' "14.1.x" selector is ahead of npm). Pure JS with no dependencies,
-    ~300 KB unpacked, mostly types. No `eval`, `new Function` or `fetch` in its ESM build (checked), so the CSP needs
-    no change. `browserSupportsWebAuthn()` reads `globalThis?.PublicKeyCredential`, so the import is safe on Hermes.
-  - API used, checked against simplewebauthn.dev (server 14.1.x) and the v14 source:
-    `generateRegistrationOptions({ rpName, rpID, userName, userID: Uint8Array, attestationType: 'none',
-excludeCredentials, authenticatorSelection, challenge? })`;
-    `verifyRegistrationResponse({ response, expectedChallenge, expectedOrigin: string[], expectedRPID,
-requireUserVerification: true })` → `registrationInfo.credential { id, publicKey, counter, transports }`,
-    `credentialBackedUp`; `generateAuthenticationOptions({ rpID, userVerification: 'required' })`;
-    `verifyAuthenticationResponse({ response, expectedChallenge, expectedOrigin, expectedRPID, credential: { id,
-publicKey, counter, transports }, requireUserVerification: true })` → `authenticationInfo { newCounter,
-credentialBackedUp }`; it returns `verified`, and a `false` (a bad signature, v14) is a refusal like a throw. It throws when `(new > 0 || stored > 0) && new <= stored`, so 0 → 0 passes.
-    `@simplewebauthn/server/helpers` exports `isoCBOR` (used by the test authenticator). Browser:
-    `startRegistration({ optionsJSON })`, `startAuthentication({ optionsJSON })`, `browserSupportsWebAuthn()`.
+- DB: no migration. `021_passkeys.sql` is merged and stays as it is. `ceremony`'s `'register'` value and
+  `passkey_challenges.user_id` are no longer written. They cost nothing, and dropping them would break a rollback to v1.29.0,
+  which writes both.
+- Config: unchanged (`WEBAUTHN_RP_ID`, `WEBAUTHN_ORIGINS` → `Config.passkeys?`).
+- API, removed: `GET /api/passkeys`, `POST /api/passkeys/registration/options`, `POST /api/passkeys/registration/verify`,
+  `PATCH /api/passkeys/:passkeyId` and `DELETE /api/passkeys/:passkeyId`. They answer the global 404 `not_found`, on or off.
+- API, unchanged from PR B (all 404 while off): `GET /api/passkeys/status` → 204; `POST /api/passkeys/sign-in/options` → 200
+  options plus the challenge cookie; `POST /api/passkeys/sign-in/verify` → 200 `{ expiresAt, user }` plus the session cookie,
+  401 `invalid_credentials`, 429 `blocked`, 400 `invalid_request`.
+- `src/passkeys/challenges.ts`: `issueChallenge(db, at): Promise<string>` and
+  `takeChallenge(db, challenge, at): Promise<boolean>`. The ceremony and user parameters go.
+- The passkey file (`src/passkeys/passkeyFile.ts`, used by the tool and the import), JSON, a strict Zod object:
+  - `format: 'kopiyka-passkey-1'`, `rpId`, `username` (1–64), `name` (1–100)
+  - `userHandle` (base64url, exactly 32 bytes), `credentialId` (base64url, 1–1023 bytes), `publicKey` (base64url COSE)
+  - `signCount` (0 to 2³²−1), `transports` (the seven known values), `backedUp`
+  - No user id, no challenge, no private key: the private key never leaves the device.
+  - `readPasskeyFile(bytes, { sha256, rpId }): PasskeyFile | { error: 'checksum' | 'damaged' | 'other_site' }`
+- `src/passkeys/admin.ts`, next to the domain it serves, as `src/admin.ts` is for users:
+  - `importPasskey(db, file, at): Promise<{ passkeyId } | { error: ImportError }>`, in one `withTransaction`. It locks the user row
+    by username first, then refuses, writing nothing: `no_such_user`, `already_stored` (by anyone), `passkey_limit` (10 stored),
+    `other_handle`, `handle_taken`.
+  - `listPasskeys(db)`: user, id, name, created, last used, and the whole `--existing=<handle>:<id>[,<id>]` for that user.
+  - `deletePasskey(db, passkeyId): Promise<{ username, name } | null>`.
+- **The user handle.** Sign-in requires the answer's handle to equal `users.passkey_user_id`, one per user, so the file carries it:
+  - The user has no passkey on production: the file's handle becomes theirs. No stored passkey depends on the old one.
+  - The user has one already: the handles must be equal, else `other_handle`. Replacing it would lock the first passkey out.
+  - So a second passkey is made with `--existing=<handle>:<id>[,<id>]`, which `passkeys list` prints whole, ready to paste. The `=`
+    matters: a handle can start with `-`, and `parseArgs` refuses that as a separate argument. The handle
+    makes the new one fit. The ids go into `excludeCredentials`, so a device that already holds one refuses instead of
+    replacing it.
+  - A new iPhone on the same Apple account needs nothing: iCloud Keychain brings the passkey along.
+- **The right file.** Nothing in it is secret, but a swapped one would let someone else in as that user. The tool prints the file's
+  SHA-256 in the owner's own terminal, and `import` requires it as `--sha256`. It hashes the bytes it then parses, so a file
+  changed on the way or in `/tmp` is refused before anything is read from it. No encryption is needed.
+- Server script `scripts/passkeys.ts` (built to `dist/scripts/passkeys.js`; locally `yarn api passkeys …`):
+  `import --file <path> --sha256 <hex>`, `list`, `delete --id <n>`. Exit 1 with one clear line on a refusal. `import` needs
+  `WEBAUTHN_*` set, for the rp id check. It prints "Added passkey #3 …" and "Deleted passkey #3 …", never key material.
+  With `--pty` those lines go to the terminal, not the journal. The journal's record is the unit's description, which `systemd-run`
+  sets to the command: which script ran, when, and with which arguments.
+- Laptop tool, in `apps/api/tools/`, which `tsconfig.build.json` doesn't include, so it's never in `dist`. It also refuses to run
+  anywhere but macOS:
+  `yarn api make-passkey --username <name> --name <label> --on mac|phone [--existing=<handle>:<id>[,<id>]] [--rp-id <domain>]`
+  - `--on` sets the library's `preferredAuthenticatorType` (`localDevice` / `remoteDevice`), so the second person's passkey can't
+    land in the owner's keychain. `--rp-id` defaults to the production domain; `localhost` is for D4's check.
+  - It writes `~/kopiyka-passkey-<username>.json`, outside the repo, mode 0644 so that the `kopiyka` user can read it after `scp`.
+    It refuses at the start if that file exists.
+- App: `data/passkeys.ts` with `passkeysOn(): Promise<boolean>`, `usePasskeysOn(): boolean` and `passkeySignIn(): Promise<void>`;
+  `data/loginError.ts` gains `passkeyErrorText(err: unknown)`; `AuthApi.loginWithPasskey(): Promise<void>`. No new DTO.
+- Reuses: `withTransaction`, `createDb`, `loadConfig`, `hashToken`, the `create-user` script's shape, `TestAuthenticator`; app:
+  `api()`, `ApiError`, `deviceId()`, `fetchMe`, `Button`, `ErrorLine`.
+- New dependencies: `@simplewebauthn/browser@^14.0.0` (apps/mobile), which the brief names, for the button only. 14.0.0 is from
+  2026-09-02. 14.2.0 came out on 2026-12-08 at 20:54 UTC, so the 24-hour gate may still hold it back; either one works and
+  the gate is never bypassed. The tool's page uses Chrome's own JSON calls (`parseCreationOptionsFromJSON`, `toJSON`) and
+  needs no package. `@simplewebauthn/server` stays at 14.1.0.
 
 ## Version
 
-Bump: minor. PR A: 1.27.1 → 1.28.0. PRs B and C are each minor again from `main`'s number when their slice 0 runs
-(expected 1.29.0 and 1.30.0; numbers can skip).
-Why: §8b `minor`. Every PR adds a capability (new API routes, an additive migration, a new screen, a new sign-in
-action) and changes nothing existing. The old `/api/auth/login` and its response are untouched. The migration only
-adds tables and a nullable column, so the previous release still runs on it (rollback is kept). The nginx map change
-in B is `patch`-level and folds into B's minor.
+Bump: minor, twice. PR C: 1.29.0 → 1.30.0. PR D: `main`'s next minor (expected 1.31.0).
+Why: §8b `minor`. C adds the owner's import, list and delete; D adds a new way to sign in.
+Removing five routes isn't `major`, because no real client loses anything: no app build ever called them, they answer 404 without
+`WEBAUTHN_*`, and the last deployment is `c00667b8` (v1.27.1), from before they existed. There's no migration, so rollback is kept.
+PRs A and B took 1.28.0 and 1.29.0.
 
 ## Slices
 
@@ -274,151 +368,196 @@ at, check)`, so `no_challenge` failures count too (a client that drops the cooki
   - Verify: `yarn skills:check` passes; `nginx -t` on the droplet when deploying, recorded in the PR test plan; the
     security headers unchanged (`curl -sI`).
 
-### PR C: `feat/passkey-web`, stacked on `feat/passkey-api-sign-in`
+### T0: the owner's trial
 
-- [ ] C0. Bump version to `main`'s next minor (expected 1.30.0)
+- [ ] T0. Run the trial above. No commit. Record the date and the result of steps 3–7 under Deviations. C0 starts only after a pass.
+
+### PR C: `feat/passkey-scripts`, Base `origin/main`
+
+- [ ] C0. Bump version to 1.30.0
+  - Files: package.json, apps/mobile/app.json
+  - Change: set both to 1.30.0
+- [ ] C1. Define the passkey file and refuse a changed or foreign one (~95)
+  - Files: apps/api/src/passkeys/passkeyFile.ts (new), apps/api/test/passkeyFile.test.ts (new)
+  - Change: the schema and `readPasskeyFile`, as in Contracts. The checksum comes first, then JSON and shape, then the rp id.
+  - Tests: a good file; one changed byte → `checksum`; with a matching checksum: not JSON, a missing field, an extra field, a
+    31-byte handle, an unknown transport → `damaged`; another rp id → `other_site`.
+- [ ] C2. Import a passkey by username, all or nothing (~150)
+  - Files: apps/api/src/passkeys/admin.ts (new), apps/api/test/passkeyAdmin.int.test.ts (new),
+    apps/api/test/passkeyAuthenticator.ts (a `passkeyFileOf(authenticator, fields)` helper, through the library's verify)
+  - Change: `importPasskey`, as in Contracts. The user row's lock is the first read, so two imports take turns (the reason is in
+    today's registration route; keep the comment). Every check comes before the first write,
+    because `withTransaction` commits when its callback returns, even with `{ error }`. A duplicate-key error is thrown, so it rolls
+    back, and is mapped to `already_stored` outside.
+  - Tests: stored for the username whose id differs from any in the file, with every column; the handle is set. Each refusal leaves
+    `users` and `passkeys` unchanged: unknown username, the same file twice, a credential another user has (imported for a user with
+    no passkeys, whose handle must stay NULL), an 11th, another
+    handle while a passkey exists, another user's handle. A second passkey with the same handle works; with none stored, a new
+    handle replaces the old one.
+- [ ] C3. Import, list and delete passkeys with a script on the server (~140)
+  - Files: apps/api/src/passkeys/admin.ts, apps/api/scripts/passkeys.ts (new), apps/api/package.json (`passkeys`),
+    apps/api/test/passkeyAdmin.int.test.ts
+  - Change: `listPasskeys`, `deletePasskey` and the script, with a readable line per error. `other_handle` says to delete the new
+    passkey from the device and make it again with `--existing=<handle>:<id>[,<id>]`, as `list` prints it.
+  - Tests: the list has both users' passkeys with name, created, last used and the whole `--existing=…`; a handle that
+    starts with `-` is printed with `=`; delete removes one row,
+    returns whose it was and leaves the others; an unknown id → null.
+  - Verify: on the local database, `yarn api passkeys list`, then `import` with a wrong `--sha256` → one line, exit 1.
+- [ ] C4. Store the sign-in tests' passkeys through the import (~70, tests only)
+  - Files: apps/api/test/passkeySignIn.int.test.ts
+  - Change: `addPasskey` uses `TestAuthenticator`, `passkeyFileOf` and `importPasskey`; "deleted" uses `deletePasskey`; last-used reads
+    the row. No test here uses PR A's routes any more.
+  - Tests: every case keeps its assertions.
+- [ ] C5. Remove the routes that add and manage passkeys (~55 new, ~850 out)
+  - Files: delete apps/api/src/passkeys/routes.ts, apps/api/src/passkeys/credentialBody.ts and apps/api/test/passkeys.int.test.ts;
+    change src/app.ts, src/passkeys/challenges.ts, src/passkeys/signInRoutes.ts, src/auth/codes.ts (comment), and the tests
+    passkeyChallenges.int and passkeySignIn.int
+  - Change: the sign-in body's shape moves into `signInRoutes.ts`, its only user now. Challenges lose the ceremony and the user: the
+    insert writes `'sign_in'` and NULL. The "made for adding a passkey" refusal case goes with the ceremony (12 cases stay).
+    `redeemCode`, `CodeField` and `DeviceIdField` stay where they are; the login uses all three.
+  - Tests: the five old routes → 404 `not_found`, on and off, signed in and not. With passkeys on, the app's only routes containing
+    `passkey` are status, sign-in options and sign-in verify, read from `app.printRoutes({ commonPrefix: false })`, so a new one fails the test. Five
+    refused passkey sign-ins → a good code from that address gets 429 `blocked` too (no test covers the two together today).
+- [ ] C6. Document the passkey scripts (~50)
+  - Files: deploy/README.md, docs/features/BACKLOG.md
+  - Change: "Passkeys" gets import, list and delete as `systemd-run` commands like step 10's, the order (config, restart, import), and
+    what to do for a lost phone: delete, and the code sign-in still works. BACKLOG's entry for 137 drops Settings and lists C and D.
+  - Verify: after C's deploy, run `list` once as documented, then `journalctl --since -5min | grep passkeys.js` shows the command. If it
+    doesn't, correct the README's line about the record.
+
+### PR D: `feat/passkey-web`, Base `origin/main` after C
+
+- [ ] D0. Bump version to `main`'s next minor (expected 1.31.0)
   - Files: package.json, apps/mobile/app.json
   - Change: set both to `main`'s next minor
-- [ ] C1. Add the app's passkey calls, texts and hooks (~150)
-  - Files: apps/mobile/package.json + yarn.lock (`npx expo install @simplewebauthn/browser`, ^14.0.0),
-    src/api/types.ts, src/data/passkeys.ts, src/data/usePasskeys.ts, src/data/usePasskeysOn.ts, src/data/passkeyText.ts,
-    test/passkeyText.test.ts
-  - Change: as in Contracts. `passkeysOn` is false without any request unless `Platform.OS === 'web' &&
-browserSupportsWebAuthn()` (this module is the passkey edge). `addPasskey` runs options (code) →
-    `startRegistration` → verify. `passkeyErrorText` maps `invalid_code`, `blocked`, `rate_limited`,
-    `passkey_limit`, `passkey_exists`, `passkey_rejected`, `not_found`, a browser `NotAllowedError` ("Cancelled or
-    timed out. The code is used now, so wait for the next one, up to 30 seconds, and try again.") and `InvalidStateError` (this device already has one), and anything else to the connection line.
-    `passkeyDates` gives "Added 6 Oct 2026 · Last used 8 Oct 2026" or "· Not used yet" (Kyiv dates through
-    `kyivToday` + `shortDate`).
-  - Tests: `passkeyText.test.ts` tables both functions. A Kyiv date across UTC midnight
-    (`2026-10-05T21:30:00Z` → 6 Oct).
-- [ ] C2. Show passkeys in Settings, with rename (~170)
-  - Files: src/app/passkeys.tsx (new), src/app/\_layout.tsx (`Stack.Screen name="passkeys"`, signed-in group),
-    src/app/(tabs)/settings.tsx
-  - Change: Settings gets a "Passkeys" row (like Members), only when `usePasskeysOn()`. The screen has a header with
-    Back, a one-line explainer, `LoadState` (loading, error + Retry, and an empty line: "No passkeys yet.") and a card
-    per passkey with name and dates. Rename opens an inline field with Save and Cancel; an empty name keeps Save
-    disabled.
-  - Verify: web at phone width with passkeys on: the row shows; the list, empty state and a rename made in the API
-    tests' shape; the error + Retry with the API stopped. Web with the env unset: no row. iPhone (Expo Go): Settings
-    looks as today. `yarn mobile export:web && yarn mobile check-builds` passes with the demo module list unchanged.
-- [ ] C3. Add a passkey after a fresh authenticator code (~90)
-  - Files: src/app/passkeys.tsx
-  - Change: "Add passkey" opens a `CodePanel` (6-digit field, Cancel, Continue) → `addPasskey` → reload. Error line
-    from `passkeyErrorText`. With 10 passkeys, Add is disabled and a line says the limit. Continue is guarded by an
-    `inFlight` ref as in settings.tsx, so a double tap can't spend the code twice and show "wrong code" while the
-    add goes through.
-  - Verify: Chrome (desktop, laptop at localhost:8081): adding with a valid code shows "Passkey · Added today · Not
-    used yet"; a wrong code shows the code error; cancelling the browser sheet shows the cancelled line; Safari
-    (macOS) adds too (Risk 1).
-- [ ] C4. Delete a passkey after a fresh authenticator code (~70)
-  - Files: src/app/passkeys.tsx
-  - Change: Delete (`dangerText`) on a row opens the `CodePanel` for that row, with the action Delete → reload; a 404
-    shows "Already deleted" with Close. Delete is guarded by the same `inFlight` ref.
-  - Verify: delete with a good code → gone; a wrong code → the line, and the row stays.
+- [ ] D1. Make a passkey on a local page and turn it into a file (~160)
+  - Files: apps/api/tools/passkeySetup.ts (new), apps/api/tsconfig.json (include `tools`), apps/api/test/passkeySetup.test.ts (new),
+    apps/api/test/passkeyAuthenticator.ts (a `synced` knob)
+  - Change: a request listener. `GET /` gives the page with fresh options: `residentKey` and `userVerification` `required`,
+    attestation `none`, `supportedAlgorithmIDs: [-7, -257]`, a 5-minute timeout, the handle (random, or from `--existing`) and its
+    ids in `excludeCredentials`. `POST /passkey` checks the answer with `verifyRegistrationResponse`, refuses `singleDevice`, and
+    hands over the file's content once. It keeps only the known transports, each once, as routes.ts does today: the strict schema
+    would otherwise call the file damaged when the passkey is already on the device. The page shows each refusal and lets the owner
+    try again. For `singleDevice` it says to delete the passkey at chrome://settings/passkeys in that window before quitting.
+  - Tests (plain HTTP on loopback, no database): the options above, for `mac` and `phone`, with and without `--existing`; a good answer
+    → content that `readPasskeyFile` accepts and that holds none of the challenge; wrong origin, wrong rp id, no user
+    verification, an old challenge, not synced → refused and nothing handed over; a second answer after a good one → refused.
+- [ ] D2. Add the make-passkey command for the owner's Mac (~110)
+  - Files: apps/api/tools/make-passkey.ts (new), apps/api/package.json (`make-passkey`)
+  - Change: arguments, the macOS-only refusal, a one-day key and certificate from `/usr/bin/openssl` in a temporary folder, HTTPS on
+    `127.0.0.1` and a free port, Chrome through `open -W -n -a` with T0's flags, then the file and its SHA-256. The temporary
+    folder goes when Chrome quits, and on Ctrl-C. Quitting without a passkey → exit 1 and no file. The terminal says that Chrome's bar
+    about an unsupported command-line flag is expected.
+  - Verify: `lsof -nP -iTCP -sTCP:LISTEN` shows the tool on 127.0.0.1 only; after `yarn api build`, `ls apps/api/dist`
+    has no `tools`; the owner makes a `--rp-id localhost` passkey for D4.
+- [ ] D3. Sign in with a passkey from the app's session code (~120)
+  - Files: apps/mobile/package.json and yarn.lock (`npx expo install @simplewebauthn/browser@^14.0.0`), src/data/passkeys.ts (new),
+    src/data/loginError.ts, src/auth/AuthContext.tsx, src/api/client.ts, test/passkeys.test.ts (new), test/client.test.ts,
+    test/loginError.test.ts
+  - Change: `passkeysOn` makes no request unless it's the web and `browserSupportsWebAuthn()`. `passkeySignIn` runs options →
+    `startAuthentication` → verify with `deviceId()`; `loginWithPasskey` then loads the ledgers, as `login` does. In `client.ts` a 401
+    from `/api/passkeys/sign-in/verify` doesn't call the sign-out handler, like the login's.
+  - Tests: `passkeysOn` on native and without WebAuthn → false and no request; 204 → true; 404 or no network → false. A 401 from
+    verify rejects with `ApiError` and leaves the handler alone. Texts, in the form's own words ("password"): refused → "That
+    passkey didn’t work. Sign in with your username and password."; `NotAllowedError` → "Passkey sign-in was cancelled or timed
+    out. Try again, or use your password."; `blocked` → "Too many failed sign-ins. Signing in, with a passkey or a
+    password, is blocked here for 24 hours.";
+    `rate_limited` and no connection as the login's; any
+    other browser error (`SecurityError`, `UnknownError`) → "This browser couldn’t use a passkey. Sign in with your username and
+    password.", not "Can’t reach the server".
+- [ ] D4. Show "Sign in with passkey" on the web login (~40)
+  - Files: apps/mobile/src/app/login.tsx
+  - Change: the button, when `usePasskeysOn()`, by the form, with its own spinner. Only one sign-in runs at a time; a failure shows in
+    the form's `ErrorLine` and keeps what was typed.
+  - Verify, on the laptop with `WEBAUTHN_*` set to `localhost` and D2's file imported into the local database: Chrome and Safari sign in
+    with Touch ID and land on Home; cancelling shows its text and the form still signs in; after `passkeys delete` the refusal
+    shows and the page stays; without `WEBAUTHN_*` there's no button. iPhone (Expo Go): login and Settings as today.
+    `yarn mobile export:web && yarn mobile check-builds` passes with the demo's list unchanged. Then delete the `localhost` passkey
+    from the Passwords app.
+- [ ] D5. Document making a passkey on the laptop (~50)
+  - Files: deploy/README.md, docs/features/BACKLOG.md
+  - Change: "Passkeys" starts with the laptop part: the command for the Mac and for a phone, choosing iCloud Keychain, `scp` to the
+    server, import with the printed SHA-256, and deleting both copies of the file. Also a second passkey
+    (`--existing=<handle>:<id>[,<id>]`, pasted from `passkeys list`), that Chrome's
+    bar about an unsupported command-line flag is expected, and that nothing needs undoing, except a passkey the tool refused: delete
+    it where it was made.
 
-### PR C, continued: the sign-in button (same branch; D0 is dropped, C0's bump covers it)
-
-- [ ] D1. Sign in with a passkey from the app's session code (~70)
-  - Files: src/data/passkeys.ts (`passkeySignIn`), src/data/passkeyText.ts (`passkeySignInErrorText`),
-    src/auth/AuthContext.tsx (`loginWithPasskey`), src/api/client.ts (a 401 from `/api/passkeys/sign-in/verify`
-    doesn't call the sign-out handler, like the login's), test/client.test.ts, test/passkeyText.test.ts
-  - Tests: client: a 401 from sign-in verify rejects with `ApiError` and doesn't call the handler. Text:
-    `invalid_credentials` → "Kopiyka doesn't know this passkey. Sign in with your username and code.", `blocked` /
-    `rate_limited` as in `loginErrorText`, `NotAllowedError` → cancelled.
-- [ ] D2. Show "Sign in with passkey" on the web login (~50)
-  - Files: src/app/login.tsx
-  - Change: above the fields, when `usePasskeysOn()`, a `primary` button with `busy`, and an error line.
-  - Verify: Chrome and Safari (macOS) sign in with Touch ID / iCloud Keychain and land on Home with no username or
-    code; Chrome on the laptop signs in by the QR code with an iPhone nearby; Settings then shows "Last used" today;
-    web with the env unset shows no button. iPhone (Expo Go): login looks as today. Production after deploy: sign in
-    on kopiyka.englishplus.com.ua in iPhone Safari (Risks 1 and 4).
+After D is deployed, the owner switches it on (one step at a time, from deploy/README.md): install the vhost if it's older than B5, add
+the two `api.env` lines, restart, make and import both passkeys, then sign in on the Mac, on the second person's phone, and on a
+laptop through the QR code. `passkeys list` then shows each "last used".
 
 ## Security rules → slice and test
 
-| Brief rule                                                       | Slice          | Enforced by                                                                                            |
-| ---------------------------------------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------ |
-| Challenges random, stored hashed, 5-min expiry                   | A4             | `passkeyChallenges.int`: stored hash = `hashToken`, ≠ challenge; expired → null                        |
-| Tied to the browser by a short httpOnly `SameSite=Strict` cookie | A5, B2         | options tests assert HttpOnly, Strict, Max-Age 300, Path; verify without the cookie → refused (A7, B3) |
-| Deleted on first use whatever the outcome                        | A4, A7, B3     | take twice → null; a failed verify then the same cookie again → refused; row count 0 after a failure   |
-| rp id and origins pinned from config                             | A1, A7, B3     | config tests; wrong origin / wrong rp id refused at registration and sign-in                           |
-| User verification required                                       | A5, A7, B2, B3 | options say `required`; responses without UV refused at both                                           |
-| Resident keys required, attestation "none"                       | A5             | options test: `residentKey: 'required'`, `attestation: 'none'`                                         |
-| User handle random, not the id or username                       | A2, A5, B3     | 32 bytes, stable, per user, ≠ id/username; a mismatched or missing userHandle refused                  |
-| Store id, key, counter, transports, backed-up, name, dates       | A2, A7         | migration column test; row checked after registration                                                  |
-| Counter 0 normal; backwards rejected and logged                  | B3, B4         | 0 → 0 twice OK; 5 → 3 and 5 → 5 refused (B3); the `reason` logged (B4)                                 |
-| No user enumeration; every failure answers the same              | B2, B3         | options take no username; `it.each` asserts identical status and body for all 13 failures              |
-| Step-up: fresh, unused code for add and delete                   | A3, A5, A8     | the login's code reused → 403; wrong → 403; delete keeps the row on 403                                |
-| Throttle: reuse the login throttle                               | A5, A8, B4     | 5 failures → 429 `blocked` (step-up and sign-in)                                                       |
-| Logs added / deleted / sign-in failed, no key material           | A7, A8, B4     | log-stream assertions: the line is there and holds none of the response's base64 values                |
-| Sessions, cookies and lifetime are the existing ones             | B1, B3         | `auth.int` unchanged; the passkey cookie's flags and TTL equal the login's                             |
-| Permissions-Policy leaves `publickey-credentials-*` allowed      | B5             | unchanged header plus a comment; the production sign-in check in D2                                    |
-| `@simplewebauthn/*`, 24 h gate                                   | A5, C1         | 14.1.0 (2026-11-06) and 14.0.0 (2026-09-02); install without bypassing the gate                        |
+| Brief rule                                                    | Slice          | Enforced by                                                                                               |
+| ------------------------------------------------------------- | -------------- | --------------------------------------------------------------------------------------------------------- |
+| Challenges random, stored hashed, 5 minutes, single use       | A4, B3, C5     | `passkeyChallenges.int` and the replay, expiry and use-up cases of `passkeySignIn.int`                    |
+| Tied to the browser by an httpOnly `SameSite=Strict` cookie   | B2, B3         | the cookie's flags in the options test; no cookie → refused                                               |
+| rp id and origins pinned from config                          | A1, B3, C1, D1 | config tests; wrong origin and rp id refused at sign-in and in the tool; `other_site` at import           |
+| User verification and a discoverable key, attestation "none"  | B2, B3, D1     | both sets of options; an answer without verification refused in both places                               |
+| User handle random, not the id or the username                | B3, C2, D1     | 32 random bytes in the tool; a wrong or missing handle refused at sign-in; `other_handle`                 |
+| Store id, key, counter, transports, backed-up, name, dates    | A2, C2         | every column checked after an import                                                                      |
+| Counter 0 is normal; one that went back is refused and logged | B3, B4         | unchanged cases in `passkeySignIn.int`                                                                    |
+| No user enumeration; every failure answers the same           | B2, B3         | options name nobody; 12 refusals with one status and body                                                 |
+| Only someone the owner imports has a passkey                  | C2, C5         | the route list and the five 404s; `importPasskey` is called by the server script only                     |
+| The right file reaches production                             | C1             | a changed byte → `checksum`, before anything is parsed                                                    |
+| The tool is loopback only and never in production             | D1, D2         | bound to 127.0.0.1 (`lsof`); not in `dist` (`ls`); refuses anything but macOS                             |
+| The file holds public data only                               | C1, D1         | the strict schema; no challenge in the file                                                               |
+| Throttle as for code sign-ins                                 | B4             | five failures → 429, per address and per device                                                           |
+| Added, deleted and failed are recorded, without key material  | B4, C3         | the sign-in log tests; the script's lines in the terminal; the command in the journal, checked once in C6 |
+| Sessions, cookies and lifetime are the existing ones          | B1, B3         | the cookie's flags and lifetime in `passkeySignIn.int`                                                    |
+| `Permissions-Policy` leaves `publickey-credentials-*` allowed | B5             | the header's comment; the sign-in on production after D                                                   |
 
 ## AC → evidence
 
-| AC                                                                     | Evidence                                                                                   |
-| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| Add after a valid code → listed with name, created, no last-used       | `passkeys.int` A5 + A7 happy paths; C3 manual check                                        |
-| Sign in with a passkey → session, in the app, no username or code      | `passkeySignIn.int` B3 happy path (the cookie opens `/api/ledgers`); D2 Chrome, Safari, QR |
-| Last-used updates on sign-in                                           | B3 `lastUsedAt` assertion; D2 Settings check                                               |
-| Rename / delete (delete after a code); a deleted passkey can't sign in | A8 tests; B3 "deleted passkey → 401"; C2 and C4 manual checks                              |
-| Challenge single-use, 5-min expiry                                     | A4 unit; A7 and B3 replay and expiry cases                                                 |
-| Wrong origin / rp id / no UV / unknown / counter back → same error     | B3 `it.each` (identical 401 body, no session); A7 for registration                         |
-| Throttled per IP and device, 429 when blocked                          | B4 five failures → 429; A5 and A8 for the step-up                                          |
-| No access to others' passkeys; no double registration                  | A8 cross-user 404s and list scoping; A7 `passkey_exists` (same and other user)             |
-| At most 10; an 11th refused with a clear message                       | A5 + A7 `passkey_limit`; C1 text test; C3 disabled Add                                     |
-| Config unset → endpoints 404, no web UI                                | A5, A8, B2 and B3 off-tests (every route 404); C2 and D2 env-unset manual checks           |
-| Native login and Settings unchanged                                    | C2 and D2 iPhone (Expo Go) checks; `passkeysOn` makes no request off web                   |
+| AC                                                                                                                     | Evidence                                                                                                                            |
+| ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| A trial on the laptop comes first                                                                                      | T0, steps 3–7, recorded under Deviations before C0                                                                                  |
+| The local tool writes a file with the passkey and nothing secret                                                       | `passkeySetup.test` (D1); D2's run by the owner                                                                                     |
+| Import by username; every bad case refused, nothing changed                                                            | `passkeyFile.test` (C1) for damaged and other domain; `passkeyAdmin.int` (C2) for the rest                                          |
+| List and delete on the server; a deleted passkey can't sign in                                                         | `passkeyAdmin.int` (C3); "refuses a deleted passkey" in `passkeySignIn.int` (C4)                                                    |
+| No HTTP route lists, adds, renames or deletes; no setup page                                                           | C5's 404s and route list; the page is only in `apps/api/tools`, which no web build reads                                            |
+| An imported passkey signs in with nothing typed; others use a code                                                     | `passkeySignIn.int` through the import (C4); D4 in Chrome and Safari; production after D                                            |
+| Refused and cancelled show clear text and the form still works; five refusals block the form too, and the text says so | `loginError.test` (D3) for every text; D4's cancelled and deleted checks; the shared throttle (B4) and C5's case for the code login |
+| Part 2's rules stay true                                                                                               | `passkeySignIn.int` and `passkeyChallenges.int` after C4 and C5                                                                     |
+| Config unset → 404 and no button                                                                                       | the off cases in `passkeySignIn.int`; `passkeysOn` on a 404 (D3); D4's check                                                        |
+| Native looks as today                                                                                                  | `passkeysOn` on native (D3); D4's iPhone check                                                                                      |
 
 ## Not doing (YAGNI)
 
-- Conditional UI / autofill (`useBrowserAutofill`), the Signal API (`sendSignal`) and `getClientCapabilities`.
-- Provider names from AAGUID metadata (`passkeyProviderMetadata`), attestation checks, `expectedTopOrigin`.
-- Asking for a name while adding (it defaults to "Passkey"; Rename covers it). See the open questions.
-- Ending sessions that a deleted passkey created.
-- Adding passkey modules to `BANNED_IN_DEMO`: they're reached only from screens that are already banned there, and CI's
-  module-list check catches a leak.
-- A separate passkey throttle or a known-device exemption for passkey failures.
-- Opting out of ML-DSA (the library's default algorithm list); `BLOB` holds those keys.
+- A Settings screen, a setup link, or any route to manage passkeys (the brief).
+- A migration to drop the `register` value and the challenge's `user_id`: harmless, and it would cost rollback.
+- Renaming a passkey: its name is given when it's made.
+- Signing or encrypting the file: the SHA-256 already ties it to the owner's terminal.
+- Windows or Linux for the tool, or another browser than Chrome.
+- Ending the sessions of a deleted passkey: they last 30 minutes at most.
+- Conditional UI (autofill) and the Signal API.
+- Adding passkey modules to `BANNED_IN_DEMO`: only screens already banned there reach them.
 
 ## Risks
 
-- 1 Safari may refuse a WebAuthn call that follows an awaited `fetch` (user activation), with `NotAllowedError`.
-  C3 and D2's Safari checks prove or disprove it. If it's true, D2 fetches the sign-in options before the tap (on
-  focus, refreshed within 5 min). That can't work for C3, because the registration options need the step-up code
-  first: adding then takes two taps, Continue (checks the code and fetches the options) and then a "Create passkey"
-  button that calls `startRegistration`. Either way C3 and D2 change.
-- 2 `verifyRegistrationResponse` asks `MetadataService` / `ConvenienceMetadataService` for provider metadata. Both
-  return undefined while uninitialised (v14 source), so there should be no network call. A6's offline test proves it.
-- 3 The hand-built authenticator (CBOR, COSE, DER) could be wrong in a way that hides real bugs. A6 checks it against
-  the library itself, and C3/D2 use real authenticators.
-- 4 The rp id must be a domain. Local QA works only at `localhost` on the laptop; iPhone web over the LAN IP can't
-  use passkeys. iPhone Safari is checked on production after deploy (D2).
-- 5 TS 6's `Uint8Array<ArrayBuffer>` vs mysql2's `Buffer`: A5's typecheck finds out. The fix is to copy with
-  `new Uint8Array(buf)`.
-- 6 `residentKey: 'required'` can't be confirmed server-side (credProps is optional). A non-discoverable credential
-  would never sign in and would show "Not used yet". That's accepted; C3's real-device add shows it.
-- 7 The passkey module could reach the demo bundle. C2's `check-builds` run disproves it.
+- 1 Touch ID, iCloud Keychain or the QR code may not work in the throwaway Chrome. T0 proves or disproves it before any code.
+- 2 A Chrome update could drop one of the two flags. The tool then shows a certificate warning or the real site, and makes nothing.
+  Passkeys already imported keep working.
+- 3 Safari wants a tap before WebAuthn. WebKit passes the tap through one `fetch` for 10 seconds, so options → prompt should work. D4's
+  Safari check proves it. If not, the login page fetches the options before the tap and refreshes them within 5 minutes.
+- 4 iCloud Keychain may refuse `localhost`, which only D4's local check needs. Then that check uses Chrome's virtual authenticator, and
+  Safari is checked on production before anyone is told about the button.
+- 5 A passkey could be made and its file never imported. It shows on the device and is refused at sign-in. The docs say to delete it.
 
 ## Open questions
 
-- No (assumed yes): Should wrong step-up codes count in the login throttle (username, IP, device), so that 5 wrong
-  codes lock code sign-in for that username on unknown devices for 24 h? Leaving the step-up unthrottled would let a
-  stolen session brute-force codes.
-- No (assumed as the brief says): 5 failed passkey sign-ins from one device lock that IP and device for code sign-in
-  too, for 24 h. A passkey deleted in Settings but still on the phone causes exactly that. The sign-in error text
-  points to the code sign-in; using `sendSignal` to remove the passkey from the device is a follow-up.
-- No (assumed): A new passkey is named "Passkey", and Rename sets anything else.
-- No (assumed yes): The nginx login rate limit also covers the two sign-in routes.
-- No (assumed four PRs): The split into PRs A–D, with C and D possibly merged, and A possibly cut after A6.
+- Confirmed by the owner at Gate A: five refused passkey sign-ins block the password form too, for that address and device, for 24 hours,
+  and the text says so. Cancelling the prompt never counts. The likely cause is a passkey deleted on the server but not on the phone,
+  so the docs say to delete both.
+- No (assumed two PRs): C, then D. The alternative is three, with D cut after D2.
+- No (assumed): the second person's phone is an iPhone with iCloud Keychain or an Android phone with Google's password manager. Both sync,
+  which the tool requires.
 
 ## Follow-ups
 
-- The MCP connector's API tokens may `GET` any route, so they can read `GET /api/passkeys` (names and dates only).
-  Worth a decision in a security brief.
-- After a delete, `sendSignal` (`unknownCredential`) on the next failed sign-in would make the phone forget a
-  removed passkey.
+- The conventions' §3 Auth line could add "passkeys are added only by the owner's import script, never over HTTP". A proposal, since the
+  line isn't wrong today.
+- After a refused sign-in, the browser's Signal API could tell the phone to forget a deleted passkey.
 - Passkeys in the native app (associated domains), as the brief's out-of-scope list says.
 
 ## Revision 1
@@ -455,12 +594,41 @@ The skeptic approved with edits.
   - `usePasskeys` renames useFocusLoad's `value` to `data`.
   - PR A's fallback cut moves from after A4 to after A6.
 
+## Revision 3
+
+2026-12-09. The owner changed the requirement after A (#213) and B (#215) merged: passkeys for two chosen users, made on the owner's
+laptop and copied to production, with no Settings screen. A0–B5, Revisions 1 and 2, Gate A, and the notes on A and B are history
+and unchanged. Where they mention Settings, the step-up or the signed-in routes, this revision replaces them.
+
+- The old C0–C4 (the Settings screen) are gone. The old D1 and D2 (the button) are now D3 and D4, without the Settings parts.
+- New: the trial (T0), the server scripts and the removal of PR A's routes (C), and the laptop tool (D1, D2).
+- Approach, Split, Contracts, Version, the two tables, Not doing, Risks, Open questions and Follow-ups are rewritten for the new brief.
+- The follow-up about the MCP connector reading `GET /api/passkeys` is gone with the route.
+- Gate A's "one PR for the web" is now two PRs, C and D, and needs the owner's approval again.
+
+## Revision 4
+
+2026-12-09. The skeptic approved Revision 3 with four edits, all applied:
+
+- A passkey in the Chrome profile keeps its key in the Mac's keychain after the profile is gone, so T0, D1 and D5 say to delete it first.
+- Chrome's bar about an unsupported flag is expected (T0, D2, D5).
+- T0's undo steps are done after a FAIL too. Ctrl-C leaves files in the trial; D2's tool cleans up on it.
+- `--existing=…` always has the `=`, and `passkeys list` prints it whole.
+
+All five suggestions are taken: checks before writes in C2, known transports in D1, a text for other browser errors in D3, what the
+journal really records (checked in C6), and C's line count. The brief now says that five refusals block the code form too, so the AC
+table, the open question and the `blocked` text follow it, and C5 tests it. The version is unchanged.
+
 ## Gate A
 
 Approved by the user on 2026-12-08, as **three** PRs: A (137), B (137b, API sign-in) and C (137c, the web app: the
 slices listed as C and D above, on one branch `feat/passkey-web` with one version bump). Each part gets its own outcome
 after its merge, as 104–104h did; this plan keeps the slices of all three until the last part merges. The open
 questions' assumptions stand as written.
+
+Approved again by the user on 2026-12-09 for the changed brief: T0, then **two** PRs, C (`feat/passkey-scripts`) and D
+(`feat/passkey-web`), in place of the one web PR above. The user accepted that five refused passkey sign-ins also block the code
+form for that address and device for 24 hours.
 
 ## Deviations
 

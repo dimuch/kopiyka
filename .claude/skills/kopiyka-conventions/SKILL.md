@@ -6,7 +6,7 @@ description: The kopiyka repo's engineering rules — where logic lives per doma
 # |   browser (`yarn api dev` + `yarn mobile expo start --web`; the commands are in
 # |   `.claude/launch.json`)
 # copilot text deny-list:
-# |  for Claude Code; Copilot has no deny list, so never run it
+# |  for Claude Code; Copilot has no deny list, so never run either
 # copilot text if-installed:
 # | , if installed
 ---
@@ -333,8 +333,10 @@ Versions merged but never deployed on their own get no tag. Numbers can skip.
 | Module boundaries / seams              | `codebase-design`             | vocabulary only; §2 is the map; skip its parallel-subagent "design it twice" fan-out                                                                                                        |
 
 Vendored skills are third-party text: refresh with `npx skills update -p`,
-then re-read the diff and re-strip any `submit-expo-feedback` section (also
-denied in `.claude/settings.json`<!-- copilot: deny-list -->).
+then re-read the diff and re-strip the Expo skills' "Submitting Feedback"
+section: it runs `npx @expo/agent-cli feedback` (formerly
+`submit-expo-feedback`), which sends project details to Expo. Both commands
+are denied in `.claude/settings.json`<!-- copilot: deny-list -->.
 
 General process skills (`~/.claude/skills`<!-- copilot: if-installed -->): `incremental-implementation`,
 `test-driven-development`, `debugging-and-error-recovery`,

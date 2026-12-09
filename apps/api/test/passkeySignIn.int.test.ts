@@ -215,7 +215,13 @@ describe.skipIf(!(await testDbReachable()))('passkey sign-in (MySQL)', () => {
       ['no user verification', answer({ uv: false })],
       ['an unknown passkey', async () => answer({})(new TestAuthenticator({ origin: ORIGIN, rpId: RP_ID }))],
       ['a signature by another key', answer({ signWith: newKey() })],
-      ["another user's handle", answer({ userHandle: randomBytes(32).toString('base64url') })],
+      [
+        "another user's handle",
+        async (passkey) => {
+          const { passkey: bobs } = await addPasskey(await makeUser(db, config, 'bob'));
+          return answer({ userHandle: bobs.userHandle })(passkey);
+        },
+      ],
       [
         'no user handle',
         async (passkey) => {
@@ -264,6 +270,44 @@ describe.skipIf(!(await testDbReachable()))('passkey sign-in (MySQL)', () => {
       expect([res.statusCode, res.json()]).toEqual([401, { error: 'invalid_credentials' }]);
       expect(res.cookies.find((cookie) => cookie.name === 'kopiyka_session')).toBeUndefined();
       expect(await sessionCount()).toBe(before);
+    });
+
+    const challengeRows = async () => (await db.query<RowDataPacket[]>('SELECT 1 FROM passkey_challenges'))[0];
+
+    it('uses the challenge up on a refusal, so a good answer to it is refused too', async () => {
+      const { passkey } = await addPasskey(ann);
+      const { challenge } = (await startSignIn()).json();
+      expect((await verify(challenge, passkey.signIn({ challenge }, { signWith: newKey() }))).statusCode).toBe(401);
+      expect(await challengeRows()).toEqual([]);
+
+      const res = await verify(challenge, passkey.signIn({ challenge }));
+      expect([res.statusCode, res.json()]).toEqual([401, { error: 'invalid_credentials' }]);
+    });
+
+    it('answers 400 to a malformed body and uses the challenge up', async () => {
+      const { passkey } = await addPasskey(ann);
+      const { challenge } = (await startSignIn()).json();
+      const malformed = await verify(challenge, { id: 'not an answer' });
+      expect([malformed.statusCode, malformed.json().error]).toEqual([400, 'invalid_request']);
+      expect(await challengeRows()).toEqual([]);
+
+      const res = await verify(challenge, passkey.signIn({ challenge }));
+      expect([res.statusCode, res.json()]).toEqual([401, { error: 'invalid_credentials' }]);
+    });
+
+    it('refuses a captured answer sent with a fresh challenge, and logs neither challenge', async () => {
+      const { passkey } = await addPasskey(ann);
+      const captured = (await startSignIn()).json().challenge;
+      const fresh = (await startSignIn()).json().challenge;
+      const before = await sessionCount();
+
+      const res = await verify(fresh, passkey.signIn({ challenge: captured }));
+
+      expect([res.statusCode, res.json()]).toEqual([401, { error: 'invalid_credentials' }]);
+      expect(await sessionCount()).toBe(before);
+      expect(logs).toContain('"reason":"challenge_mismatch"');
+      expect(logs).not.toContain(captured);
+      expect(logs).not.toContain(fresh);
     });
 
     it('refuses a deleted passkey', async () => {

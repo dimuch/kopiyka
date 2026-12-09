@@ -368,7 +368,7 @@ at, check)`, so `no_challenge` failures count too (a client that drops the cooki
 
 ### PR C: `feat/passkey-scripts`, Base `origin/main`
 
-- [ ] C0. Bump version to 1.30.0
+- [x] C0. Bump version to 1.30.0
   - Files: package.json, apps/mobile/app.json
   - Change: set both to 1.30.0
 - [ ] C1. Define the passkey file and refuse a changed or foreign one (~95)

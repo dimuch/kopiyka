@@ -9,7 +9,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import { z } from 'zod';
 import type { AppDeps } from '../app.js';
-import { redeemCode } from '../auth/codes.js';
+import { CodeField, DeviceIdField, redeemCode } from '../auth/codes.js';
 import { ipKey } from '../auth/ipKey.js';
 import { throttledAttempt, throttleKeys } from '../auth/throttle.js';
 import { withTransaction } from '../db.js';
@@ -19,11 +19,7 @@ import { Base64Url, credentialBody } from './credentialBody.js';
 /** More would only mean forgotten ones; the brief's limit. */
 const MAX_PASSKEYS = 10;
 
-const DeviceId = z
-  .string()
-  .regex(/^[A-Za-z0-9_-]{8,64}$/)
-  .optional();
-const StepUpBody = z.object({ code: z.string().regex(/^\d{6}$/), deviceId: DeviceId });
+const StepUpBody = z.object({ code: CodeField, deviceId: DeviceIdField });
 const PasskeyParams = z.object({ passkeyId: z.coerce.number().int().positive() });
 const RenameBody = z.object({ name: z.string().trim().min(1).max(100) });
 /** The browser's answer to the registration options. */

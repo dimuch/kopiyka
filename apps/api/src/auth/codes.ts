@@ -1,6 +1,16 @@
 import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
+import { z } from 'zod';
 import { decryptSecret } from './secretBox.js';
 import { generateSecret, verifyTotp } from './totp.js';
+
+/** A one-time code in a request body. */
+export const CodeField = z.string().regex(/^\d{6}$/);
+
+/** The random id an app makes once and keeps (SecureStore / localStorage); the throttle counts failures per device. */
+export const DeviceIdField = z
+  .string()
+  .regex(/^[A-Za-z0-9_-]{8,64}$/)
+  .optional();
 
 /**
  * Checks a user's one-time code and spends it, for the login and for the passkey step-up (brief 137). Run it inside

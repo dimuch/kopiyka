@@ -22,8 +22,13 @@ const SignInBody = credentialBody({
   userHandle: Base64Url.nullish(),
 }).extend({ deviceId: DeviceIdField });
 
-type Checked = { user: { userId: number; username: string } } | { user: null; reason: string };
-const refused = (reason: string): Checked => ({ user: null, reason });
+/** Why a sign-in was refused, for the log: the passkey's own id once it's known, so a cloned one can be traced. */
+interface Refusal {
+  reason: string;
+  passkeyId?: number;
+}
+type Checked = { user: { userId: number; username: string } } | { user: null; refusal: Refusal };
+const refused = (reason: string, passkeyId?: number): Checked => ({ user: null, refusal: { reason, passkeyId } });
 
 /**
  * Checks a passkey's answer to `challenge` and, when it's good, records the new counter, the backed-up flag and the
@@ -39,7 +44,7 @@ async function checkPasskey(
   at: Date,
 ): Promise<Checked> {
   const [rows] = await conn.query<RowDataPacket[]>(
-    `SELECT p.passkey_id, p.user_id, p.public_key, p.sign_count, p.transports, u.username, u.passkey_user_id
+    `SELECT p.passkey_id, p.user_id, p.public_key, p.sign_count, u.username, u.passkey_user_id
        FROM passkeys p JOIN users u ON u.user_id = p.user_id
       WHERE p.credential_id = ?
         FOR UPDATE OF p`,
@@ -47,16 +52,17 @@ async function checkPasskey(
   );
   const passkey = rows[0];
   if (!passkey) return refused('unknown_credential');
+  const passkeyId = passkey.passkey_id as number;
   const handle = (passkey.passkey_user_id as Buffer).toString('base64url');
-  if (response.response.userHandle !== handle) return refused('user_handle');
+  if (response.response.userHandle !== handle) return refused('user_handle', passkeyId);
 
   let answered: string;
   try {
     answered = decodeClientDataJSON(response.response.clientDataJSON).challenge;
   } catch {
-    return refused('client_data'); // not the parser's message, which can quote the input
+    return refused('client_data', passkeyId); // not the parser's message, which can quote the input
   }
-  if (answered !== challenge) return refused('challenge_mismatch');
+  if (answered !== challenge) return refused('challenge_mismatch', passkeyId);
 
   let result;
   try {
@@ -69,22 +75,21 @@ async function checkPasskey(
         id: response.id,
         publicKey: new Uint8Array(passkey.public_key as Buffer),
         counter: Number(passkey.sign_count),
-        transports: (passkey.transports as string).split(',').filter(Boolean),
       },
       requireUserVerification: true,
     });
   } catch (err) {
     // The library's other messages name counters, types and origins, some of them sent by the client: keep them short.
-    return refused(err instanceof Error ? err.message.slice(0, 200) : 'verify_threw');
+    return refused(err instanceof Error ? err.message.slice(0, 200) : 'verify_threw', passkeyId);
   }
   // Since v14 the library answers a bad signature with `verified: false` instead of throwing.
-  if (!result.verified) return refused('bad_signature');
+  if (!result.verified) return refused('bad_signature', passkeyId);
 
   await conn.query('UPDATE passkeys SET sign_count = ?, backed_up = ?, last_used_at = ? WHERE passkey_id = ?', [
     result.authenticationInfo.newCounter,
     result.authenticationInfo.credentialBackedUp,
     at,
-    passkey.passkey_id,
+    passkeyId,
   ]);
   return { user: { userId: passkey.user_id as number, username: passkey.username as string } };
 }
@@ -122,19 +127,19 @@ export async function passkeySignInRoutes(app: FastifyInstance, deps: AppDeps): 
     // too, so dropping the cookie gives no free tries. Lock order: throttle rows, then the passkey row, then
     // known_devices, the order throttledAttempt keeps for the code login.
     const keys = throttleKeys({ username: '', ip: ipKey(req.ip), deviceId: deviceId ?? '' });
-    let reason = '';
+    let refusal: Refusal | undefined;
     const attempt = await throttledAttempt(db, keys, at, async (conn) => {
       const checked =
         challenge && taken
           ? await checkPasskey(conn, passkeys, response as AuthenticationResponseJSON, challenge, at)
           : refused('no_challenge');
       if (checked.user) return checked.user;
-      reason = checked.reason;
+      refusal = checked.refusal;
       return null;
     });
     if (attempt.outcome === 'blocked') return reply.code(429).send({ error: 'blocked' });
     if (attempt.outcome === 'rejected') {
-      req.log.warn({ reason }, 'passkey sign-in failed');
+      req.log.warn({ ...refusal }, 'passkey sign-in failed');
       // The same answer as a wrong code, whatever went wrong, so it doesn't say which passkeys exist.
       return reply.code(401).send({ error: 'invalid_credentials' });
     }

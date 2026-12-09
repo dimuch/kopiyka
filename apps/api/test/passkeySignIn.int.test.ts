@@ -382,7 +382,8 @@ describe.skipIf(!(await testDbReachable()))('passkey sign-in (MySQL)', () => {
         expect((await verify(challenge, response)).statusCode).toBe(401);
 
         const line = logs.split('\n').find((entry) => entry.includes('passkey sign-in failed'))!;
-        expect(JSON.parse(line)).toMatchObject({ level: 40, reason });
+        const [rows] = await db.query<RowDataPacket[]>('SELECT passkey_id FROM passkeys');
+        expect(JSON.parse(line)).toMatchObject({ level: 40, reason, passkeyId: rows[0]!.passkey_id });
         const { clientDataJSON, authenticatorData, signature, userHandle } = response.response;
         for (const value of [challenge, response.id, clientDataJSON, authenticatorData, signature, userHandle!]) {
           expect(logs).not.toContain(value);

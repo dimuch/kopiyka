@@ -43,6 +43,14 @@ describe.skipIf(!(await testDbReachable()))('passkey challenges (MySQL)', () => 
     expect(await rows()).toEqual([]);
   });
 
+  it('accepts a challenge for only one of several requests at once', async () => {
+    const challenge = await issueChallenge(db, T);
+
+    const taken = await Promise.all(Array.from({ length: 8 }, () => takeChallenge(db, challenge, T)));
+
+    expect(taken.filter(Boolean)).toHaveLength(1);
+  });
+
   it('refuses an expired challenge and deletes it', async () => {
     const challenge = await issueChallenge(db, T);
 

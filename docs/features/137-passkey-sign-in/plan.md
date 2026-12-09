@@ -376,7 +376,7 @@ at, check)`, so `no_challenge` failures count too (a client that drops the cooki
   - Change: the schema and `readPasskeyFile`, as in Contracts. The checksum comes first, then JSON and shape, then the rp id.
   - Tests: a good file; one changed byte → `checksum`; with a matching checksum: not JSON, a missing field, an extra field, a
     31-byte handle, an unknown transport → `damaged`; another rp id → `other_site`.
-- [ ] C2. Import a passkey by username, all or nothing (~120)
+- [x] C2. Import a passkey by username, all or nothing (~120)
   - Files: apps/api/src/passkeys/admin.ts (new), apps/api/test/passkeyAdmin.int.test.ts (new),
     apps/api/test/passkeyAuthenticator.ts (a `passkeyFileOf(authenticator, fields)` helper, through the library's verify)
   - Change: `importPasskey`, as in Contracts. The user row's lock is the first read, so two imports take turns (the reason is in

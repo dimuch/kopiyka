@@ -43,12 +43,29 @@ describe.skipIf(!(await testDbReachable()))('passkey challenges (MySQL)', () => 
     expect(await rows()).toEqual([]);
   });
 
-  it('accepts a challenge for only one of several requests at once', async () => {
+  it('accepts a challenge for only one of two requests that both found it', async () => {
     const challenge = await issueChallenge(db, T);
+    // Holds each request after its SELECT until the other has read the row too, so both go on to the DELETE.
+    let reads = 0;
+    let release = () => {};
+    const bothRead = new Promise<void>((resolve) => (release = resolve));
+    const overlapping = {
+      query: async (sql: string, values: unknown[]) => {
+        const result = await db.query(sql, values);
+        if (sql.startsWith('SELECT')) {
+          if (++reads === 2) release();
+          await bothRead;
+        }
+        return result;
+      },
+    } as unknown as Db;
 
-    const taken = await Promise.all(Array.from({ length: 8 }, () => takeChallenge(db, challenge, T)));
+    const taken = await Promise.all([
+      takeChallenge(overlapping, challenge, T),
+      takeChallenge(overlapping, challenge, T),
+    ]);
 
-    expect(taken.filter(Boolean)).toHaveLength(1);
+    expect(taken.sort()).toEqual([false, true]);
   });
 
   it('refuses an expired challenge and deletes it', async () => {

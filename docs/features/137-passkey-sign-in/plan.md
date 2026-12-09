@@ -1,7 +1,7 @@
 # Plan: Passkey sign-in
 
 Status: approved <!-- draft → skeptic-approved → approved (by the user) -->
-Brief: ./brief.md (changed by the owner on 2026-12-09, see Revision 3)
+Brief: ./brief.md (changed by the owner on 2026-12-09, see Revisions 3 and 5)
 Branch: feat/passkey-scripts (PR C), then feat/passkey-web (PR D); PRs A and B are merged
 Base: origin/main (`cbe53cb5`, v1.29.0)
 
@@ -37,25 +37,22 @@ and the WebAuthn Level 3 spec.
 - **Certificate.** Chrome refuses WebAuthn unless the page's security level is `SECURE` (`IsSecurityLevelAcceptableForWebAuthn`),
   and HSTS takes away the "proceed anyway" link. `--ignore-certificate-errors-spki-list=<hash>` accepts one self-signed key
   and only works with `--user-data-dir`. With it the page was `secure`; without it, `ERR_CERT_AUTHORITY_INVALID`.
-- **Starting Chrome.** Chrome makes no Bluetooth calls when a terminal started it (`fido_request_handler_base.cc`: "Launch from
-  Finder to fix"), and the QR code needs Bluetooth. So it's started with `open -W -n -a`, which also waits for it to quit.
+- **Starting Chrome.** With `open -W -n -a`, which waits for that Chrome to quit. T0 ran it this way.
 - **Where a passkey lands.**
 
   | Made with                         | Kept in                                                         | Use                                                                                                |
   | --------------------------------- | --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
   | Chrome, "iCloud Keychain" / Apple | iCloud Keychain, synced to the owner's devices                  | Wanted. The default when iCloud is set up                                                          |
   | Chrome, "Your Chrome profile"     | The Mac's keychain, usable only from that profile, never synced | Refused. Delete it at chrome://settings/passkeys before quitting, or its key stays in the keychain |
-  | Chrome, QR code                   | The phone's own store (Apple or Google), synced                 | Wanted, for the second person                                                                      |
   | Safari, Firefox                   | macOS's passkey store, normally iCloud Keychain                 | Signing in only, not the setup                                                                     |
 
   Chrome's profile passkeys have no "can sync" flag, so the tool refuses anything `singleDevice`.
 
 - **Key type.** On this laptop the library prefers ML-DSA-44 (a 1,322-byte key) because this Node supports it. The droplet's
   Node might not, and then that passkey could never sign in. The tool pins ES256 and RS256, which every Node verifies.
-- **Same handle twice.** An authenticator keeps one passkey per site and handle: a second one replaced the first. With the
-  first in `excludeCredentials` it was refused (`InvalidStateError`) and the first stayed.
+- **Same handle twice.** An authenticator keeps one passkey per site and handle, so the tool makes a new random handle each time.
 
-**Not checked, because only a person can:** Touch ID, the real iCloud Keychain, and a real phone over the QR code. That's T0.
+Touch ID, the real iCloud Keychain and a second, fresh Chrome were checked by the owner in T0.
 
 ### Split
 
@@ -64,13 +61,15 @@ and the WebAuthn Level 3 spec.
 | A   | `feat/passkey-sign-in`     | Merged (#213): config, schema, challenges, the signed-in routes | A0–A8  | done             |
 | B   | `feat/passkey-api-sign-in` | Merged (#215): sign-in routes, throttle, nginx, deploy notes    | B0–B5  | done             |
 | —   | none                       | T0: the owner's trial, outside the repo. Must pass first        | T0     | 0                |
-| C   | `feat/passkey-scripts`     | Server scripts replace the signed-in routes                     | C0–C6  | 560 new, 850 out |
-| D   | `feat/passkey-web`         | The laptop tool and the login button                            | D0–D5  | 480              |
+| C   | `feat/passkey-scripts`     | Server scripts replace the signed-in routes                     | C0–C6  | 490 new, 850 out |
+| D   | `feat/passkey-web`         | The laptop tool and the login button                            | D0–D5  | 450              |
 
-One PR would be about 1,050 new lines. Each step is safe: after C there are fewer routes than now and passkeys are still off;
+One PR would be about 940 new lines. Each step is safe: after C there are fewer routes than now and passkeys are still off;
 after D they stay off until the owner sets `WEBAUTHN_*`. If D must shrink, cut it after D2.
 
 ## Trial (T0)
+
+**Result (2026-12-09): passed for the Mac, failed for phones, so phones are out of scope.** See Deviations. The steps as they were run:
 
 Before any product code. It needs no sudo and changes no certificate trust, hosts entry or database, and it never contacts the
 real site (the QR code does use the browser's and phone's own relay servers). The owner does one step at a time and says what they see. **Any FAIL stops the work and the owner decides again.** Steps 6, 8 and 9 are still done after a FAIL.
@@ -185,18 +184,13 @@ EOF
   - `readPasskeyFile(bytes, { sha256, rpId }): PasskeyFile | { error: 'checksum' | 'damaged' | 'other_site' }`
 - `src/passkeys/admin.ts`, next to the domain it serves, as `src/admin.ts` is for users:
   - `importPasskey(db, file, at): Promise<{ passkeyId } | { error: ImportError }>`, in one `withTransaction`. It locks the user row
-    by username first, then refuses, writing nothing: `no_such_user`, `already_stored` (by anyone), `passkey_limit` (10 stored),
-    `other_handle`, `handle_taken`.
-  - `listPasskeys(db)`: user, id, name, created, last used, and the whole `--existing=<handle>:<id>[,<id>]` for that user.
+    by username first, then refuses, writing nothing: `no_such_user`, `already_stored` (by anyone), `has_passkey` (one per user),
+    `handle_taken` (another user has it; the user's own old handle is fine).
+  - `listPasskeys(db)`: user, id, name, created, last used.
   - `deletePasskey(db, passkeyId): Promise<{ username, name } | null>`.
-- **The user handle.** Sign-in requires the answer's handle to equal `users.passkey_user_id`, one per user, so the file carries it:
-  - The user has no passkey on production: the file's handle becomes theirs. No stored passkey depends on the old one.
-  - The user has one already: the handles must be equal, else `other_handle`. Replacing it would lock the first passkey out.
-  - So a second passkey is made with `--existing=<handle>:<id>[,<id>]`, which `passkeys list` prints whole, ready to paste. The `=`
-    matters: a handle can start with `-`, and `parseArgs` refuses that as a separate argument. The handle
-    makes the new one fit. The ids go into `excludeCredentials`, so a device that already holds one refuses instead of
-    replacing it.
-  - A new iPhone on the same Apple account needs nothing: iCloud Keychain brings the passkey along.
+- **The user handle.** Sign-in requires the answer's handle to equal `users.passkey_user_id`, so the file carries it. A user has one
+  passkey at most, so the import sets the handle from the file and no other passkey can depend on the old one. To replace a passkey:
+  `delete`, make a new one, `import`. A new Mac on the same Apple account needs nothing: iCloud Keychain brings the passkey along.
 - **The right file.** Nothing in it is secret, but a swapped one would let someone else in as that user. The tool prints the file's
   SHA-256 in the owner's own terminal, and `import` requires it as `--sha256`. It hashes the bytes it then parses, so a file
   changed on the way or in `/tmp` is refused before anything is read from it. No encryption is needed.
@@ -207,9 +201,9 @@ EOF
   sets to the command: which script ran, when, and with which arguments.
 - Laptop tool, in `apps/api/tools/`, which `tsconfig.build.json` doesn't include, so it's never in `dist`. It also refuses to run
   anywhere but macOS:
-  `yarn api make-passkey --username <name> --name <label> --on mac|phone [--existing=<handle>:<id>[,<id>]] [--rp-id <domain>]`
-  - `--on` sets the library's `preferredAuthenticatorType` (`localDevice` / `remoteDevice`), so the second person's passkey can't
-    land in the owner's keychain. `--rp-id` defaults to the production domain; `localhost` is for D4's check.
+  `yarn api make-passkey --username <name> --name <label> [--rp-id <domain>]`
+  - It asks for a passkey on this Mac (the library's `preferredAuthenticatorType: 'localDevice'`). `--rp-id` defaults to the
+    production domain; `localhost` is for D4's check.
   - It writes `~/kopiyka-passkey-<username>.json`, outside the repo, mode 0644 so that the `kopiyka` user can read it after `scp`.
     It refuses at the start if that file exists.
 - App: `data/passkeys.ts` with `passkeysOn(): Promise<boolean>`, `usePasskeysOn(): boolean` and `passkeySignIn(): Promise<void>`;
@@ -370,7 +364,7 @@ at, check)`, so `no_challenge` failures count too (a client that drops the cooki
 
 ### T0: the owner's trial
 
-- [ ] T0. Run the trial above. No commit. Record the date and the result of steps 3–7 under Deviations. C0 starts only after a pass.
+- [x] T0. Run the trial above. No commit. Record the date and the result of steps 3–7 under Deviations. C0 starts only after a pass.
 
 ### PR C: `feat/passkey-scripts`, Base `origin/main`
 
@@ -382,7 +376,7 @@ at, check)`, so `no_challenge` failures count too (a client that drops the cooki
   - Change: the schema and `readPasskeyFile`, as in Contracts. The checksum comes first, then JSON and shape, then the rp id.
   - Tests: a good file; one changed byte → `checksum`; with a matching checksum: not JSON, a missing field, an extra field, a
     31-byte handle, an unknown transport → `damaged`; another rp id → `other_site`.
-- [ ] C2. Import a passkey by username, all or nothing (~150)
+- [ ] C2. Import a passkey by username, all or nothing (~120)
   - Files: apps/api/src/passkeys/admin.ts (new), apps/api/test/passkeyAdmin.int.test.ts (new),
     apps/api/test/passkeyAuthenticator.ts (a `passkeyFileOf(authenticator, fields)` helper, through the library's verify)
   - Change: `importPasskey`, as in Contracts. The user row's lock is the first read, so two imports take turns (the reason is in
@@ -391,17 +385,16 @@ at, check)`, so `no_challenge` failures count too (a client that drops the cooki
     back, and is mapped to `already_stored` outside.
   - Tests: stored for the username whose id differs from any in the file, with every column; the handle is set. Each refusal leaves
     `users` and `passkeys` unchanged: unknown username, the same file twice, a credential another user has (imported for a user with
-    no passkeys, whose handle must stay NULL), an 11th, another
-    handle while a passkey exists, another user's handle. A second passkey with the same handle works; with none stored, a new
-    handle replaces the old one.
-- [ ] C3. Import, list and delete passkeys with a script on the server (~140)
+    no passkeys, whose handle must stay NULL), another passkey for a user who has one, another user's handle. After a delete, the same file is accepted
+    again, and so is a new passkey with a new handle. Two different files for one user imported at once: one is stored, the other gets
+    `has_passkey`, and the handle belongs to the stored one.
+- [ ] C3. Import, list and delete passkeys with a script on the server (~100)
   - Files: apps/api/src/passkeys/admin.ts, apps/api/scripts/passkeys.ts (new), apps/api/package.json (`passkeys`),
     apps/api/test/passkeyAdmin.int.test.ts
-  - Change: `listPasskeys`, `deletePasskey` and the script, with a readable line per error. `other_handle` says to delete the new
-    passkey from the device and make it again with `--existing=<handle>:<id>[,<id>]`, as `list` prints it.
-  - Tests: the list has both users' passkeys with name, created, last used and the whole `--existing=…`; a handle that
-    starts with `-` is printed with `=`; delete removes one row,
-    returns whose it was and leaves the others; an unknown id → null.
+  - Change: `listPasskeys`, `deletePasskey` and the script, with a readable line per error. `has_passkey` says to delete the stored one
+    first, by its id.
+  - Tests: the list has both users' passkeys with name, created and last used; delete removes one row, returns whose it was and leaves
+    the others; an unknown id → null.
   - Verify: on the local database, `yarn api passkeys list`, then `import` with a wrong `--sha256` → one line, exit 1.
 - [ ] C4. Store the sign-in tests' passkeys through the import (~70, tests only)
   - Files: apps/api/test/passkeySignIn.int.test.ts
@@ -421,7 +414,7 @@ at, check)`, so `no_challenge` failures count too (a client that drops the cooki
 - [ ] C6. Document the passkey scripts (~50)
   - Files: deploy/README.md, docs/features/BACKLOG.md
   - Change: "Passkeys" gets import, list and delete as `systemd-run` commands like step 10's, the order (config, restart, import), and
-    what to do for a lost phone: delete, and the code sign-in still works. BACKLOG's entry for 137 drops Settings and lists C and D.
+    what to do for a lost laptop: delete, and the code sign-in still works. BACKLOG's entry for 137 drops Settings and lists C and D.
   - Verify: after C's deploy, run `list` once as documented, then `journalctl --since -5min | grep passkeys.js` shows the command. If it
     doesn't, correct the README's line about the record.
 
@@ -430,25 +423,27 @@ at, check)`, so `no_challenge` failures count too (a client that drops the cooki
 - [ ] D0. Bump version to `main`'s next minor (expected 1.31.0)
   - Files: package.json, apps/mobile/app.json
   - Change: set both to `main`'s next minor
-- [ ] D1. Make a passkey on a local page and turn it into a file (~160)
+- [ ] D1. Make a passkey on a local page and turn it into a file (~130)
   - Files: apps/api/tools/passkeySetup.ts (new), apps/api/tsconfig.json (include `tools`), apps/api/test/passkeySetup.test.ts (new),
     apps/api/test/passkeyAuthenticator.ts (a `synced` knob)
   - Change: a request listener. `GET /` gives the page with fresh options: `residentKey` and `userVerification` `required`,
-    attestation `none`, `supportedAlgorithmIDs: [-7, -257]`, a 5-minute timeout, the handle (random, or from `--existing`) and its
-    ids in `excludeCredentials`. `POST /passkey` checks the answer with `verifyRegistrationResponse`, refuses `singleDevice`, and
+    attestation `none`, `supportedAlgorithmIDs: [-7, -257]`, a 5-minute timeout, `localDevice` and a random 32-byte handle. `POST /passkey` checks the answer with `verifyRegistrationResponse`, refuses `singleDevice`, and
     hands over the file's content once. It keeps only the known transports, each once, as routes.ts does today: the strict schema
     would otherwise call the file damaged when the passkey is already on the device. The page shows each refusal and lets the owner
     try again. For `singleDevice` it says to delete the passkey at chrome://settings/passkeys in that window before quitting.
-  - Tests (plain HTTP on loopback, no database): the options above, for `mac` and `phone`, with and without `--existing`; a good answer
+  - Tests (plain HTTP on loopback, no database): the options above, with a new handle each time; a good answer
     → content that `readPasskeyFile` accepts and that holds none of the challenge; wrong origin, wrong rp id, no user
     verification, an old challenge, not synced → refused and nothing handed over; a second answer after a good one → refused.
 - [ ] D2. Add the make-passkey command for the owner's Mac (~110)
   - Files: apps/api/tools/make-passkey.ts (new), apps/api/package.json (`make-passkey`)
   - Change: arguments, the macOS-only refusal, a one-day key and certificate from `/usr/bin/openssl` in a temporary folder, HTTPS on
     `127.0.0.1` and a free port, Chrome through `open -W -n -a` with T0's flags, then the file and its SHA-256. The temporary
-    folder goes when Chrome quits, and on Ctrl-C. Quitting without a passkey → exit 1 and no file. The terminal says that Chrome's bar
+    folder goes when Chrome quits, and on Ctrl-C. The passkey file is written before the cleanup; a failed delete is caught, and the
+    tool checks that the folder is gone and prints its path if it isn't, because T0 left one behind. Once the file is written the tool
+    quits its own Chrome, found by its profile folder: in T0 closing the window left Chrome running and the script waiting. Quitting without a passkey → exit 1 and no file. The terminal says that Chrome's bar
     about an unsupported command-line flag is expected.
-  - Verify: `lsof -nP -iTCP -sTCP:LISTEN` shows the tool on 127.0.0.1 only; after `yarn api build`, `ls apps/api/dist`
+  - Verify: no `kopiyka-passkey-…` folder is left in `$TMPDIR` after a run that ends with Cmd-Q and one that ends with Ctrl-C;
+    `lsof -nP -iTCP -sTCP:LISTEN` shows the tool on 127.0.0.1 only; after `yarn api build`, `ls apps/api/dist`
     has no `tools`; the owner makes a `--rp-id localhost` passkey for D4.
 - [ ] D3. Sign in with a passkey from the app's session code (~120)
   - Files: apps/mobile/package.json and yarn.lock (`npx expo install @simplewebauthn/browser@^14.0.0`), src/data/passkeys.ts (new),
@@ -476,15 +471,16 @@ at, check)`, so `no_challenge` failures count too (a client that drops the cooki
     from the Passwords app.
 - [ ] D5. Document making a passkey on the laptop (~50)
   - Files: deploy/README.md, docs/features/BACKLOG.md
-  - Change: "Passkeys" starts with the laptop part: the command for the Mac and for a phone, choosing iCloud Keychain, `scp` to the
-    server, import with the printed SHA-256, and deleting both copies of the file. Also a second passkey
-    (`--existing=<handle>:<id>[,<id>]`, pasted from `passkeys list`), that Chrome's
-    bar about an unsupported command-line flag is expected, and that nothing needs undoing, except a passkey the tool refused: delete
-    it where it was made.
+  - Change: "Passkeys" starts with the laptop part: the command, choosing iCloud Keychain, `scp` to the server, import with the printed
+    SHA-256, and deleting both copies of the file. Also how to replace a passkey (delete it on the server and in the Passwords app,
+    then make and import a new one), that a passkey made here, the second user's too, can be used by anyone who can unlock this Mac account or another
+    device whose iCloud Keychain syncs with it, that
+    Chrome's bar about an unsupported command-line flag is expected, and that nothing needs undoing, except a passkey the tool refused:
+    delete it where it was made.
 
 After D is deployed, the owner switches it on (one step at a time, from deploy/README.md): install the vhost if it's older than B5, add
-the two `api.env` lines, restart, make and import both passkeys, then sign in on the Mac, on the second person's phone, and on a
-laptop through the QR code. `passkeys list` then shows each "last used".
+the two `api.env` lines, restart, make and import the passkeys, then sign in on the Mac in Chrome and Safari. `passkeys list` then shows
+"last used".
 
 ## Security rules → slice and test
 
@@ -494,7 +490,7 @@ laptop through the QR code. `passkeys list` then shows each "last used".
 | Tied to the browser by an httpOnly `SameSite=Strict` cookie   | B2, B3         | the cookie's flags in the options test; no cookie → refused                                               |
 | rp id and origins pinned from config                          | A1, B3, C1, D1 | config tests; wrong origin and rp id refused at sign-in and in the tool; `other_site` at import           |
 | User verification and a discoverable key, attestation "none"  | B2, B3, D1     | both sets of options; an answer without verification refused in both places                               |
-| User handle random, not the id or the username                | B3, C2, D1     | 32 random bytes in the tool; a wrong or missing handle refused at sign-in; `other_handle`                 |
+| User handle random, not the id or the username                | B3, C2, D1     | 32 random bytes in the tool; a wrong or missing handle refused at sign-in; `handle_taken`                 |
 | Store id, key, counter, transports, backed-up, name, dates    | A2, C2         | every column checked after an import                                                                      |
 | Counter 0 is normal; one that went back is refused and logged | B3, B4         | unchanged cases in `passkeySignIn.int`                                                                    |
 | No user enumeration; every failure answers the same           | B2, B3         | options name nobody; 12 refusals with one status and body                                                 |
@@ -511,7 +507,7 @@ laptop through the QR code. `passkeys list` then shows each "last used".
 
 | AC                                                                                                                     | Evidence                                                                                                                            |
 | ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| A trial on the laptop comes first                                                                                      | T0, steps 3–7, recorded under Deviations before C0                                                                                  |
+| A trial on the laptop comes first                                                                                      | T0, recorded under Deviations before C0                                                                                             |
 | The local tool writes a file with the passkey and nothing secret                                                       | `passkeySetup.test` (D1); D2's run by the owner                                                                                     |
 | Import by username; every bad case refused, nothing changed                                                            | `passkeyFile.test` (C1) for damaged and other domain; `passkeyAdmin.int` (C2) for the rest                                          |
 | List and delete on the server; a deleted passkey can't sign in                                                         | `passkeyAdmin.int` (C3); "refuses a deleted passkey" in `passkeySignIn.int` (C4)                                                    |
@@ -526,6 +522,7 @@ laptop through the QR code. `passkeys list` then shows each "last used".
 
 - A Settings screen, a setup link, or any route to manage passkeys (the brief).
 - A migration to drop the `register` value and the challenge's `user_id`: harmless, and it would cost rollback.
+- Phones (QR code, AirDrop) and a second passkey per user: the owner dropped them after T0.
 - Renaming a passkey: its name is given when it's made.
 - Signing or encrypting the file: the SHA-256 already ties it to the owner's terminal.
 - Windows or Linux for the tool, or another browser than Chrome.
@@ -535,7 +532,7 @@ laptop through the QR code. `passkeys list` then shows each "last used".
 
 ## Risks
 
-- 1 Touch ID, iCloud Keychain or the QR code may not work in the throwaway Chrome. T0 proves or disproves it before any code.
+- 1 (Closed by T0: Touch ID and iCloud Keychain work in the throwaway Chrome.)
 - 2 A Chrome update could drop one of the two flags. The tool then shows a certificate warning or the real site, and makes nothing.
   Passkeys already imported keep working.
 - 3 Safari wants a tap before WebAuthn. WebKit passes the tap through one `fetch` for 10 seconds, so options → prompt should work. D4's
@@ -547,17 +544,15 @@ laptop through the QR code. `passkeys list` then shows each "last used".
 ## Open questions
 
 - Confirmed by the owner at Gate A: five refused passkey sign-ins block the password form too, for that address and device, for 24 hours,
-  and the text says so. Cancelling the prompt never counts. The likely cause is a passkey deleted on the server but not on the phone,
+  and the text says so. Cancelling the prompt never counts. The likely cause is a passkey deleted on the server but not in the Passwords app,
   so the docs say to delete both.
-- No (assumed two PRs): C, then D. The alternative is three, with D cut after D2.
-- No (assumed): the second person's phone is an iPhone with iCloud Keychain or an Android phone with Google's password manager. Both sync,
-  which the tool requires.
+- Settled at Gate A: two PRs, C, then D.
 
 ## Follow-ups
 
 - The conventions' §3 Auth line could add "passkeys are added only by the owner's import script, never over HTTP". A proposal, since the
   line isn't wrong today.
-- After a refused sign-in, the browser's Signal API could tell the phone to forget a deleted passkey.
+- After a refused sign-in, the browser's Signal API could tell the Mac to forget a deleted passkey.
 - Passkeys in the native app (associated domains), as the brief's out-of-scope list says.
 
 ## Revision 1
@@ -619,6 +614,15 @@ All five suggestions are taken: checks before writes in C2, known transports in 
 journal really records (checked in C6), and C's line count. The brief now says that five refusals block the code form too, so the AC
 table, the open question and the `blocked` text follow it, and C5 tests it. The version is unchanged.
 
+## Revision 5
+
+After T0 the owner chose Touch ID on the laptop only (2026-12-09). This revision only removes: the phone and QR path (`--on`), a second
+passkey per user (`--existing`, `excludeCredentials`, `other_handle`, the limit of 10). `has_passkey` replaces the last two. D2 also checks
+that its temporary folder is gone, because T0 left one behind. The slices keep their numbers and order.
+
+The skeptic approved it with two edits (D5's note on who can use a passkey made on the Mac; whose handle `handle_taken` means), both applied,
+as are its suggestions for C2 and D2.
+
 ## Gate A
 
 Approved by the user on 2026-12-08, as **three** PRs: A (137), B (137b, API sign-in) and C (137c, the web app: the
@@ -629,6 +633,8 @@ questions' assumptions stand as written.
 Approved again by the user on 2026-12-09 for the changed brief: T0, then **two** PRs, C (`feat/passkey-scripts`) and D
 (`feat/passkey-web`), in place of the one web PR above. The user accepted that five refused passkey sign-ins also block the code
 form for that address and device for 24 hours.
+
+Approved once more by the user on 2026-12-09, after T0, for Revision 5: Touch ID on the laptop only.
 
 ## Deviations
 
@@ -642,6 +648,12 @@ reason `client_data` (Node's JSON error can quote the input), and the library's 
 also lists the brief in BACKLOG.md. Review round 1 added tests for a mismatched challenge and for using the challenge up after a
 refusal or a malformed body, and `passkeyId` beside `reason` in the "passkey sign-in failed" log once the passkey is
 known.
+
+T0 (2026-12-09, by the owner). Passed on the Mac: the page opened under `https://kopiyka.englishplus.com.ua`, Touch ID made a passkey
+(`verified: true, syncs: true`), and a second, fresh Chrome signed in with it. Failed for phones: the iPhone stayed on "Connecting…". The same
+happened on webauthn.io in the owner's normal Chrome and with a second phone, so the tool isn't the cause; restarting Bluetooth didn't help and
+the reason wasn't found. The first run left its temporary folder behind, for a reason that wasn't found; it was deleted by hand. After the second run everything
+was removed, the script too (step 9). Step 8, deleting `trial-client-device` from Passwords: still open.
 
 ## Consolidate
 

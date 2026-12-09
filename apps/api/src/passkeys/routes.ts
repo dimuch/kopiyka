@@ -14,6 +14,7 @@ import { ipKey } from '../auth/ipKey.js';
 import { throttledAttempt, throttleKeys } from '../auth/throttle.js';
 import { withTransaction } from '../db.js';
 import { CHALLENGE_COOKIE, challengeCookie, issueChallenge, takeChallenge } from './challenges.js';
+import { Base64Url, credentialBody } from './credentialBody.js';
 
 /** More would only mean forgotten ones; the brief's limit. */
 const MAX_PASSKEYS = 10;
@@ -25,20 +26,10 @@ const DeviceId = z
 const StepUpBody = z.object({ code: z.string().regex(/^\d{6}$/), deviceId: DeviceId });
 const PasskeyParams = z.object({ passkeyId: z.coerce.number().int().positive() });
 const RenameBody = z.object({ name: z.string().trim().min(1).max(100) });
-const Base64Url = z.string().regex(/^[A-Za-z0-9_-]*$/);
-/** The browser's answer to the registration options; the library checks what's inside. */
-const RegistrationBody = z.object({
-  response: z.looseObject({
-    id: Base64Url,
-    rawId: Base64Url,
-    type: z.literal('public-key'),
-    response: z.looseObject({
-      clientDataJSON: Base64Url,
-      attestationObject: Base64Url,
-      transports: z.array(z.string().max(32)).max(20).optional(),
-    }),
-    clientExtensionResults: z.looseObject({}),
-  }),
+/** The browser's answer to the registration options. */
+const RegistrationBody = credentialBody({
+  attestationObject: Base64Url,
+  transports: z.array(z.string().max(32)).max(20).optional(),
 });
 
 /** Transports a browser may report; others are dropped, not refused, so a new one can't break adding a passkey. */

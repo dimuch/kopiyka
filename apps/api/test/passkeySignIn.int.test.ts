@@ -1,11 +1,25 @@
 import { randomBytes } from 'node:crypto';
+import type { AuthenticationResponseJSON } from '@simplewebauthn/server';
 import type { FastifyInstance } from 'fastify';
 import type { RowDataPacket } from 'mysql2/promise';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
+import { hotp, timeStep } from '../src/auth/totp.js';
 import type { Config } from '../src/config.js';
 import { createDb, type Db } from '../src/db.js';
-import { clearData, offlineRates, resetSchema, TEST_DB_URL, testConfig, testDbReachable } from './helpers.js';
+import { issueChallenge } from '../src/passkeys/challenges.js';
+import {
+  authHeader,
+  clearData,
+  makeUser,
+  offlineRates,
+  resetSchema,
+  TEST_DB_URL,
+  testConfig,
+  testDbReachable,
+  type TestUser,
+} from './helpers.js';
+import { type Knobs, newKey, TestAuthenticator } from './passkeyAuthenticator.js';
 
 const T = new Date('2026-10-06T10:00:00Z');
 const RP_ID = 'localhost';
@@ -18,9 +32,51 @@ describe.skipIf(!(await testDbReachable()))('passkey sign-in (MySQL)', () => {
   let app: FastifyInstance;
   let offApp: FastifyInstance;
   let clock: Date;
+  let ann: TestUser;
 
   const status = (on = app) => on.inject({ method: 'GET', url: '/api/passkeys/status' });
   const startSignIn = (on = app) => on.inject({ method: 'POST', url: '/api/passkeys/sign-in/options' });
+
+  const verify = (challenge: string | undefined, response: object, on = app) =>
+    on.inject({
+      method: 'POST',
+      url: '/api/passkeys/sign-in/verify',
+      cookies: challenge ? { kopiyka_passkey: challenge } : {},
+      payload: { response },
+    });
+
+  /** Adds a passkey for `user` through the real routes; its session and step-up use this clock step's codes. */
+  async function addPasskey(
+    user: TestUser,
+  ): Promise<{ passkey: TestAuthenticator; headers: { authorization: string } }> {
+    const headers = await authHeader(app, user, clock);
+    const started = await app.inject({
+      method: 'POST',
+      url: '/api/passkeys/registration/options',
+      headers,
+      payload: { code: hotp(user.secret, timeStep(clock.getTime()) + 1) },
+    });
+    const passkey = new TestAuthenticator({ origin: ORIGIN, rpId: RP_ID });
+    const options = started.json();
+    const added = await app.inject({
+      method: 'POST',
+      url: '/api/passkeys/registration/verify',
+      headers,
+      cookies: { kopiyka_passkey: options.challenge },
+      payload: { response: passkey.register(options) },
+    });
+    expect(added.statusCode).toBe(201);
+    return { passkey, headers };
+  }
+
+  /** The whole sign-in with the browser's answer varied by `knobs`. */
+  async function signIn(passkey: TestAuthenticator, knobs: Knobs = {}) {
+    const { challenge } = (await startSignIn()).json();
+    return verify(challenge, passkey.signIn({ challenge }, knobs));
+  }
+
+  const sessionCount = async () =>
+    Number((await db.query<RowDataPacket[]>('SELECT COUNT(*) AS n FROM sessions'))[0][0]!.n);
 
   beforeAll(async () => {
     await resetSchema();
@@ -38,6 +94,7 @@ describe.skipIf(!(await testDbReachable()))('passkey sign-in (MySQL)', () => {
   beforeEach(async () => {
     await clearData(db);
     clock = T;
+    ann = await makeUser(db, config, 'ann');
   });
 
   describe('GET /api/passkeys/status', () => {
@@ -71,6 +128,140 @@ describe.skipIf(!(await testDbReachable()))('passkey sign-in (MySQL)', () => {
       });
       const [rows] = await db.query<RowDataPacket[]>('SELECT ceremony, user_id FROM passkey_challenges');
       expect(rows).toEqual([{ ceremony: 'sign_in', user_id: null }]);
+    });
+  });
+
+  describe('POST /api/passkeys/sign-in/verify', () => {
+    it('answers 404 when passkeys are off', async () => {
+      const res = await verify('anything', {}, offApp);
+      expect([res.statusCode, res.json()]).toEqual([404, { error: 'not_found' }]);
+    });
+
+    it('signs in without a username, with the same session cookie as a code sign-in', async () => {
+      const { passkey } = await addPasskey(ann);
+
+      const res = await signIn(passkey);
+
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toEqual({
+        expiresAt: new Date(T.getTime() + 30 * 60_000).toISOString(),
+        user: { userId: ann.userId, username: 'ann' },
+      });
+      const session = res.cookies.find((cookie) => cookie.name === 'kopiyka_session')!;
+      expect(session).toMatchObject({ httpOnly: true, sameSite: 'Strict', path: '/api' });
+      expect(session.expires).toEqual(new Date(T.getTime() + 30 * 60_000));
+      expect(res.cookies.find((cookie) => cookie.name === 'kopiyka_passkey')).toMatchObject({ value: '' });
+      const ledgers = await app.inject({
+        method: 'GET',
+        url: '/api/ledgers',
+        cookies: { kopiyka_session: session.value },
+      });
+      expect(ledgers.statusCode).toBe(200);
+    });
+
+    it('records when the passkey was last used, and its counter', async () => {
+      const { passkey, headers } = await addPasskey(ann);
+      clock = new Date(T.getTime() + 60_000);
+
+      expect((await signIn(passkey, { counter: 5, backedUp: false })).statusCode).toBe(200);
+
+      const listed = await app.inject({ method: 'GET', url: '/api/passkeys', headers });
+      expect(listed.json().passkeys[0].lastUsedAt).toBe(clock.toISOString());
+      const [rows] = await db.query<RowDataPacket[]>('SELECT sign_count, backed_up FROM passkeys');
+      expect(rows).toEqual([{ sign_count: 5, backed_up: 0 }]);
+    });
+
+    it('accepts a passkey that never counts, again and again', async () => {
+      const { passkey } = await addPasskey(ann);
+      expect((await signIn(passkey, { counter: 0 })).statusCode).toBe(200);
+      expect((await signIn(passkey, { counter: 0 })).statusCode).toBe(200);
+    });
+
+    type Attempt = (passkey: TestAuthenticator) => Promise<{ challenge: string | undefined; response: object }>;
+    const answer =
+      (knobs: Knobs): Attempt =>
+      async (passkey) => {
+        const { challenge } = (await startSignIn()).json();
+        return { challenge, response: passkey.signIn({ challenge }, knobs) };
+      };
+    /** Signs in once with `first`, then answers again with `second`. */
+    const afterCounter =
+      (first: number, second: number): Attempt =>
+      async (passkey) => {
+        expect((await signIn(passkey, { counter: first })).statusCode).toBe(200);
+        return answer({ counter: second })(passkey);
+      };
+    it.each<[string, Attempt]>([
+      ['another origin', answer({ origin: 'https://evil.example' })],
+      ['another rp id', answer({ rpId: 'evil.example' })],
+      ['no user verification', answer({ uv: false })],
+      ['an unknown passkey', async () => answer({})(new TestAuthenticator({ origin: ORIGIN, rpId: RP_ID }))],
+      ['a signature by another key', answer({ signWith: newKey() })],
+      ["another user's handle", answer({ userHandle: randomBytes(32).toString('base64url') })],
+      [
+        'no user handle',
+        async (passkey) => {
+          const { challenge, response } = await answer({})(passkey);
+          const signed = response as AuthenticationResponseJSON;
+          delete signed.response.userHandle;
+          return { challenge, response: signed };
+        },
+      ],
+      ['a counter that went back', afterCounter(5, 3)],
+      ['a counter that stood still', afterCounter(5, 5)],
+      [
+        'a response used before',
+        async (passkey) => {
+          const { challenge, response } = await answer({})(passkey);
+          expect((await verify(challenge, response)).statusCode).toBe(200);
+          return { challenge, response };
+        },
+      ],
+      [
+        'a response after the 5 minutes',
+        async (passkey) => {
+          const attempt = await answer({})(passkey);
+          clock = new Date(T.getTime() + 301_000);
+          return attempt;
+        },
+      ],
+      [
+        'no challenge cookie',
+        async (passkey) => ({ challenge: undefined, response: (await answer({})(passkey)).response }),
+      ],
+      [
+        'a challenge made for adding a passkey',
+        async (passkey) => {
+          const challenge = await issueChallenge(db, { ceremony: 'register', userId: ann.userId }, clock);
+          return { challenge, response: passkey.signIn({ challenge }) };
+        },
+      ],
+    ])('refuses %s with the same answer and no session', async (_case, attempt) => {
+      const { passkey } = await addPasskey(ann);
+      const { challenge, response } = await attempt(passkey);
+      const before = await sessionCount();
+
+      const res = await verify(challenge, response);
+
+      expect([res.statusCode, res.json()]).toEqual([401, { error: 'invalid_credentials' }]);
+      expect(res.cookies.find((cookie) => cookie.name === 'kopiyka_session')).toBeUndefined();
+      expect(await sessionCount()).toBe(before);
+    });
+
+    it('refuses a deleted passkey', async () => {
+      const { passkey } = await addPasskey(ann);
+      clock = new Date(T.getTime() + 60_000); // fresh codes for a new session and the step-up
+      const headers = await authHeader(app, ann, clock);
+      const [rows] = await db.query<RowDataPacket[]>('SELECT passkey_id FROM passkeys');
+      const deleted = await app.inject({
+        method: 'DELETE',
+        url: `/api/passkeys/${rows[0]!.passkey_id}`,
+        headers,
+        payload: { code: hotp(ann.secret, timeStep(clock.getTime()) + 1) },
+      });
+      expect(deleted.statusCode).toBe(204);
+
+      expect((await signIn(passkey)).json()).toEqual({ error: 'invalid_credentials' });
     });
   });
 });

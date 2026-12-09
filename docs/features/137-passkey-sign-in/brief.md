@@ -6,23 +6,24 @@ Type: feature
 
 Signing in on the web takes a username plus a 6-digit code from an authenticator app, and with 30-minute sessions
 that happens often. The code can also be phished: a fake page that relays it within 30 seconds gets a session. A
-passkey (WebAuthn) signs in with Face ID / Touch ID or the device PIN, works only on Kopiyka's own domain, and lets a
-laptop sign in by scanning the browser's QR code with a phone, while the server keeps only public keys.
+passkey (WebAuthn) signs in with Face ID / Touch ID or the device PIN, works only on Kopiyka's own domain, and leaves only a
+public key on the server.
 
 ## What
 
 Changed by the owner on 2026-12-09, after parts 1 (#213) and 2 (#215) merged: passkeys are for two chosen users only, and
 nobody can add one from the app or from production. The first version had a Settings → Passkeys screen.
 
-- **Setup happens on the owner's laptop.** A local tool runs under the production address (a passkey works only on the
-  domain it was made for, so `localhost` won't do), creates a passkey for one named user, and writes it to a file. The
-  owner's passkey is made on the Mac; the second person scans the browser's QR code, so theirs is made on their phone.
+- **Setup happens on the owner's laptop, with Touch ID.** A local tool runs under the production address (a passkey works only
+  on the domain it was made for, so `localhost` won't do), creates a passkey for one named user in the Mac's iCloud Keychain, and
+  writes it to a file. Phones and QR codes were dropped on 2026-12-09: in the trial the QR code didn't work on this Mac.
+- **One passkey per user.** To replace one, the owner deletes it and imports a new one.
 - **The owner copies the passkeys to production** with a script run on the server, matched by username, the way users are
-  made today (`create-user`). Scripts on the server also list passkeys and delete one, e.g. for a lost phone.
+  made today (`create-user`). Scripts on the server also list passkeys and delete one, e.g. for a lost laptop.
 - **Production has no way to add a passkey over the web**: no setup page and no routes for it. The list, add, rename and
   delete routes of part 1 go away.
 - **Login page** (web only): a "Sign in with passkey" button by the username + code form. It needs no username: the
-  browser offers the passkeys it has for Kopiyka, or a QR code to use a phone nearby. Anyone can see the button; only a
+  browser offers the passkeys it has for Kopiyka. Anyone can see the button; only a
   user with a passkey in the database gets in. A passkey sign-in gives the same session as the code sign-in.
 - Username + authenticator code stays as it is for everyone, and is the way back in when a passkey is lost.
 - The iPhone app (Expo, native) doesn't show the button until the App Store release.
@@ -35,8 +36,8 @@ nobody can add one from the app or from production. The first version had a Sett
 - [ ] Given a username, when the owner runs the local tool and approves in the browser, then a file holds that user's new
       passkey and nothing secret.
 - [ ] Given that file, when the owner runs the import script on the server, then the passkey belongs to the user with
-      that username there, even if their numeric id differs from the laptop's. An unknown username, a passkey that is
-      already stored, an 11th passkey, a file made for another domain or a damaged file is refused and changes nothing.
+      that username there, even if their numeric id differs from the laptop's. An unknown username, a user who already has a passkey, a
+      passkey that is already stored, a file made for another domain or a damaged file is refused and changes nothing.
 - [ ] The owner can list passkeys (user, name, created, last used) and delete one with scripts on the server; a deleted
       passkey can no longer sign in.
 - [ ] No HTTP route of the API can list, add, rename or delete a passkey, with the config set or not, signed in or not.
@@ -55,12 +56,13 @@ nobody can add one from the app or from production. The first version had a Sett
 
 - A Settings → Passkeys screen, or any way for users to manage their own passkeys.
 - A one-time setup link (offered, not chosen).
+- Setting up phones, by QR code or AirDrop, and more than one passkey per user.
 - Passkeys in the native iPhone app (associated domains, `apple-app-site-association`): after the App Store release.
 - Dropping the authenticator code, or passkey-only accounts.
 - Email or push notices about a new passkey (Kopiyka sends no mail); the list script is the record.
 - Recovery flows beyond what exists today (the code sign-in is the recovery).
 - Attestation checks of the authenticator's make (attestation stays "none").
-- A custom "scan with the Kopiyka app" QR flow; the browser's own cross-device flow covers QR.
+- A custom "scan with the Kopiyka app" QR flow.
 
 ## Notes
 

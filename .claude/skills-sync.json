@@ -5,7 +5,7 @@
     "lockFile": "skills-lock.json",
     "skillsDir": ".claude/skills",
     "stripSections": ["Submitting Feedback"],
-    "forbidPatterns": ["submit-expo-feedback"]
+    "forbidPatterns": ["submit-expo-feedback", "@expo/agent-cli"]
   },
   "adapt": {
     "sources": ["ub-mode", "agent-skills"],

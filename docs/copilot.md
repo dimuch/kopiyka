@@ -40,8 +40,8 @@ brief → plan → skeptic → your approval → atomic commits → review → y
   arrives at the end.
 - **Browser checks.** Start `yarn api dev` and `yarn mobile expo start --web --port 8081` (all commands are in
   `.claude/launch.json`) and use Copilot's browser tools or your own browser at phone width.
-- **No deny list.** Claude's `.claude/settings.json` blocks `npx submit-expo-feedback`; Copilot doesn't read that
-  rule, so the skills say not to run it.
+- **No deny list.** Claude's `.claude/settings.json` blocks `npx @expo/agent-cli` and the older
+  `npx submit-expo-feedback`; Copilot doesn't read those rules, so the skills say not to run them.
 - **The MCP connector (`apps/mcp`)** is for Claude's apps and works as before. It isn't a Copilot tool.
 
 ## Keeping the two copies in step

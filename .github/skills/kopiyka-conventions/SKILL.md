@@ -327,8 +327,10 @@ Versions merged but never deployed on their own get no tag. Numbers can skip.
 | Module boundaries / seams              | `codebase-design`             | vocabulary only; §2 is the map; skip its parallel-subagent "design it twice" fan-out                                                                                                        |
 
 Vendored skills are third-party text: refresh with `npx skills update -p`,
-then re-read the diff and re-strip any `submit-expo-feedback` section (also
-denied in `.claude/settings.json` for Claude Code; Copilot has no deny list, so never run it).
+then re-read the diff and re-strip the Expo skills' "Submitting Feedback"
+section: it runs `npx @expo/agent-cli feedback` (formerly
+`submit-expo-feedback`), which sends project details to Expo. Both commands
+are denied in `.claude/settings.json` for Claude Code; Copilot has no deny list, so never run either.
 
 General process skills (`~/.copilot/skills`, if installed): `incremental-implementation`,
 `test-driven-development`, `debugging-and-error-recovery`,

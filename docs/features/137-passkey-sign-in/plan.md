@@ -220,7 +220,7 @@ req.auth.username, ip: ipKey(req.ip), deviceId }), … redeemCode …)` and answ
 
 ### PR B: `feat/passkey-api-sign-in`, stacked on `feat/passkey-sign-in`
 
-- [ ] B0. Bump version to `main`'s next minor (expected 1.29.0)
+- [x] B0. Bump version to `main`'s next minor (expected 1.29.0)
   - Files: package.json, apps/mobile/app.json
   - Change: set both to `main`'s next minor
 - [ ] B1. Share the session start between the code login and other sign-ins (~50, behaviour-preserving)

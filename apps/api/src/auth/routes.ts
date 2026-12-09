@@ -4,10 +4,9 @@ import { API_TOKEN_PREFIX, apiTokenAuth } from '../apiTokens/auth.js';
 import type { AppDeps } from '../app.js';
 import { redeemCode } from './codes.js';
 import { ipKey } from './ipKey.js';
-import { createSession, deleteSession, findSession } from './sessions.js';
-import { pruneThrottle, throttledAttempt, throttleKeys } from './throttle.js';
-
-const SESSION_COOKIE = 'kopiyka_session';
+import { deleteSession, findSession } from './sessions.js';
+import { finishSignIn, SESSION_COOKIE } from './signIn.js';
+import { throttledAttempt, throttleKeys } from './throttle.js';
 
 const LoginBody = z.object({
   username: z.string().trim().min(1).max(64),
@@ -51,22 +50,7 @@ export async function authRoutes(app: FastifyInstance, deps: AppDeps): Promise<v
     if (attempt.outcome === 'rejected') return reply.code(401).send({ error: 'invalid_credentials' });
 
     const user = attempt.value;
-    const session = await createSession(db, user.userId, at, config.sessionTtlMinutes);
-    // Old throttle rows go here, as createSession clears expired sessions: a good login is rare enough to be cheap. It's
-    // best-effort and comes after the session: the code is already used, so failing the login here would cost the user
-    // a 30 s wait and a counted failure, while a row left behind acts like a missing one anyway.
-    try {
-      await pruneThrottle(db, at);
-    } catch (err) {
-      req.log.warn({ err }, 'throttle prune failed');
-    }
-    reply.setCookie(SESSION_COOKIE, session.token, {
-      httpOnly: true,
-      secure: config.cookieSecure,
-      sameSite: 'strict',
-      path: '/api',
-      expires: session.expiresAt,
-    });
+    const session = await finishSignIn(deps, req, reply, user.userId, at);
     return {
       ...(body.client === 'native' ? { token: session.token } : {}),
       expiresAt: session.expiresAt.toISOString(),

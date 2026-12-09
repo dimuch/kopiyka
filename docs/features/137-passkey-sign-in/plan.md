@@ -223,7 +223,7 @@ req.auth.username, ip: ipKey(req.ip), deviceId }), … redeemCode …)` and answ
 - [x] B0. Bump version to `main`'s next minor (expected 1.29.0)
   - Files: package.json, apps/mobile/app.json
   - Change: set both to `main`'s next minor
-- [ ] B1. Share the session start between the code login and other sign-ins (~50, behaviour-preserving)
+- [x] B1. Share the session start between the code login and other sign-ins (~50, behaviour-preserving)
   - Files: apps/api/src/auth/signIn.ts (new), apps/api/src/auth/routes.ts
   - Change: `finishSignIn(deps, req, reply, userId, at): Promise<{ token; expiresAt }>` holds `createSession`, the
     best-effort `pruneThrottle` (with its comment) and the `kopiyka_session` cookie. `SESSION_COOKIE` moves with it.

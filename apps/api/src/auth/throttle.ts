@@ -52,7 +52,7 @@ export function afterFailure(state: ThrottleState | undefined, now: Date): Throt
 /**
  * Deletes the rows that no longer count: no active lock, and no failure in the last WINDOW_MS. For such a row
  * `isLocked` is false and `afterFailure` would start at 1, exactly as for a missing row, so no count or lock changes.
- * The login route runs it after a good login. It can't deadlock with `throttledAttempt`: the DELETE walks the primary
+ * `finishSignIn` runs it after a good sign-in. It can't deadlock with `throttledAttempt`: the DELETE walks the primary
  * key (key_type, key_value) in order, and an attempt locks its rows in that same order (username, ip, device: the
  * key_type ENUM's index order).
  */
@@ -135,7 +135,7 @@ async function recordOutcome(
  * failure (null) or clears the username/device counts and remembers the device (non-null), all in one
  * transaction, so parallel attempts on a shared key are checked one at a time. `check` must use only
  * `conn`: a second pool connection while holding the rows can starve the pool. Throttle rows are always
- * locked before the users row, which `check` updates, and the known_devices row last.
+ * locked before the row `check` updates (the users row, or the passkey's), and the known_devices row last.
  */
 export async function throttledAttempt<T extends { userId: number }>(
   db: Db,

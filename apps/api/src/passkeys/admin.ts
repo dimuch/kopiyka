@@ -64,3 +64,35 @@ export async function importPasskey(
     throw err;
   }
 }
+
+export interface StoredPasskey {
+  passkeyId: number;
+  username: string;
+  name: string;
+  createdAt: Date;
+  /** Null until the first sign-in with it. */
+  lastUsedAt: Date | null;
+}
+
+export async function listPasskeys(db: Db): Promise<StoredPasskey[]> {
+  const [rows] = await db.query<RowDataPacket[]>(
+    `SELECT p.passkey_id, u.username, p.name, p.created_at, p.last_used_at
+       FROM passkeys p JOIN users u ON u.user_id = p.user_id
+      ORDER BY u.username, p.passkey_id`,
+  );
+  return rows.map((row) => ({
+    passkeyId: row.passkey_id as number,
+    username: row.username as string,
+    name: row.name as string,
+    createdAt: row.created_at as Date,
+    lastUsedAt: row.last_used_at as Date | null,
+  }));
+}
+
+/** Deletes a passkey, so it can't sign in any more, and says whose it was; null when there's none with that id. */
+export async function deletePasskey(db: Db, passkeyId: number): Promise<{ username: string; name: string } | null> {
+  const passkey = (await listPasskeys(db)).find((stored) => stored.passkeyId === passkeyId);
+  if (!passkey) return null;
+  await db.query('DELETE FROM passkeys WHERE passkey_id = ?', [passkeyId]);
+  return { username: passkey.username, name: passkey.name };
+}

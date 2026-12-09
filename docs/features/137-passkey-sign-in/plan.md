@@ -388,7 +388,7 @@ at, check)`, so `no_challenge` failures count too (a client that drops the cooki
     no passkeys, whose handle must stay NULL), another passkey for a user who has one, another user's handle. After a delete, the same file is accepted
     again, and so is a new passkey with a new handle. Two different files for one user imported at once: one is stored, the other gets
     `has_passkey`, and the handle belongs to the stored one.
-- [ ] C3. Import, list and delete passkeys with a script on the server (~100)
+- [x] C3. Import, list and delete passkeys with a script on the server (~100)
   - Files: apps/api/src/passkeys/admin.ts, apps/api/scripts/passkeys.ts (new), apps/api/package.json (`passkeys`),
     apps/api/test/passkeyAdmin.int.test.ts
   - Change: `listPasskeys`, `deletePasskey` and the script, with a readable line per error. `has_passkey` says to delete the stored one

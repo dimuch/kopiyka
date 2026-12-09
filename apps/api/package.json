@@ -9,6 +9,7 @@
     "start": "node dist/src/server.js",
     "migrate": "tsx --env-file-if-exists=.env scripts/migrate.ts",
     "create-user": "tsx --env-file-if-exists=.env scripts/create-user.ts",
+    "passkeys": "tsx --env-file-if-exists=.env scripts/passkeys.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",

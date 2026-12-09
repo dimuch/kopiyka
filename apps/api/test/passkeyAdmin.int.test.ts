@@ -1,7 +1,7 @@
 import type { RowDataPacket } from 'mysql2/promise';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createDb, type Db } from '../src/db.js';
-import { importPasskey } from '../src/passkeys/admin.js';
+import { deletePasskey, importPasskey, listPasskeys } from '../src/passkeys/admin.js';
 import type { PasskeyFile } from '../src/passkeys/passkeyFile.js';
 import {
   clearData,
@@ -120,6 +120,50 @@ describe.skipIf(!(await testDbReachable()))('passkey admin (MySQL)', () => {
       const { users, passkeys } = await stored();
       expect(passkeys.map((passkey) => passkey.credential_id)).toEqual([Buffer.from(winner.credentialId, 'base64url')]);
       expect(users[0]!.passkey_user_id).toEqual(Buffer.from(winner.userHandle, 'base64url'));
+    });
+  });
+
+  /** Stores a new passkey and returns its id. */
+  async function add(username: string, name: string, at = T): Promise<number> {
+    const imported = await importPasskey(db, await newFile(username, { name }), at);
+    if ('error' in imported) throw new Error(imported.error);
+    return imported.passkeyId;
+  }
+
+  describe('listPasskeys', () => {
+    it('lists every passkey with its user, name and dates, by username', async () => {
+      const used = new Date('2026-10-07T08:00:00Z');
+      const bobs = await add('bob', 'Mac mini');
+      const anns = await add('ann', 'MacBook', new Date(T.getTime() + 60_000));
+      await db.query('UPDATE passkeys SET last_used_at = ? WHERE passkey_id = ?', [used, bobs]);
+
+      expect(await listPasskeys(db)).toEqual([
+        {
+          passkeyId: anns,
+          username: 'ann',
+          name: 'MacBook',
+          createdAt: new Date(T.getTime() + 60_000),
+          lastUsedAt: null,
+        },
+        { passkeyId: bobs, username: 'bob', name: 'Mac mini', createdAt: T, lastUsedAt: used },
+      ]);
+    });
+  });
+
+  describe('deletePasskey', () => {
+    it('deletes that passkey only, and says whose it was', async () => {
+      const anns = await add('ann', 'MacBook');
+      const bobs = await add('bob', 'Mac mini');
+
+      expect(await deletePasskey(db, anns)).toEqual({ username: 'ann', name: 'MacBook' });
+
+      expect((await listPasskeys(db)).map((passkey) => passkey.passkeyId)).toEqual([bobs]);
+    });
+
+    it('answers null for an unknown id and deletes nothing', async () => {
+      const anns = await add('ann', 'MacBook');
+      expect(await deletePasskey(db, anns + 1)).toBeNull();
+      expect(await listPasskeys(db)).toHaveLength(1);
     });
   });
 });

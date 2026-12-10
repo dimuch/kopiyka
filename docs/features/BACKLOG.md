@@ -3,18 +3,19 @@
 A snapshot so work can pick up in any tool (Claude Code or Copilot) without the chat history.
 Update it when a brief ships, is planned or is dropped.
 
-Snapshot: 2026-12-10, `main` at v1.30.0 (`59656158`, after PR #216: passkeys by server script, brief 137).
+Snapshot: 2026-12-10, `main` at v1.31.0 (`93cdbbe5`, after PR #217: brief 137 is done), deployed the same day.
 
 ## In progress
 
-### 137 · Passkey sign-in (four PRs; A #213, B #215 and C #216 done, v1.30.0)
-
-Brief and plan: `docs/features/137-passkey-sign-in/`. Passkeys are only for users the owner picks, imported on the server with
-`scripts/passkeys.ts`, one per user. No Settings screen and no phones. D, the last PR, is "Sign in with passkey" on the web login. The tool that
-makes a passkey is the owner's own, kept outside this repo. Left after D: deploy, the vhost, `WEBAUTHN_*` in `api.env`, then the passkeys
-(`deploy/README.md`, "Passkeys").
+None.
 
 ## Recently finished
+
+### 137 · Passkey sign-in (done: #213, #215, #216, #217, v1.31.0)
+
+Brief and outcome: `docs/features/137-passkey-sign-in/`. "Sign in with passkey" on the web login, for users the owner picks: the owner imports,
+lists and deletes passkeys on the server (`scripts/passkeys.ts`), one per user, and nothing over HTTP can. On in production since 2026-12-10,
+with `WEBAUTHN_*` in `api.env` (`deploy/README.md`, "Passkeys"). Codes work as before.
 
 ### 135 · Drop the four notion\_\* tables (done: #211, v1.27.1)
 
@@ -218,6 +219,9 @@ Each row's outcome is in its brief's folder, `docs/features/<brief>-<slug>/outco
 
 ### Small follow-ups (no brief needed until one is picked)
 
+- After a refused passkey sign-in, tell the device to forget a deleted passkey with the browser's Signal API, so it can't run into the 24-hour
+  block (137).
+- Passkeys in the native app (associated domains), after the App Store release (137).
 - Production: count the four `notion_*` tables' rows on the droplet before deploying v1.27.1, note them on #211, and
   check after the deploy that the tables are gone and the app loads (135).
 - The expense form's Back stays enabled while a save is in flight; pressing it during an edit's save may go back
@@ -312,6 +316,7 @@ Each row's outcome is in its brief's folder, `docs/features/<brief>-<slug>/outco
   073–078 aren't in `docs/features/` either. Copy anything still wanted into `docs/features/` before that laptop goes.
 - A few untracked files in the old laptop's main checkout are kept out of the repo on purpose. Copy them across by
   hand if they're still wanted.
+- The owner's tool for making passkeys (137) is in a folder of its own, on the owner's laptop only. Copy it across by hand.
 - Personal Claude skills (`~/.claude/skills`: `incremental-implementation`, `test-driven-development`,
   `debugging-and-error-recovery`, `security-and-hardening`, `source-driven-development`, `code-simplification`) don't
   travel with the repo. Copy them to `~/.copilot/skills/` on the new laptop if you want them (conventions §8a).

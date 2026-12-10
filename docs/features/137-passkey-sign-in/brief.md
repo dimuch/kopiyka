@@ -14,9 +14,8 @@ public key on the server.
 Changed by the owner on 2026-12-09, after parts 1 (#213) and 2 (#215) merged: passkeys are for two chosen users only, and
 nobody can add one from the app or from production. The first version had a Settings → Passkeys screen.
 
-- **Setup happens on the owner's laptop, with Touch ID.** A local tool runs under the production address (a passkey works only
-  on the domain it was made for, so `localhost` won't do), creates a passkey for one named user in the Mac's iCloud Keychain, and
-  writes it to a file. Phones and QR codes were dropped on 2026-12-09: in the trial the QR code didn't work on this Mac.
+- **Setup happens on the owner's laptop, with Touch ID,** with the owner's own tool, which isn't in this repo. It writes the passkey of one named
+  user to a file. Phones and QR codes were dropped on 2026-12-09.
 - **One passkey per user.** To replace one, the owner deletes it and imports a new one.
 - **The owner copies the passkeys to production** with a script run on the server, matched by username, the way users are
   made today (`create-user`). Scripts on the server also list passkeys and delete one, e.g. for a lost laptop.
@@ -31,8 +30,8 @@ nobody can add one from the app or from production. The first version had a Sett
 
 ## Acceptance criteria
 
-- [ ] Before anything else is built: a trial on the owner's laptop shows that a passkey can be made under the production
-      domain there. If it can't, work stops and the owner decides again.
+- [ ] Before anything else is built: a trial on the owner's laptop shows that making a passkey there works. If it doesn't, work stops and the
+      owner decides again.
 - [ ] Given a username, when the owner runs the local tool and approves in the browser, then a file holds that user's new
       passkey and nothing secret.
 - [ ] Given that file, when the owner runs the import script on the server, then the passkey belongs to the user with
@@ -79,8 +78,7 @@ Security rules the plan must keep:
 - **No user enumeration**: sign-in start needs no username; every failure answers the same.
 - **Who may have a passkey**: only someone the owner imports. The step-up with an authenticator code went away with the
   routes it protected; access to the server is the protection now, as for `create-user`.
-- **The local tool** listens on the laptop only (loopback), never runs in production, and asks for user verification and
-  a discoverable key like part 1 did. Its file holds public data only. It changes nothing lasting on the laptop: no hosts entry, no trusted certificate authority.
+- **The owner's tool** never runs in production, and its file holds public data only.
 - **Throttle and logs**: reuse the login throttle; log passkey added / deleted / sign-in failed, without key material.
 - Sessions, cookies and their lifetime are the existing ones; a passkey sign-in is just another way to create one.
 - The nginx `Permissions-Policy` header doesn't list `publickey-credentials-*`, so WebAuthn stays allowed on the site.

@@ -420,7 +420,7 @@ at, check)`, so `no_challenge` failures count too (a client that drops the cooki
 
 ### PR D: `feat/passkey-web`, Base `origin/main` after C
 
-- [ ] D0. Bump version to `main`'s next minor (expected 1.31.0)
+- [x] D0. Bump version to `main`'s next minor (expected 1.31.0)
   - Files: package.json, apps/mobile/app.json
   - Change: set both to `main`'s next minor
 - [ ] D1. Make a passkey on a local page and turn it into a file (~130)
@@ -445,7 +445,7 @@ at, check)`, so `no_challenge` failures count too (a client that drops the cooki
   - Verify: no `kopiyka-passkey-…` folder is left in `$TMPDIR` after a run that ends with Cmd-Q and one that ends with Ctrl-C;
     `lsof -nP -iTCP -sTCP:LISTEN` shows the tool on 127.0.0.1 only; after `yarn api build`, `ls apps/api/dist`
     has no `tools`; the owner makes a `--rp-id localhost` passkey for D4.
-- [ ] D3. Sign in with a passkey from the app's session code (~120)
+- [x] D3. Sign in with a passkey from the app's session code (~120)
   - Files: apps/mobile/package.json and yarn.lock (`npx expo install @simplewebauthn/browser@^14.0.0`), src/data/passkeys.ts (new),
     src/data/loginError.ts, src/auth/AuthContext.tsx, src/api/client.ts, test/passkeys.test.ts (new), test/client.test.ts,
     test/loginError.test.ts
@@ -460,7 +460,7 @@ at, check)`, so `no_challenge` failures count too (a client that drops the cooki
     `rate_limited` and no connection as the login's; any
     other browser error (`SecurityError`, `UnknownError`) → "This browser couldn’t use a passkey. Sign in with your username and
     password.", not "Can’t reach the server".
-- [ ] D4. Show "Sign in with passkey" on the web login (~40)
+- [x] D4. Show "Sign in with passkey" on the web login (~40)
   - Files: apps/mobile/src/app/login.tsx
   - Change: the button, when `usePasskeysOn()`, by the form, with its own spinner. Only one sign-in runs at a time; a failure shows in
     the form's `ErrorLine` and keeps what was typed.
@@ -653,11 +653,17 @@ T0 (2026-12-09, by the owner). Passed on the Mac: the page opened under `https:/
 (`verified: true, syncs: true`), and a second, fresh Chrome signed in with it. Failed for phones: the iPhone stayed on "Connecting…". The same
 happened on webauthn.io in the owner's normal Chrome and with a second phone, so the tool isn't the cause; restarting Bluetooth didn't help and
 the reason wasn't found. The first run left its temporary folder behind, for a reason that wasn't found; it was deleted by hand. After the second run everything
-was removed, the script too (step 9). Step 8, deleting `trial-client-device` from Passwords: still open.
+was removed, the script too (step 9). Step 8 was done by the owner.
 
 PR C: C3's script was run from `dist` against the test database, through every command and refusal, not on the owner's local database, which has
 no passkeys tables yet. `deletePasskey` finds the passkey through `listPasskeys`. C6's `journalctl` check waits for the deploy. The review's nits were fixed as their own commits: two race
 tests, the cleared cookie's path, no passkey data in the script's unexpected errors, and how to end open sessions after a lost laptop.
+
+PR D holds D0, D3 and D4. By the owner's choice (2026-12-10) the laptop tool and its guide (D1, D2, D5) are kept on the owner's Mac, not in this
+repo. The button is the text look (`accentLabel`), like the links below it, and that look has no spinner; it dims while the browser's own prompt is
+up. D4 was run in headless Chrome with a virtual authenticator: sign-in, cancel, then a code, a deleted passkey, the block, and passkeys off.
+`export:web` and `check-builds` pass. The owner signed in with Touch ID on `localhost` in Safari (also after a cancel, on the same page, so Risk 3 is
+closed) and in Chrome, and checked the native login in Expo Go: as before, no button.
 
 ## Consolidate
 
@@ -683,3 +689,7 @@ PR C (2026-12-09): reused 0 · extracted 0 · left 2.
 - C5 already removed the twin of the import's limit check, the second passkey DTO and `credentialBody`.
 - LEAVE the `ER_DUP_ENTRY` check in `passkeys/admin.ts` and in `scripts/create-user.ts`: one line each, with different meanings.
 - LEAVE the two admin scripts' shape (arguments, db, `finally`): two copies, and create-user also prints a QR code.
+
+PR D (2026-12-10): reused 0 · extracted 0 · left 1.
+
+- LEAVE `submit` and `submitPasskey` in the login screen: they differ in the text and in what a failure clears.

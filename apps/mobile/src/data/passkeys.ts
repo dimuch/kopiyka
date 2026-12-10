@@ -25,7 +25,13 @@ export async function passkeysOn(): Promise<boolean> {
 export function usePasskeysOn(): boolean {
   const [on, setOn] = useState(false);
   useEffect(() => {
-    void passkeysOn().then(setOn);
+    let live = true;
+    void passkeysOn().then((answer) => {
+      if (live) setOn(answer);
+    });
+    return () => {
+      live = false;
+    };
   }, []);
   return on;
 }

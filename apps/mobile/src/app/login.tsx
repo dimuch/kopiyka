@@ -10,7 +10,8 @@ import { ErrorLine } from '@/components/ErrorLine';
 import { Pressable } from '@/components/Pressable';
 import { Text } from '@/components/Text';
 import { fieldStyle, TextField } from '@/components/TextField';
-import { loginErrorText } from '@/data/loginError';
+import { loginErrorText, passkeyErrorText } from '@/data/loginError';
+import { usePasskeysOn } from '@/data/passkeys';
 import { fonts, type Palette, size, space } from '@/theme';
 
 /** The demo (briefs 080, 081): the app with sample data in the browser, no account needed. */
@@ -22,17 +23,19 @@ const ACCESS_REQUEST_URL = 'mailto:dmytro.kostylov@gmail.com?subject=Kopiyka%20a
 export default function Login() {
   const colors = useColors();
   const styles = useThemedStyles(makeStyles);
-  const { login } = useAuth();
+  const { login, loginWithPasskey } = useAuth();
+  const passkeys = usePasskeysOn();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [busy, setBusy] = useState(false);
+  // One sign-in at a time, whichever way.
+  const [busy, setBusy] = useState<'password' | 'passkey' | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const ready = username.trim().length > 0 && password.length > 0 && !busy;
 
   async function submit() {
     if (!ready) return;
-    setBusy(true);
+    setBusy('password');
     setError(null);
     try {
       await login(username.trim(), password);
@@ -40,7 +43,19 @@ export default function Login() {
       setError(loginErrorText(err instanceof ApiError ? err.code : null));
       setPassword('');
     } finally {
-      setBusy(false);
+      setBusy(null);
+    }
+  }
+
+  async function submitPasskey() {
+    setBusy('passkey');
+    setError(null);
+    try {
+      await loginWithPasskey();
+    } catch (err) {
+      setError(passkeyErrorText(err));
+    } finally {
+      setBusy(null);
     }
   }
 
@@ -90,7 +105,16 @@ export default function Login() {
         </View>
 
         <View style={styles.actions}>
-          <Button variant="primary" label="Sign in" busy={busy} disabled={!ready} onPress={submit} />
+          <Button variant="primary" label="Sign in" busy={busy === 'password'} disabled={!ready} onPress={submit} />
+          {passkeys ? (
+            <Button
+              variant="accentLabel"
+              label="Sign in with passkey"
+              disabled={busy !== null}
+              onPress={submitPasskey}
+              style={styles.passkey}
+            />
+          ) : null}
           <Link href={DEMO_URL} asChild>
             <Pressable accessibilityRole="link" accessibilityLabel="Try it now" style={styles.demoLink}>
               <Text variant="bodyStrong" color="accent">
@@ -138,8 +162,9 @@ const makeStyles = (colors: Palette) =>
     // The one-time code: big, spaced digits that the scale has no role for (one caller), in the display role's face (800).
     // eslint-disable-next-line no-restricted-syntax
     passwordInput: { fontFamily: fonts.extraBold, fontSize: 26, letterSpacing: 8, fontVariant: ['tabular-nums'] },
-    // The Sign in button and the demo link right below it, as one group.
+    // The sign-in buttons and the demo link right below them, as one group.
     actions: { gap: space.sm },
+    passkey: { alignSelf: 'center' },
     // A 44pt touch target, as the conventions ask.
     demoLink: {
       minHeight: size.iconButton,

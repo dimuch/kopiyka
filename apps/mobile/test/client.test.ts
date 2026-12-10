@@ -51,3 +51,26 @@ describe('api, when nginx answers 429', () => {
     await expect(api('/api/ledgers/1/categories?month=2026-10')).resolves.toEqual({ categories: [] });
   });
 });
+
+describe('api, when it answers 401', () => {
+  const unauthorized = vi.fn();
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ error: 'any' }), { status: 401 }));
+    setUnauthorizedHandler(unauthorized);
+  });
+
+  it('signs the user out', async () => {
+    await expect(api('/api/ledgers')).rejects.toMatchObject({ status: 401 });
+    expect(unauthorized).toHaveBeenCalledOnce();
+  });
+
+  it.each(['/api/auth/login', '/api/passkeys/sign-in/verify'])(
+    'leaves a refused sign-in to the login screen: %s',
+    async (path) => {
+      await expect(api(path, { method: 'POST', body: {} })).rejects.toBeInstanceOf(ApiError);
+      expect(unauthorized).not.toHaveBeenCalled();
+    },
+  );
+});

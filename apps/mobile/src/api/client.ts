@@ -63,8 +63,11 @@ export async function deviceId(): Promise<string> {
   return id;
 }
 
+// Their 401 is a refused sign-in, which the login screen explains, not a session that ended.
+const SIGN_IN_PATHS = ['/api/auth/login', '/api/passkeys/sign-in/verify'];
+
 let onUnauthorized: () => void = () => {};
-/** Called on any 401, e.g. when the 30-minute session ends. */
+/** Called on any 401 but a refused sign-in's, e.g. when the 30-minute session ends. */
 export function setUnauthorizedHandler(handler: () => void): void {
   onUnauthorized = handler;
 }
@@ -90,7 +93,7 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
   if (res.status === 204) return undefined as T;
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    if (res.status === 401 && path !== '/api/auth/login') onUnauthorized();
+    if (res.status === 401 && !SIGN_IN_PATHS.includes(path)) onUnauthorized();
     const code = (data as { error?: string }).error ?? 'unknown';
     if (res.status === 404 && code === 'ledger_not_found') onLedgerGone();
     throw new ApiError(res.status, code, data as Record<string, unknown>);

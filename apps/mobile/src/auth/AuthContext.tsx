@@ -10,6 +10,7 @@ import {
   setUnauthorizedHandler,
 } from '@/api/client';
 import type { Ledger, User } from '@/api/types';
+import { passkeySignIn } from '@/data/passkeys';
 import { choiceKey, pickLedger } from './ledgerChoice';
 
 type AuthState =
@@ -22,6 +23,8 @@ type AuthState =
 interface AuthApi {
   state: AuthState;
   login: (username: string, code: string) => Promise<void>;
+  /** Web only, where `usePasskeysOn` says so. */
+  loginWithPasskey: () => Promise<void>;
   logout: () => Promise<void>;
   /**
    * Remembers the ledger on this device and opens it (or the fallback if it's gone); rejects if reloading fails. Also
@@ -78,6 +81,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setState(await fetchMe());
   }, []);
 
+  const loginWithPasskey = useCallback(async () => {
+    await passkeySignIn();
+    setState(await fetchMe());
+  }, []);
+
   const logout = useCallback(async () => {
     try {
       await api('/api/auth/logout', { method: 'POST' });
@@ -101,7 +109,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [state],
   );
 
-  const value = useMemo(() => ({ state, login, logout, openLedger }), [state, login, logout, openLedger]);
+  const value = useMemo(
+    () => ({ state, login, loginWithPasskey, logout, openLedger }),
+    [state, login, loginWithPasskey, logout, openLedger],
+  );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

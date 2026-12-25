@@ -122,7 +122,7 @@ Line counts (added + removed) are the draft's, divided between slices by hand.
 - [x] 0. Bump version to 1.37.0
   - Files: package.json, apps/mobile/app.json
   - Change: set both to 1.37.0
-- [ ] 1. Load a savings goal with its entries, and open its form on it (≈ 125)
+- [x] 1. Load a savings goal with its entries, and open its form on it (≈ 125)
   - Files: apps/mobile/src/api/types.ts, apps/mobile/src/data/useGoal.ts, apps/mobile/src/components/GoalLoad.tsx,
     apps/mobile/src/app/goal-form.tsx
   - Change: the types, the hook and `GoalLoad`; the goal form's `EditLoader` uses them instead of the month's list.

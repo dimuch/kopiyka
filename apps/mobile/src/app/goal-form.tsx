@@ -3,7 +3,7 @@ import { useRef, useState } from 'react';
 import { ScrollView, StyleSheet, type TextInputInstance, View } from 'react-native';
 import { useAnnouncedError } from '@/announcedError';
 import { ApiError } from '@/api/apiError';
-import type { SavingsGoal } from '@/api/types';
+import type { SavingsGoalEntries } from '@/api/types';
 import { useColors, useThemedStyles } from '@/appearance/AppearanceContext';
 import { useSession } from '@/auth/AuthContext';
 import { backOr } from '@/closeToBudget';
@@ -11,15 +11,13 @@ import { AmountField } from '@/components/AmountFields';
 import { Button } from '@/components/Button';
 import { CategoryIconField } from '@/components/CategoryIconPicker';
 import { ErrorLine } from '@/components/ErrorLine';
-import { LoadError } from '@/components/LoadError';
-import { LoadState } from '@/components/LoadState';
+import { GoalLoad } from '@/components/GoalLoad';
 import { ModalFormScreen, type Saving } from '@/components/ModalFormScreen';
 import { Text } from '@/components/Text';
 import { fieldStyle, TextField } from '@/components/TextField';
-import { changedGoalFields, checkGoal, GOAL_GONE, goalRefusedText } from '@/data/goalForm';
+import { changedGoalFields, checkGoal, goalRefusedText } from '@/data/goalForm';
 import { addGoal, deleteGoal, editGoal } from '@/data/savings';
-import { useSavings } from '@/data/useSavings';
-import { kyivMonth } from '@/format';
+import { useGoal } from '@/data/useGoal';
 import { parseIdParam } from '@/linkParams';
 import { type Palette, space } from '@/theme';
 
@@ -46,31 +44,18 @@ export default function GoalFormScreen() {
   );
 }
 
-/** Finds the goal in the ledger's list, which every month has in full, and opens the form on it. */
-function EditLoader({ goalId, busy, setBusy }: { goalId: number } & Saving) {
-  const styles = useThemedStyles(makeStyles);
+/** Loads the goal and opens the form on it. */
+function EditLoader({ goalId, ...form }: { goalId: number } & Saving) {
   const { ledger } = useSession();
-  const [month] = useState(() => kyivMonth(new Date()));
-  const { goals, error, reload } = useSavings(ledger.ledgerId, month);
-  const goal = goals?.find((candidate) => candidate.goalId === goalId);
-  if (goal) return <GoalForm key={goalId} current={goal} busy={busy} setBusy={setBusy} />;
   return (
-    <View style={styles.body}>
-      <LoadState
-        data={goals}
-        error={error}
-        onRetry={reload}
-        loadMessage="Couldn’t load this goal. Check your connection and try again."
-        spinnerStyle={null}
-      >
-        {() => <LoadError message={GOAL_GONE} />}
-      </LoadState>
-    </View>
+    <GoalLoad {...useGoal(ledger.ledgerId, goalId)}>
+      {(goal) => <GoalForm key={goalId} current={goal} {...form} />}
+    </GoalLoad>
   );
 }
 
 /** A goal's name, starting amount and icon with one Save; `current` is null when adding. */
-function GoalForm({ current, busy, setBusy }: { current: SavingsGoal | null } & Saving) {
+function GoalForm({ current, busy, setBusy }: { current: SavingsGoalEntries | null } & Saving) {
   const colors = useColors();
   const styles = useThemedStyles(makeStyles);
   const { ledger } = useSession();

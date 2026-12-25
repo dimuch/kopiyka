@@ -56,7 +56,7 @@ function toMonthDto(row: RowDataPacket): SavingsGoalMonthDto {
  * A ledger's savings goals (brief 139). Any member reads and writes any goal. A balance is worked out when read, never
  * stored, and a goal isn't tied to a month, so an ended month locks none of these.
  */
-export async function savingsRoutes(app: FastifyInstance, { db }: AppDeps): Promise<void> {
+export async function savingsRoutes(app: FastifyInstance, { db, now }: AppDeps): Promise<void> {
   const guards = { preHandler: [app.requireAuth, app.requireLedger] };
 
   app.get('/api/ledgers/:id/savings', guards, async (req) => {
@@ -104,5 +104,29 @@ export async function savingsRoutes(app: FastifyInstance, { db }: AppDeps): Prom
       return res.affectedRows === 1;
     });
     return found ? reply.code(204).send() : reply.code(404).send({ error: 'not_found' });
+  });
+
+  // Only at €0, counting every live entry whatever its date. The row and its entries stay, for past figures.
+  app.delete('/api/ledgers/:id/savings/goals/:goalId', guards, async (req, reply) => {
+    const { goalId } = GoalParams.parse(req.params);
+    const ledgerId = req.ledger!.ledgerId;
+    const refused = await withTransaction(db, async (conn) => {
+      await lockLedger(conn, ledgerId);
+      const [rows] = await conn.query<RowDataPacket[]>(
+        `SELECT g.starting_eur + COALESCE(SUM(s.amount_eur), 0) AS balance_eur
+           FROM savings_goals g
+           LEFT JOIN savings_entries s ON s.goal_id = g.goal_id AND s.deleted_at IS NULL
+          WHERE g.goal_id = ? AND g.ledger_id = ? AND g.deleted_at IS NULL
+          GROUP BY g.goal_id`,
+        [goalId, ledgerId],
+      );
+      const goal = rows[0];
+      if (!goal) return 'not_found';
+      if (toCents(goal.balance_eur) !== 0n) return 'goal_not_empty';
+      await conn.query('UPDATE savings_goals SET deleted_at = ? WHERE goal_id = ?', [now(), goalId]);
+      return null;
+    });
+    if (refused) return reply.code(refused === 'not_found' ? 404 : 409).send({ error: refused });
+    return reply.code(204).send();
   });
 }

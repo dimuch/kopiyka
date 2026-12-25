@@ -78,8 +78,8 @@ async function insertExpense(
 ): Promise<number> {
   const [res] = await conn.query<ResultSetHeader>(
     `INSERT INTO expenses (category_id, expense_date, name, amount_eur, amount_uah, eur_uah_rate,
-                           entered_currency, created_by, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                           entered_currency, savings_goal_id, created_by, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       input.categoryId,
       input.expenseDate,
@@ -88,6 +88,7 @@ async function insertExpense(
       priced.amountUah,
       priced.rate,
       input.currency,
+      input.savingsGoalId ?? null,
       userId,
       at,
       at,
@@ -192,17 +193,22 @@ export async function expenseRoutes(app: FastifyInstance, deps: AppDeps): Promis
     return expense;
   });
 
-  // An ended month is read-only (briefs 028, 041), so it's refused before anything is read or priced.
+  // An ended month is read-only (briefs 028, 041), so it's refused before anything is read or priced. The goal is looked
+  // up before the rate, so an unknown one costs no NBU call, and again under the lock its deletion takes too.
   app.post('/api/ledgers/:id/expenses', guards, async (req, reply) => {
     const input = ExpenseBody.parse(req.body);
     if (!checkMonthOpen(reply, now(), monthOf(input.expenseDate))) return reply;
     if (!(await checkCategory(req, reply, input.categoryId, input.expenseDate))) return reply;
+    const ledgerId = req.ledger!.ledgerId;
+    const goalId = input.savingsGoalId ?? null;
+    if (!(await canPayFrom(db, ledgerId, goalId))) return reply.code(400).send({ error: 'unknown_goal' });
     const priced = await price(req, reply, input);
     if (!priced) return reply;
 
     const at = now();
-    const ledgerId = req.ledger!.ledgerId;
     const saved = await withTransaction(db, async (conn) => {
+      await lockLedger(conn, ledgerId);
+      if (!(await canPayFrom(conn, ledgerId, goalId))) return null;
       // Only a connector's call: the app has no retries, and two identical coffees there are two coffees.
       const repeatId = req.auth!.apiTokenScope
         ? await findRepeat(
@@ -223,6 +229,7 @@ export async function expenseRoutes(app: FastifyInstance, deps: AppDeps): Promis
       if (repeatId) return { expenseId: repeatId, alreadySaved: true };
       return { expenseId: await insertExpense(conn, input, priced, req.auth!.userId, at), alreadySaved: false };
     });
+    if (!saved) return reply.code(400).send({ error: 'unknown_goal' });
     const expense = await loadExpense(db, ledgerId, saved.expenseId);
     return saved.alreadySaved
       ? reply.code(200).send({ ...expense, alreadySaved: true })

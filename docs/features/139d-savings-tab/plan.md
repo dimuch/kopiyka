@@ -131,7 +131,7 @@ Line counts (added + removed) come from the draft; those of slices 4–8 are div
   - Tests: savingsFigures.test.ts → balances €150.10 + €20.20 and added €0.10 + €0.20 give 17030 and 30 cents; no goals
     give 0; the added text at €50, €12.50 and €0; "gives goals made one after another clearly different hues": ids 1–30,
     each at least 15° from the next three.
-- [ ] 4. Check a goal's fields and send only the changed ones (≈ 105)
+- [x] 4. Check a goal's fields and send only the changed ones (≈ 105)
   - Files: apps/mobile/src/data/goalForm.ts, apps/mobile/src/data/savings.ts, apps/mobile/test/goalForm.test.ts
   - Change: `checkGoal`, `changedGoalFields`, `addGoal` and `editGoal`. A blank starting amount is €0 for a new goal and
     refused for an old one, so clearing the field can't wipe it, as for a category's plan.

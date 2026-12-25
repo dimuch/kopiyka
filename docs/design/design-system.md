@@ -24,8 +24,9 @@ is the only place raw colours, font names and sizes may appear (conventions §2)
 1. **No borders by default.** Cards are separated by spacing, a white card on a grey page, and
    one soft shadow. A hairline is allowed only where two same-colour surfaces touch, such as an
    input on a white sheet.
-2. **One violet.** Violet marks the main action, progress, selection and the "left" figure.
-   Everything else is neutral, and there is at most one violet button per screen.
+2. **One violet.** Violet marks the main action, selection and the "left" figure. Progress bars
+   use green, yellow and red for their state. Everything else is neutral, and there is at most one
+   violet button per screen.
 3. **Numbers are the content.** Every money figure uses tabular digits and a text role from the
    type scale, never an ad-hoc size.
 4. **Tokens, not numbers.** Screens read spacing, radius, type and shadow from tokens. A raw
@@ -45,10 +46,11 @@ is the only place raw colours, font names and sizes may appear (conventions §2)
 | `text`                  | `#111014`             | primary text                                          | 17.7:1 on `bg`                                      |
 | `muted`                 | `#6B6780`             | secondary text                                        | 5.1:1 on `bg`                                       |
 | `faint`                 | `#8E8A9E`             | minor icons only, never text                          | 3.3:1                                               |
-| `accent`                | `#6D4AFF`             | main button, bars, selection                          | 5.2:1 on white, 4.3:1 on `track`                    |
+| `accent`                | `#6D4AFF`             | main button, selection                                | 5.2:1 on white                                      |
 | `onAccent`              | `#FFFFFF`             | text on `accent`                                      | 5.2:1                                               |
 | `accentTint`            | `#EEE9FF`             | chips, selected rows                                  | —                                                   |
 | `accentText`            | `#4C2FC9`             | text on `accentTint`                                  | 6.9:1                                               |
+| `positive`              | `#178B3F`             | bar under 90% of plan                                 | 3.7:1 on `track`                                    |
 | `caution`               | `#F2C94C`             | bar from 90% of plan up to plan (same yellow as dark) | 1.3:1 on `track`: **accepted exception**, see below |
 | `cautionText`           | `#8A6600`             | the "€15 left" label on near-plan rows                | 5.3:1 on white                                      |
 | `danger`                | `#C23B31`             | over plan, delete                                     | 4.4:1 on `track`, 5.3:1 on white                    |
@@ -56,8 +58,8 @@ is the only place raw colours, font names and sizes may appear (conventions §2)
 | `hairline`              | `rgba(17,16,20,0.06)` | the rare border                                       | —                                                   |
 | `backdrop`              | `rgba(17,16,20,0.35)` | sheet scrim                                           | —                                                   |
 
-**Progress bars** go from under plan to over plan as `accent` (violet) → `caution` → `danger`.
-This replaces brief 091's green for under-plan bars. Brief 105 made that change.
+**Progress bars** go from under plan to over plan as `positive` (green) → `caution` → `danger`.
+Brief 105 had made under-plan bars violet; they went back to green on 2026-12-25 (user decision).
 
 **Caution is the same yellow in both themes** (user decision, 2026-11-22). In light it fails
 brief 091's 3:1 bar rule, so colour is never the only signal. Brief 107 made the change and
@@ -68,7 +70,8 @@ example, "€15 left" in `cautionText`, just as an over-plan row shows "€9 ove
 
 `bg #0E0D12`, `surface #18171D`, `fill #211F27`, `track #2A2832`, `text #EDECF2`,
 `muted #A3A0B2` (7.0:1), `accent #A08CFF` (6.5:1 on surface, 5.3:1 on track),
-`onAccent #0E0D12` (7.1:1), `accentTint #241D45`, `accentText #C9BDFF` (9.1:1). Keep today's
+`onAccent #0E0D12` (7.1:1), `accentTint #241D45`, `accentText #C9BDFF` (9.1:1),
+`positive #6FD08C` (the same green as `active`). Keep today's
 `caution #F2C94C` and `danger #FF8A80`. In dark, `cautionText` is also `#F2C94C`
 (11.2:1 on `surface`). `faint`, `active`, `activeTint` and `backdrop` aren't set here, so
 they keep their values from before brief 105 (`#6E757E`, `#6FD08C`, `#132A1C`,
@@ -151,6 +154,6 @@ and scroll views end 16pt above the bar, or above the Undo bar while it shows. T
 2. **104 · Shared components** (split into 104–104f): `Text`, `Card`, `Button`, `IconButton`, `Chip`, `ScreenHeader`
    and `ProgressBar`, replacing the copied styles. Nothing visibly changes.
 3. **105 · The fresh look:** the new palettes, Inter, radii, shadows, borders removed, one card
-   per category row and violet bars. Most of it is a `theme.ts` change because 103 and 104 came
-   first.
+   per category row and violet bars (green since 2026-12-25). Most of it is a `theme.ts` change
+   because 103 and 104 came first.
 4. **106 · Floating tab bar** with a "+" (add expense) button.

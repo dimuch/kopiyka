@@ -225,3 +225,12 @@ checks against a stub API that follows the routes' rules.
 ## Deviations
 
 ## Consolidate
+
+CONSOLIDATE: reused 0 · extracted 0 · left 4 (`GoalLoad`, `useGoal` and `savingsTab` already serve three callers each)
+
+- LEFT the entry form's amount state (typed side, stored other side) beside the expense form's: a second copy of about 20
+  lines. The expense form also resets it for "Added…", and the demo bundles it.
+- LEFT the page's day rows and `entriesByDay` beside the category page's and `groupByDay`: other date field, no total, and
+  the year shown.
+- LEFT the two "+" buttons with "Add money to …": one line of props each, with different params.
+- LEFT `entryRefusedText` beside the expense form's error texts: worded per screen, by convention.

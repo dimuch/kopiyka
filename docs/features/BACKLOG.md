@@ -3,27 +3,29 @@
 A snapshot so work can pick up in any tool (Claude Code or Copilot) without the chat history.
 Update it when a brief ships, is planned or is dropped.
 
-Snapshot: 2026-12-25, `main` at v1.37.0 (`ccb2a03d`, after PR #231: brief 139e is done). Last deploy:
+Snapshot: 2026-12-25, `main` at v1.38.0 (`41112e80`, after PR #233: brief 139f is done). Last deploy:
 v1.32.2 (`748d4450`), 2026-12-25.
 
 ## In progress
 
-### 139f–139i · Savings, the parts still to come
+### 139g–139i · Savings, the parts still to come
 
 Brief: `docs/features/139-savings/brief.md`, for all nine parts. Outlines: `git show d9837432:docs/features/139-savings/plan.md`,
-under "Later parts"; each part gets its own brief once the previous one merges. In order: 139f and 139g
-paying from savings, 139h and 139i Statistics. Next: 139f. The whole feature is deployed once, after 139i.
-
-For 139f: a deleted goal comes back when an expense paid from it returns money, as with a restored entry (139c). A goal
-can then be deleted at €0 with live entries, which can't be changed until it is back. If 139f needs `ENTRY_COLUMNS` and
-`toEntryDto` too, they move out of `savings/entryRoutes.ts` to a file without routes.
+under "Later parts"; each part gets its own brief once the previous one merges. In order: 139g paying
+from savings in the app, 139h and 139i Statistics. Next: 139g. The whole feature is deployed once, after 139i.
 
 For 139g: the total saved, Home's "Not set", the tab's rows and "No money added yet." on a goal's page have to take deleted
-goals and paid expenses into account.
+goals and paid expenses into account, and the goal form's refusal must not say a goal below €0 "holds money".
 
 Left for the user: the iPhone checks in the test plans of #229, #231 and the later app parts.
 
 ## Recently finished
+
+### 139f · Pay an expense from savings in the API (done: #233, v1.38.0)
+
+Brief and outcome: `docs/features/139f-savings-paying/`. Part 6 of 9: an expense can name the savings goal it was paid from, and
+the goal's balance goes down by it. Migration 023 adds `expenses.savings_goal_id`. Every expense write takes the ledger lock.
+Left: after the deploy, check that migration 023 was applied and that ordinary expenses still save.
 
 ### 139e · A goal's page, adding money, and Home's card (done: #231, v1.37.0)
 
@@ -296,6 +298,10 @@ Each row's outcome is in its brief's folder, `docs/features/<brief>-<slug>/outco
 - Settings still shows "Coming soon." from `PlaceholderPage` above the real settings (052).
 - Conventions §3 could state: from 2026-11, a write that raises a month's planned total or lowers its income checks
   `checkIncome` under `lockLedger`; and list income among what an ended month refuses (058, 060).
+- An expense added or edited while its NBU rate is fetched can land in a category removed from the month meanwhile: the category
+  is checked only before the fetch. Both writes now have a locked transaction where a second check fits (139f).
+- Removing or restoring categories in two ledgers at the same moment can deadlock, and one answers 500: on a small table MySQL
+  scans all of `expenses` for the `UPDATE`s in `removeFromMonth` and `restoreToMonth`. Read the ids first, then update by id (139f).
 - Conventions §3's list of what an ended month locks could name savings entries, beside income (139b).
 - Fold `incomeCents`, `sumCents` and `plannedCents` in `data/monthSummary.ts` into one helper (059, 061).
 - Connector: support CIMD (`client_id_metadata_document_supported`) with an allowlist of client hosts, once Claude or

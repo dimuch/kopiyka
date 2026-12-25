@@ -36,3 +36,13 @@ export async function saveEntry(
   if (entryId === null) await api(`${base}/goals/${goalId}/entries`, { method: 'POST', body: input });
   else await api(`${base}/entries/${entryId}`, { method: 'PUT', body: input });
 }
+
+/** Soft-deletes an entry, so it can still be restored (Undo). */
+export async function deleteEntry(ledgerId: number, entryId: number): Promise<void> {
+  await api(`/api/ledgers/${ledgerId}/savings/entries/${entryId}`, { method: 'DELETE' });
+}
+
+/** Brings back a soft-deleted entry (Undo), and its goal if that was deleted since. */
+export async function restoreEntry(ledgerId: number, entryId: number): Promise<void> {
+  await api(`/api/ledgers/${ledgerId}/savings/entries/${entryId}/restore`, { method: 'POST' });
+}

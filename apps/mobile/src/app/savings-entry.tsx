@@ -18,11 +18,12 @@ import { Text } from '@/components/Text';
 import { fieldStyle, TextField } from '@/components/TextField';
 import { ENTRY_GONE, entryRefusedText } from '@/data/entryForm';
 import { expenseLocked, firstOpenDate } from '@/data/expenseLock';
-import { monthEndedText } from '@/data/monthEnded';
-import { saveEntry } from '@/data/savings';
+import { monthEndedText, restoreRefusedText } from '@/data/monthEnded';
+import { deleteEntry, restoreEntry, saveEntry } from '@/data/savings';
+import { setPendingUndo } from '@/data/undo';
 import { useGoal } from '@/data/useGoal';
 import { rateLabel, useRate } from '@/data/useRate';
-import { kyivToday, normalizeAmount, otherAmountText } from '@/format';
+import { eur, kyivToday, normalizeAmount, otherAmountText, toCents } from '@/format';
 import { parseIdParam, parseMonthParam } from '@/linkParams';
 import { savingsTab } from '@/savingsTab';
 import { type Palette, space } from '@/theme';
@@ -110,6 +111,23 @@ function EntryForm({
   const rate = useRate(date);
   const otherText = storedOther ?? otherAmountText(amountText, entered, rate.status === 'ok' ? rate.eurUah : null);
 
+  /** Runs a save or a delete of an entry dated `day`, then leaves; a refusal or failure keeps the form open. */
+  async function run(action: () => Promise<void>, day: string, failed: string) {
+    inFlight.current = true;
+    setBusy(true);
+    clearError();
+    try {
+      await action();
+      leave();
+    } catch (err) {
+      const code = err instanceof ApiError ? err.code : null;
+      setGone(code === 'not_found');
+      showError(entryRefusedText(code, day.slice(0, 7), !entry) ?? failed);
+      inFlight.current = false;
+      setBusy(false);
+    }
+  }
+
   async function save() {
     if (inFlight.current || locked) return;
     const amount = normalizeAmount(amountText);
@@ -117,22 +135,30 @@ function EntryForm({
       showError('Enter an amount above 0, like 120 or 120.50.');
       return;
     }
-    inFlight.current = true;
-    setBusy(true);
-    clearError();
-    try {
-      const input = { entryDate: date, note: note.trim(), amount, currency: entered };
-      await saveEntry(ledger.ledgerId, goal.goalId, entry?.entryId ?? null, input);
-      leave();
-    } catch (err) {
-      const code = err instanceof ApiError ? err.code : null;
-      setGone(code === 'not_found');
-      showError(
-        entryRefusedText(code, date.slice(0, 7), !entry) ?? 'Couldn’t save. Check your connection and try again.',
-      );
-      inFlight.current = false;
-      setBusy(false);
-    }
+    const input = { entryDate: date, note: note.trim(), amount, currency: entered };
+    await run(
+      () => saveEntry(ledger.ledgerId, goal.goalId, entry?.entryId ?? null, input),
+      date,
+      'Couldn’t save. Check your connection and try again.',
+    );
+  }
+
+  // At once, with no question first, as for an expense: Undo covers a slip.
+  async function remove({ entryId, entryDate, amountEur }: SavingsEntry) {
+    if (inFlight.current || locked) return;
+    await run(
+      async () => {
+        await deleteEntry(ledger.ledgerId, entryId);
+        // The screen this returns to takes the offer: the goal's page, or the Savings tab when opened from a link.
+        setPendingUndo({
+          message: `Deleted ${eur(toCents(amountEur))} from “${goal.name}”`,
+          restore: () => restoreEntry(ledger.ledgerId, entryId),
+          refusedText: (err) => (err instanceof ApiError ? restoreRefusedText(err.code, entryDate.slice(0, 7)) : null),
+        });
+      },
+      entryDate,
+      'Couldn’t delete. Check your connection and try again.',
+    );
   }
 
   return (
@@ -207,6 +233,9 @@ function EntryForm({
       {gone || ended ? null : (
         <>
           <Button variant="primary" label="Save" busy={busy} onPress={save} />
+          {entry ? (
+            <Button variant="dangerText" label="Delete entry" disabled={busy} onPress={() => remove(entry)} />
+          ) : null}
         </>
       )}
     </ScrollView>

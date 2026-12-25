@@ -163,7 +163,7 @@ Line counts (added + removed) are the draft's, divided between slices by hand.
     with its stored amounts, or locked with the reason.
   - Verify: an edit shows on the page; an ended entry, seeded with SQL, has no Save; `&entryId=`, no `goalId` and `goalId=abc` say the link isn't valid, an unknown id that
     the entry isn't there; an entry whose goal another member just deleted.
-- [ ] 7. Delete a savings entry, with Undo (≈ 65)
+- [x] 7. Delete a savings entry, with Undo (≈ 65)
   - Files: apps/mobile/src/app/savings-entry.tsx, apps/mobile/src/data/savings.ts, apps/mobile/src/app/goal/[goalId].tsx,
     apps/mobile/src/app/(tabs)/savings.tsx
   - Change: "Delete entry" without a question first, as for an expense; the Undo bar on the page (outside `GoalLoad`, so it

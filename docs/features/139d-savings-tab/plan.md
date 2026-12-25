@@ -110,7 +110,7 @@ merge, check that `git show origin/main:package.json` is still below it.
 
 Line counts (added + removed) come from the draft; those of slices 4–8 are divided up by hand.
 
-- [ ] 0. Bump version to 1.36.0
+- [x] 0. Bump version to 1.36.0
   - Files: package.json, apps/mobile/app.json
   - Change: set both to 1.36.0
 - [ ] 1. Move the Expenses row into a shared component (≈ 185)

@@ -5,7 +5,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useThemedStyles } from '@/appearance/AppearanceContext';
 import { useSession } from '@/auth/AuthContext';
 import { AddExpenseButton } from '@/components/AddExpenseButton';
-import { CategoryTile } from '@/components/CategoryTile';
 import { useCollapsingSummary } from '@/components/CollapsingSummary';
 import { useCardStyle } from '@/components/Card';
 import { EmptyMonth } from '@/components/EmptyMonth';
@@ -13,12 +12,12 @@ import { FigureRow } from '@/components/FigureRow';
 import { LoadError } from '@/components/LoadError';
 import { LoadState } from '@/components/LoadState';
 import { MonthSwitcher } from '@/components/MonthSwitcher';
-import { Pressable } from '@/components/Pressable';
 import { ProgressBar } from '@/components/ProgressBar';
 import { ReorderList } from '@/components/ReorderList';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { useTabBarRoom } from '@/components/TabBar';
 import { Text } from '@/components/Text';
+import { TileRow } from '@/components/TileRow';
 import { barNote, budgetProgress } from '@/data/budgetProgress';
 import { spendingFigures, spentByCategory } from '@/data/monthSummary';
 import { tabTitle } from '@/data/tabItems';
@@ -31,7 +30,6 @@ export default function Expenses() {
   const styles = useThemedStyles(makeStyles);
   const barRoom = useTabBarRoom();
   const cardStyle = useCardStyle('padded');
-  const rowCard = useCardStyle('none');
   const { ledger } = useSession();
   const [thisMonth] = useState(() => kyivMonth(new Date()));
   const [month, setMonth] = useState(thisMonth);
@@ -133,51 +131,36 @@ export default function Expenses() {
                     onDragChange={setDragging}
                     scrollRef={scrollRef}
                     renderRow={(row, drag) => (
-                      // Two sibling buttons, not one inside the other: VoiceOver couldn't reach a nested one, and web
-                      // would nest role="button" (as on Budget). Only the row drags; an ended month takes no new expenses.
-                      <View style={[rowCard, styles.openRow, !ended && styles.withAdd]}>
-                        <Pressable
-                          {...drag}
-                          accessibilityRole="button"
-                          accessibilityLabel={
-                            `${row.displayName}, ${eur(row.spent)} of ${eur(row.planned)} spent` +
-                            (row.note ? `, ${row.note.words}` : '')
-                          }
-                          onPress={() =>
-                            router.push({
-                              pathname: '/category/[categoryId]',
-                              params: { categoryId: row.categoryId, month },
-                            })
-                          }
-                          style={[styles.row, { flex: 1 }]}
-                        >
-                          <CategoryTile techName={row.techName} label={row.displayName} icon={row.icon} />
-                          <View style={styles.rowBody}>
-                            <View style={styles.rowTop}>
-                              <Text variant="bodyMedium" numberOfLines={1} style={styles.rowName}>
-                                {row.displayName}
-                              </Text>
-                              <Text variant="amount" style={styles.rowAmount}>
-                                {eur(row.spent)}
-                                <Text variant="body" color="muted">
-                                  {' '}
-                                  of {eur(row.planned)}
-                                </Text>
-                              </Text>
-                            </View>
-                            <ProgressBar fill={row.progress.fill} state={row.progress.state} />
-                            {/* The bar's colour in words, so colour is never the only signal (briefs 107 and 105): red
-                                "€9 over" is 5.3:1 on light `surface` and 7.8:1 on dark; "€5 left" in `cautionText` is
-                                5.3:1 and 11.2:1, where light's yellow bar is only 1.3:1. */}
-                            {row.note && (
-                              <Text variant="captionMedium" color={row.note.color} tabular>
-                                {row.note.words}
-                              </Text>
-                            )}
-                          </View>
-                        </Pressable>
-                        {!ended && <AddExpenseButton categoryId={row.categoryId} />}
-                      </View>
+                      <TileRow
+                        tileKey={row.techName}
+                        name={row.displayName}
+                        icon={row.icon}
+                        amount={eur(row.spent)}
+                        amountNote={`of ${eur(row.planned)}`}
+                        label={
+                          `${row.displayName}, ${eur(row.spent)} of ${eur(row.planned)} spent` +
+                          (row.note ? `, ${row.note.words}` : '')
+                        }
+                        onPress={() =>
+                          router.push({
+                            pathname: '/category/[categoryId]',
+                            params: { categoryId: row.categoryId, month },
+                          })
+                        }
+                        drag={drag}
+                        // An ended month takes no new expenses.
+                        action={ended ? null : <AddExpenseButton categoryId={row.categoryId} />}
+                      >
+                        <ProgressBar fill={row.progress.fill} state={row.progress.state} />
+                        {/* The bar's colour in words, so colour is never the only signal (briefs 107 and 105): red
+                            "€9 over" is 5.3:1 on light `surface` and 7.8:1 on dark; "€5 left" in `cautionText` is
+                            5.3:1 and 11.2:1, where light's yellow bar is only 1.3:1. */}
+                        {row.note && (
+                          <Text variant="captionMedium" color={row.note.color} tabular>
+                            {row.note.words}
+                          </Text>
+                        )}
+                      </TileRow>
                     )}
                   />
                 </>
@@ -206,19 +189,4 @@ const makeStyles = (colors: Palette) =>
       alignItems: 'baseline',
       paddingHorizontal: space.xs,
     },
-    row: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: space.md,
-      paddingVertical: space.md,
-      paddingHorizontal: space.md,
-    },
-    openRow: { flexDirection: 'row', alignItems: 'center' },
-    // The row's "+" sits this far from the card's edge, like Budget's edit button.
-    withAdd: { paddingRight: space.sm },
-    rowBody: { flex: 1, gap: space.sm },
-    rowTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: space.sm },
-    rowName: { flexShrink: 1 },
-    // The name gives way to the amount, which stays on one line.
-    rowAmount: { flexShrink: 0 },
   });

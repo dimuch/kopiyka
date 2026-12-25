@@ -43,12 +43,15 @@ export function AmountFields({ entered, amountText, otherText, onChange, disable
 
 export function AmountField({
   currency,
+  label = 'Amount',
   value,
   onChangeText,
   editable,
   onSubmitEditing,
 }: {
   currency: Currency;
+  /** What the amount is, before 'in EUR'. */
+  label?: string;
   value: string;
   onChangeText: (text: string) => void;
   editable: boolean;
@@ -60,14 +63,14 @@ export function AmountField({
   return (
     <View style={styles.column}>
       <Text variant="label" color="muted">
-        Amount in {currency}
+        {label} in {currency}
       </Text>
       <View>
         <Text variant="input" color="muted" style={styles.symbol}>
           {currency === 'UAH' ? '₴' : '€'}
         </Text>
         <TextField
-          accessibilityLabel={`Amount in ${currency}`}
+          accessibilityLabel={`${label} in ${currency}`}
           value={value}
           onChangeText={onChangeText}
           onSubmitEditing={onSubmitEditing}

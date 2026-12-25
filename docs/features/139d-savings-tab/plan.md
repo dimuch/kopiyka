@@ -138,7 +138,7 @@ Line counts (added + removed) come from the draft; those of slices 4–8 are div
   - Tests: goalForm.test.ts → trimmed name and "500,5" → "500.50"; 40 characters pass; blank and 41-character names, "-1",
     "1.234" and nine digits refused; blank amount when adding and when editing; a rename sends the name alone, a cleared icon
     sends `null`, nothing changed gives `{}`.
-- [ ] 5. Add the form for a new savings goal (≈ 145)
+- [x] 5. Add the form for a new savings goal (≈ 145)
   - Files: apps/mobile/src/app/goal-form.tsx, apps/mobile/src/app/\_layout.tsx, apps/mobile/src/components/AmountFields.tsx
   - Change: the modal with name, starting amount, its line, icon and Save, and `automaticallyAdjustKeyboardInsets`, as in
     `CategoryForm`. Until slice 8 nothing links to it, and closing it lands on the not-found page.

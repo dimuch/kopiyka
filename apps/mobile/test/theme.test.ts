@@ -18,11 +18,11 @@ describe('progressColor', () => {
   it.each([
     ['dark', darkColors],
     ['light', lightColors],
-  ])('paints a category bar violet, yellow or red in the %s theme', (_, colors) => {
-    expect(progressColor('under', colors)).toBe(colors.accent);
+  ])('paints a category bar green, yellow or red in the %s theme', (_, colors) => {
+    expect(progressColor('under', colors)).toBe(colors.positive);
     expect(progressColor('near', colors)).toBe(colors.caution);
     expect(progressColor('over', colors)).toBe(colors.danger);
-    expect(new Set([colors.accent, colors.caution, colors.danger]).size).toBe(3);
+    expect(new Set([colors.positive, colors.caution, colors.danger]).size).toBe(3);
   });
 
   it.each([

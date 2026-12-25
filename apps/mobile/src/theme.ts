@@ -19,6 +19,8 @@ export const darkColors = {
   accentTint: '#241D45',
   /** Text on `accentTint`. */
   accentText: '#C9BDFF',
+  /** A category bar under 90% of plan. */
+  positive: '#6FD08C',
   /** A category bar from 90% of plan up to plan; the same yellow in both themes (brief 107). */
   caution: '#F2C94C',
   /** The "€15 left" label on a near-plan row. */
@@ -46,6 +48,7 @@ export const lightColors: Palette = {
   onAccent: '#FFFFFF',
   accentTint: '#EEE9FF',
   accentText: '#4C2FC9',
+  positive: '#178B3F',
   // The dark theme's yellow (brief 107). 1.3:1 on `track`, under brief 091's 3:1: an accepted exception, since a
   // near-plan row also says "€X left" (brief 105).
   caution: '#F2C94C',
@@ -104,10 +107,9 @@ export const text = {
   amountLg: { ...display, fontVariant: ['tabular-nums'] },
 } satisfies Record<string, TextStyle>;
 
-/** A category's progress bar colour: violet under plan (brief 105), yellow from 90% up to plan, red over it (brief
- *  091). */
+/** A category's progress bar colour: green under plan, yellow from 90% up to plan, red over it (brief 091). */
 export function progressColor(state: BudgetState, colors: Palette): string {
-  return state === 'over' ? colors.danger : state === 'near' ? colors.caution : colors.accent;
+  return state === 'over' ? colors.danger : state === 'near' ? colors.caution : colors.positive;
 }
 
 // Tile hues per category, as on the canvas; anything new gets a stable hue from its name.

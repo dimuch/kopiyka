@@ -972,6 +972,7 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
 
   describe('expenses paid from a goal', () => {
     let car: number;
+    let fun: number;
 
     const expense = (method: 'POST' | 'PUT' | 'DELETE', path: string, payload?: object) =>
       app.inject({ method, url: `/api/ledgers/${owner.ledgerId}/expenses${path}`, headers: auth, payload });
@@ -1002,10 +1003,10 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
     beforeEach(async () => {
       await storeMonthList(db, owner.ledgerId, '2026-11', []);
       const [rows] = await db.query<RowDataPacket[]>(
-        "SELECT category_id FROM categories WHERE ledger_id = ? AND tech_name = 'car'",
+        "SELECT category_id FROM categories WHERE ledger_id = ? AND tech_name IN ('car', 'fun') ORDER BY tech_name",
         [owner.ledgerId],
       );
-      car = rows[0]!.category_id;
+      [car, fun] = rows.map((row) => row.category_id as number) as [number, number];
     });
 
     it('moves the balance when their category is removed from a month and restored, and brings deleted goals back', async () => {
@@ -1102,7 +1103,7 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
       };
       expect(await put({ savingsGoalId: first })).toEqual([first, [-30000, 100000]]);
       expect(await put({ amount: '100' })).toEqual([first, [-10000, 100000]]);
-      expect(await put({ expenseDate: '2026-11-21', categoryId: car - 1 })).toEqual([first, [-30000, 100000]]);
+      expect(await put({ expenseDate: '2026-11-21', categoryId: fun })).toEqual([first, [-30000, 100000]]);
       expect(await put({ savingsGoalId: second })).toEqual([second, [0, 70000]]);
       expect(await put({ savingsGoalId: null })).toEqual([null, [0, 100000]]);
       expect(await put({})).toEqual([null, [0, 100000]]);
@@ -1125,7 +1126,12 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
         }
       }
       for (const savingsGoalId of ['1', 0, 1.5]) {
-        expect((await expense('POST', '', tyres({ savingsGoalId }))).json().error).toBe('invalid_request');
+        for (const res of [
+          await expense('POST', '', tyres({ savingsGoalId })),
+          await expense('PUT', `/${expenseId}`, tyres({ savingsGoalId })),
+        ]) {
+          expect([res.statusCode, res.json().error]).toEqual([400, 'invalid_request']);
+        }
       }
       expect((await goals()).map(([cents]) => cents)).toEqual([-500, 0, 0]);
     });

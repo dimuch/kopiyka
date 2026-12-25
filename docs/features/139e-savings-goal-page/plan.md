@@ -157,7 +157,7 @@ Line counts (added + removed) are the draft's, divided between slices by hand.
   - Tests: entryForm.test.ts → each code's text, `not_found` for both the goal and the entry, `null` for any other code and
     for none; buildCheck.test.ts → the route is banned. Verify: €100 with only the amount sends today's date and `''` as the note;
     ₴ shows its € side; blank, a 2099 date typed on web, a missing rate and offline are each said in words, and the text stays.
-- [ ] 6. Edit a savings entry, or view one from an ended month (≈ 60)
+- [x] 6. Edit a savings entry, or view one from an ended month (≈ 60)
   - Files: apps/mobile/src/app/savings-entry.tsx, apps/mobile/src/app/goal/[goalId].tsx
   - Change: the page's rows become buttons ("Edit this entry" or "View this entry" as the hint). The form starts from the entry
     with its stored amounts, or locked with the reason.

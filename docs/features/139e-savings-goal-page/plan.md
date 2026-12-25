@@ -128,7 +128,7 @@ Line counts (added + removed) are the draft's, divided between slices by hand.
   - Change: the types, the hook and `GoalLoad`; the goal form's `EditLoader` uses them instead of the month's list.
   - Verify: `/goal-form?goalId=4` edits as before; an unknown id says the goal isn't there, without Retry; with
     `window.fetch` failing, the load error has Retry and it works.
-- [ ] 2. Show a savings goal on its own page (≈ 175; over 150, a new screen with its way in and out)
+- [x] 2. Show a savings goal on its own page (≈ 175; over 150, a new screen with its way in and out)
   - Files: apps/mobile/src/app/goal/[goalId].tsx, apps/mobile/src/savingsTab.ts, apps/mobile/src/app/goal-form.tsx,
     apps/mobile/src/app/\_layout.tsx, apps/mobile/src/app/(tabs)/savings.tsx, apps/mobile/src/components/TileRow.tsx,
     apps/mobile/scripts/buildCheck.mts, apps/mobile/test/buildCheck.test.ts

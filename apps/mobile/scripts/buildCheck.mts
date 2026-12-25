@@ -46,6 +46,7 @@ export const BANNED_IN_DEMO = [
   'src/app/(tabs)/settings.tsx',
   'src/app/(tabs)/statistics.tsx',
   'src/app/goal-form.tsx',
+  'src/app/goal/[goalId].tsx',
   'src/app/login.tsx',
   'src/app/members.tsx',
   'src/app/no-ledger.tsx',

@@ -15,7 +15,6 @@ export function TileRow({
   amount,
   amountNote,
   label,
-  hint,
   onPress,
   drag,
   action,
@@ -30,7 +29,6 @@ export function TileRow({
   amountNote?: string;
   /** What a screen reader says for the whole row, its amounts included. */
   label: string;
-  hint?: string;
   onPress: () => void;
   /** From ReorderList, for a row that can be dragged. */
   drag?: DragHandlers;
@@ -44,14 +42,7 @@ export function TileRow({
     // Two sibling buttons, not one inside the other: VoiceOver couldn't reach a nested one, and web would nest
     // role="button" (as on Budget). Only the row drags.
     <View style={[rowCard, styles.card, action ? styles.withAction : null]}>
-      <Pressable
-        {...drag}
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        accessibilityHint={hint}
-        onPress={onPress}
-        style={styles.row}
-      >
+      <Pressable {...drag} accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.row}>
         <CategoryTile techName={tileKey} label={name} icon={icon} />
         <View style={styles.body}>
           <View style={styles.top}>

@@ -225,3 +225,11 @@ can't add money yet.
 ## Deviations
 
 ## Consolidate
+
+CONSOLIDATE: reused 0 · extracted 0 · left 3 (slices 1 and 2 already shared the row and the icon field)
+
+- LEFT `checkGoal` beside `checkFields` (`data/categoryForm.ts`): two copies of four lines on the shared `normalizeName` and
+  `normalizePlanned`, and a category lets an untouched long name from Notion pass.
+- LEFT `changedGoalFields` beside `changedFields`: the same shape over different field names.
+- LEFT the goal form's save lock (`inFlight`, `busy`, `gone`) beside the income and category forms': each words its own
+  refusals and leaves its own way, and 128 shared the frame but kept this part per form.

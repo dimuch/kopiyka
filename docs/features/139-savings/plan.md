@@ -3,7 +3,7 @@
 Status: approved <!-- draft → skeptic-approved → approved (by the user) -->
 Brief: ./brief.md
 Branch: feat/savings
-Base: origin/main (c282aaac, version 1.32.1)
+Base: origin/main (748d4450, version 1.32.2)
 
 ## Approach
 
@@ -129,10 +129,10 @@ interface SavingsGoalMonthDto extends SavingsGoalDto {
 
 ## Version
 
-Bump: minor — 1.32.1 → 1.33.0
+Bump: minor — 1.32.2 → 1.33.0
 Why: §8b's `minor` row, "new API route" and "additive migration". Nothing existing changes, and rollback keeps working.
 
-138 merged first and took 1.32.0. Before the push and again before the merge, check that both version files are above
+138 and two patches merged first, up to 1.32.2. Before the push and again before the merge, check that both version files are above
 `git show origin/main:package.json`, and that 022 is still free with
 `git ls-tree --name-only origin/main apps/api/migrations/`.
 
@@ -329,8 +329,8 @@ Each: base `main` after the previous part, its own minor bump, the next free mig
 
 ## Deviations
 
-- Slices 2–5: more test lines than drafted (the test file is about 400 lines in all), mostly for bad bodies and access.
-  The route file is about 150, as planned.
+- Slices 2–5: more test lines than drafted (the test file is 347 lines in all), mostly for bad bodies and access.
+  The route file is 132, as planned.
 
 ## Consolidate
 

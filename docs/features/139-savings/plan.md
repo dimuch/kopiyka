@@ -140,7 +140,7 @@ Why: §8b's `minor` row, "new API route" and "additive migration". Nothing exist
 
 Line counts are from the draft. The test file grows slice by slice.
 
-- [ ] 0. Bump version to 1.33.0
+- [x] 0. Bump version to 1.33.0
   - Files: package.json, apps/mobile/app.json
   - Change: set both to 1.33.0
 - [ ] 1. Add tables for savings goals and their entries (≈ 83 lines)

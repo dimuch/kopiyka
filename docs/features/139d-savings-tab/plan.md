@@ -125,7 +125,7 @@ Line counts (added + removed) come from the draft; those of slices 4–8 are div
   - Change: `CategoryIconField` holds the label, the button, its open state and the picker. The picker is no longer exported.
   - Verify: layout snapshots of `/category-form` for adding and editing, picker closed and open, light and dark; pick an
     icon and save it.
-- [ ] 3. Load a month's savings goals and add up their figures (≈ 110)
+- [x] 3. Load a month's savings goals and add up their figures (≈ 110)
   - Files: apps/mobile/src/api/types.ts, apps/mobile/src/data/useSavings.ts, apps/mobile/src/data/savingsFigures.ts,
     apps/mobile/test/savingsFigures.test.ts
   - Tests: savingsFigures.test.ts → balances €150.10 + €20.20 and added €0.10 + €0.20 give 17030 and 30 cents; no goals

@@ -148,3 +148,20 @@ export interface PeriodSummary {
   months: SummaryMonth[];
   categories: SummaryCategory[];
 }
+
+/**
+ * A savings goal in one month's list (brief 139). Its name, icon and starting amount are the same in every month. All
+ * amounts are decimal strings in EUR.
+ */
+export interface SavingsGoal {
+  goalId: number;
+  name: string;
+  /** A category icon's key (brief 114); null, or a key this build doesn't draw, shows the letter. */
+  icon: string | null;
+  /** Saved before the goal was in the app, ≥ 0; it counts in every month's balance. */
+  startingEur: string;
+  /** What the goal holds at the month's end. */
+  balanceEur: string;
+  /** What was added in the month, without the starting amount. */
+  addedEur: string;
+}

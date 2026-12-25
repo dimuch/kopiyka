@@ -1,0 +1,23 @@
+import type { SavingsGoal } from '@/api/types';
+import { eur, monthName, toCents } from '@/format';
+
+/**
+ * What picks a goal's tile colour. From its id, so a rename keeps it. The id comes first because `categoryTile`'s hash
+ * moves the hue by one degree per step of the last character: 'goal-1' and 'goal-2' would look the same.
+ */
+export function goalTileKey(goalId: number): string {
+  return `${goalId}-goal`;
+}
+
+/** The goals' balances and what was added to them in the month, in integer cents. */
+export function savingsTotals(goals: SavingsGoal[]): { savedCents: number; addedCents: number } {
+  return {
+    savedCents: goals.reduce((sum, goal) => sum + toCents(goal.balanceEur), 0),
+    addedCents: goals.reduce((sum, goal) => sum + toCents(goal.addedEur), 0),
+  };
+}
+
+/** '€50 added in October'. */
+export function addedText(addedCents: number, month: string): string {
+  return `${eur(addedCents)} added in ${monthName(month)}`;
+}

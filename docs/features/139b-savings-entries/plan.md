@@ -207,3 +207,9 @@ Line counts are added + removed, from the draft.
 ## Deviations
 
 ## Consolidate
+
+CONSOLIDATE: reused 0 · extracted 0 · left 2 (the plan's own slices already shared pricing, the > 0 check and the
+all-time balance)
+
+- LEFT the currency and note rules, also in expenses: one line each, two copies in two domains.
+- LEFT the month list's balance query beside `loadGoal`: it stops at the month's end and covers every goal.

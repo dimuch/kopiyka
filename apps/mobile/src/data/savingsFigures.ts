@@ -1,4 +1,5 @@
 import type { SavingsEntry, SavingsGoal } from '@/api/types';
+import type { HomeCard } from '@/components/HomeCards';
 import { eur, monthName, toCents } from '@/format';
 
 /**
@@ -31,4 +32,15 @@ export function entriesByDay(entries: SavingsEntry[]): { date: string; entries: 
     else byDay.set(entry.entryDate, [entry]);
   }
   return [...byDay].map(([date, dayEntries]) => ({ date, entries: dayEntries }));
+}
+
+/** Home's Savings card: the total saved now. Not one of `moneyCards`, which the demo shows too. */
+export function savingsCard({ goals, error }: { goals: SavingsGoal[] | null; error: boolean }): HomeCard {
+  return {
+    title: 'Savings',
+    href: '/savings',
+    icon: 'savings',
+    figure: !goals ? null : goals.length === 0 ? 'Not set' : eur(savingsTotals(goals).savedCents),
+    failed: error,
+  };
 }

@@ -3,22 +3,28 @@
 A snapshot so work can pick up in any tool (Claude Code or Copilot) without the chat history.
 Update it when a brief ships, is planned or is dropped.
 
-Snapshot: 2026-12-25, `main` at v1.34.0 (`239b6571`, after PR #225: brief 139b is done). Last deploy recorded here:
-v1.31.0, 2026-12-10.
+Snapshot: 2026-12-25, `main` at v1.35.0 (`358bfaae`, after PR #227: brief 139c is done). Last deploy:
+v1.32.2 (`748d4450`), 2026-12-25.
 
 ## In progress
 
-### 139c–139i · Savings, the parts still to come
+### 139d–139i · Savings, the parts still to come
 
 Brief: `docs/features/139-savings/brief.md`, for all nine parts. Outlines: `git show d9837432:docs/features/139-savings/plan.md`,
-under "Later parts"; each part gets its own brief once the previous one merges. In order: 139c change entries
-(API), 139d the Savings tab and 139e a goal's page (app), 139f and 139g paying from savings, 139h and
-139i Statistics. Next: 139c.
+under "Later parts"; each part gets its own brief once the previous one merges. In order: 139d the Savings
+tab and 139e a goal's page (app), 139f and 139g paying from savings, 139h and
+139i Statistics. Next: 139d. The whole feature is deployed once, after 139i.
 
-139c settles one rule for a deleted goal: its outline refuses to bring back an entry whose goal is gone, while 139f's
-brings the goal back when an expense paid from it changes.
+For 139f: a deleted goal comes back when an expense paid from it returns money, as with a restored entry (139c). A goal
+can then be deleted at €0 with live entries, which can't be changed until it is back. If 139f needs `ENTRY_COLUMNS` and
+`toEntryDto` too, they move out of `savings/entryRoutes.ts` to a file without routes.
 
 ## Recently finished
+
+### 139c · Change, delete and restore savings entries in the API (done: #227, v1.35.0)
+
+Brief and outcome: `docs/features/139c-savings-entry-changes/`. Part 3 of 9: any member can edit, delete and restore the
+money added to a goal; a restored entry brings its deleted goal back. No migration.
 
 ### 139b · Add money to a savings goal in the API (done: #225, v1.34.0)
 

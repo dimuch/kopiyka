@@ -208,7 +208,12 @@ Line counts are added + removed, from the draft.
 - For 139f: a goal may then be deleted at €0 with live entries and expenses in it. By this brief's rule those entries can't be
   edited or deleted until an expense brings the goal back.
 
+- For 139f: `routes.ts` takes `ENTRY_COLUMNS` and `toEntryDto` from `entryRoutes.ts`. If 139f needs them too, move them to a
+  file that holds no routes.
+
 ## Deviations
+
+- About 685 changed lines, against 660 drafted; the extra is tests.
 
 ## Consolidate
 

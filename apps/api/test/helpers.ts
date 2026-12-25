@@ -60,6 +60,8 @@ const DATA_TABLES = [
   'income_items',
   'month_actual_ends',
   'month_balances',
+  'savings_entries',
+  'savings_goals',
   'category_budgets',
   'expenses',
   'category_months',

@@ -143,7 +143,7 @@ Line counts are from the draft. The test file grows slice by slice.
 - [x] 0. Bump version to 1.33.0
   - Files: package.json, apps/mobile/app.json
   - Change: set both to 1.33.0
-- [ ] 1. Add tables for savings goals and their entries (≈ 83 lines)
+- [x] 1. Add tables for savings goals and their entries (≈ 83 lines)
   - Files: apps/api/migrations/022_savings.sql, apps/api/test/helpers.ts, apps/api/test/savings.migration.int.test.ts
   - Change: the migration above, with a header comment saying that no total reads these tables; `savings_entries` and
     `savings_goals` join `DATA_TABLES`.

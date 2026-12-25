@@ -959,4 +959,67 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
       expect(await storedEntries()).toEqual(before);
     });
   });
+
+  describe('expenses paid from a goal', () => {
+    let car: number;
+
+    const category = (method: 'POST' | 'DELETE', path = '') =>
+      app.inject({
+        method,
+        url: `/api/ledgers/${owner.ledgerId}/categories/${car}/months/2026-11${path}`,
+        headers: auth,
+      });
+    /** Every goal's balance in cents, and whether it's deleted. */
+    const goals = async () => (await storedGoals()).map(({ cents, deleted }) => [cents, deleted]);
+
+    /** A deleted goal at €0: €300 was added to it in October, and an expense of 2 November took it. */
+    async function spentGoal(): Promise<{ goalId: number; expenseId: number }> {
+      const goalId = await storeGoal('Tyres', { deleted: true });
+      await storeEntry(goalId, '2026-10-01', '300.00');
+      return { goalId, expenseId: await storeExpense(goalId, '2026-11-02', '300.00') };
+    }
+
+    beforeEach(async () => {
+      await storeMonthList(db, owner.ledgerId, '2026-11', []);
+      const [rows] = await db.query<RowDataPacket[]>(
+        "SELECT category_id FROM categories WHERE ledger_id = ? AND tech_name = 'car'",
+        [owner.ledgerId],
+      );
+      car = rows[0]!.category_id;
+    });
+
+    it('moves the balance when their category is removed from a month and restored, and brings deleted goals back', async () => {
+      const { expenseId } = await spentGoal();
+      const other = await storeGoal('Cushion', { starting: '500.00' });
+      await storeExpense(other, '2026-11-03', '100.00');
+      await storeGoal('Old', { deleted: true });
+
+      expect((await category('DELETE')).statusCode).toBe(204);
+      expect(await goals()).toEqual([
+        [30000, false],
+        [50000, false],
+        [0, true],
+      ]);
+
+      // Its category's Undo takes the €300 again. A goal emptied and deleted in between comes back below €0.
+      await db.query('UPDATE savings_entries SET deleted_at = ?', [clock]);
+      await db.query("UPDATE savings_goals SET deleted_at = ? WHERE name = 'Tyres'", [clock]);
+      expect((await category('POST', '/restore')).statusCode).toBe(204);
+      expect(await goals()).toEqual([
+        [-30000, false],
+        [40000, false],
+        [0, true],
+      ]);
+      expect((await listed())[0]).toMatchObject({ balanceEur: '-300.00' });
+      expect(
+        (
+          await app.inject({
+            method: 'GET',
+            url: `/api/ledgers/${owner.ledgerId}/expenses/${expenseId}`,
+            headers: auth,
+          })
+        ).statusCode,
+      ).toBe(200);
+    });
+  });
 });

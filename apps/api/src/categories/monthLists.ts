@@ -6,6 +6,7 @@ import { type Db, withTransaction } from '../db.js';
 import { checkIncome, type OverIncome } from '../income/limit.js';
 import { lockLedger } from '../ledgers/lock.js';
 import { toCents } from '../money.js';
+import { restoreGoalsWithMoney } from '../savings/goals.js';
 import type { CategoryIconKey } from './icons.js';
 
 /**
@@ -98,6 +99,7 @@ export async function removeFromMonth(
           AND e.expense_date >= ? AND e.expense_date < ?`,
       [now, categoryId, ledgerId, first, next],
     );
+    await restoreGoalsWithMoney(conn, ledgerId);
     return true;
   });
 }
@@ -148,6 +150,7 @@ export async function restoreToMonth(
         WHERE m.category_id = ? AND c.ledger_id = ? AND m.list_month = ? AND m.deleted_at = ?`,
       [categoryId, ledgerId, first, stamp],
     );
+    await restoreGoalsWithMoney(conn, ledgerId);
     return 'restored';
   });
 }

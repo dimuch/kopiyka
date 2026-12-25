@@ -160,7 +160,7 @@ leave money in a deleted goal. Routes' tests are in savings.int.test.ts unless s
     - €300 with a €300.01 expense is `'-0.01'` and can't be deleted; at exactly €0 it can, and its rows stay.
     - Four exact replies get `usedEur`.
     - `storedGoals()` works balances out from the rows without the API's SQL; the later slices compare against it.
-- [ ] 3. Bring a deleted goal back when a category's removal returns its money (84 lines)
+- [x] 3. Bring a deleted goal back when a category's removal returns its money (84 lines)
   - Files: apps/api/src/savings/goals.ts, apps/api/src/categories/monthLists.ts, apps/api/test/savings.int.test.ts
   - Change: `restoreGoalsWithMoney`, called at the end of `removeFromMonth` and `restoreToMonth`.
   - Tests: a removal gives €300 back to a deleted goal, which returns, and €100 to a live one; the restore takes both again,

@@ -281,6 +281,17 @@ describe.skipIf(!(await testDbReachable()))('API tokens in requireAuth (MySQL)',
       });
     });
 
+    it('keeps the savings goal of an expense it changes, which it says nothing of', async () => {
+      const token = await issueToken(user.userId, 'write');
+      const { expenseId } = (await addExpense(token)).json();
+      await db.query("INSERT INTO savings_goals (ledger_id, name) VALUES (?, 'Pantry')", [user.ledgerId]);
+      await db.query('UPDATE expenses SET savings_goal_id = (SELECT MAX(goal_id) FROM savings_goals)');
+
+      const res = await changeExpense(token, expenseId);
+
+      expect(res.json()).toMatchObject({ amountEur: '14.20', savingsGoalId: expect.any(Number) });
+    });
+
     it('changes an expense to the same values when the call is repeated', async () => {
       const token = await issueToken(user.userId, 'write');
       const { expenseId } = (await addExpense(token)).json();

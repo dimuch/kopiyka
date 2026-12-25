@@ -692,6 +692,13 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
       expect(await figures()).toEqual(before);
       expect((await restoreEntry(added.json().entryId)).statusCode).toBe(200);
       expect(await figures()).toEqual(before);
+
+      // Paying the expense from the goal changes only the goal it names.
+      const goalId = (await listed())[0].goalId;
+      await db.query('UPDATE expenses SET savings_goal_id = ?, updated_at = updated_at', [goalId]);
+      const [shop] = before[2].expenses;
+      expect(await figures()).toEqual(before.with(2, { expenses: [{ ...shop, savingsGoalId: goalId }] }));
+      expect(await listed()).toMatchObject([{ balanceEur: '30.00' }]);
     });
 
     it('answers 401 without a session and 404 to someone outside the ledger', async () => {
@@ -971,6 +978,14 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
         url: `/api/ledgers/${owner.ledgerId}/categories/${car}/months/2026-11${path}`,
         headers: auth,
       });
+    const tyres = (extra: object = {}) => ({
+      categoryId: car,
+      expenseDate: '2026-11-20',
+      name: 'Tyres',
+      amount: '300',
+      currency: 'EUR',
+      ...extra,
+    });
     /** Every goal's balance in cents, and whether it's deleted. */
     const goals = async () => (await storedGoals()).map(({ cents, deleted }) => [cents, deleted]);
 
@@ -1049,6 +1064,85 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
       const res = await whileGoalIsDeleted(goalId, () => expense('DELETE', `/${expenseId}`));
       expect(res.statusCode).toBe(204);
       expect(await goals()).toEqual([[30000, false]]);
+    });
+
+    it('keeps every goal right as an expense changes its amount, date, category and goal', async () => {
+      const [first, second] = [await storeGoal('Tyres'), await storeGoal('Cushion', { starting: '1000.00' })];
+      const { expenseId } = (await expense('POST', '', tyres())).json();
+      const put = async (change: object) => {
+        const res = await expense('PUT', `/${expenseId}`, tyres(change));
+        expect(res.statusCode).toBe(200);
+        return [res.json().savingsGoalId, (await goals()).map(([cents]) => cents)];
+      };
+      expect(await put({ savingsGoalId: first })).toEqual([first, [-30000, 100000]]);
+      expect(await put({ amount: '100' })).toEqual([first, [-10000, 100000]]);
+      expect(await put({ expenseDate: '2026-11-21', categoryId: car - 1 })).toEqual([first, [-30000, 100000]]);
+      expect(await put({ savingsGoalId: second })).toEqual([second, [0, 70000]]);
+      expect(await put({ savingsGoalId: null })).toEqual([null, [0, 100000]]);
+      expect(await put({})).toEqual([null, [0, 100000]]);
+    });
+
+    it('refuses an unknown, a deleted and another ledger’s goal, asking for no rate, and a malformed one', async () => {
+      const live = await storeGoal('Cushion');
+      const deleted = await storeGoal('Old', { deleted: true });
+      const theirs = await storeGoal('Theirs', { user: stranger });
+      const expenseId = await storeExpense(live, '2026-11-02', '5.00');
+      fetchRate = async () => {
+        throw new Error('no rate should be asked for');
+      };
+      for (const savingsGoalId of [999_999, deleted, theirs]) {
+        const res = await expense('PUT', `/${expenseId}`, tyres({ savingsGoalId }));
+        expect([res.statusCode, res.json()]).toEqual([400, { error: 'unknown_goal' }]);
+      }
+      for (const savingsGoalId of ['1', 0, 1.5]) {
+        expect((await expense('PUT', `/${expenseId}`, tyres({ savingsGoalId }))).json().error).toBe('invalid_request');
+      }
+      expect((await goals()).map(([cents]) => cents)).toEqual([-500, 0, 0]);
+    });
+
+    it('can still change when its goal was deleted, which stays deleted at €0 and comes back at any other balance', async () => {
+      const { goalId, expenseId } = await spentGoal();
+      const put = async (change: object) => {
+        const res = await expense('PUT', `/${expenseId}`, tyres({ savingsGoalId: goalId, ...change }));
+        return [res.statusCode, res.json().savingsGoalId, ...(await goals())];
+      };
+      expect(await put({ name: 'Winter tyres' })).toEqual([200, goalId, [0, true]]);
+      expect(await put({ amount: '260' })).toEqual([200, goalId, [4000, false]]);
+
+      await db.query('UPDATE savings_goals SET deleted_at = ?', [clock]);
+      expect(await put({ savingsGoalId: null })).toEqual([200, null, [30000, false]]);
+    });
+
+    it('answers unknown_goal when the goal is deleted while the rate is being fetched', async () => {
+      const goalId = await storeGoal('Tyres');
+      const { expenseId } = (await expense('POST', '', tyres())).json();
+      fetchRate = async () => {
+        expect((await remove(goalId)).statusCode).toBe(204);
+        return 50.483;
+      };
+      const res = await expense('PUT', `/${expenseId}`, tyres({ expenseDate: '2026-11-18', savingsGoalId: goalId }));
+      expect([res.statusCode, res.json()]).toEqual([400, { error: 'unknown_goal' }]);
+      expect(await goals()).toEqual([[0, true]]);
+    });
+
+    it('waits for the deletion of its goal, and brings it back when made smaller', async () => {
+      const { goalId, expenseId } = await spentGoal();
+      await db.query('UPDATE savings_goals SET deleted_at = NULL');
+      const body = tyres({ amount: '260', savingsGoalId: goalId });
+      const res = await whileGoalIsDeleted(goalId, () => expense('PUT', `/${expenseId}`, body));
+      expect(res.statusCode).toBe(200);
+      expect(await goals()).toEqual([[4000, false]]);
+    });
+
+    it('keeps the goal another member gave it while the rate was being fetched, when it says nothing of one', async () => {
+      const goalId = await storeGoal('Tyres');
+      const { expenseId } = (await expense('POST', '', tyres())).json();
+      fetchRate = async () => {
+        await db.query('UPDATE expenses SET savings_goal_id = ?', [goalId]);
+        return 50.483;
+      };
+      const res = await expense('PUT', `/${expenseId}`, tyres({ expenseDate: '2026-11-19' }));
+      expect([res.statusCode, res.json().savingsGoalId]).toEqual([200, goalId]);
     });
   });
 });

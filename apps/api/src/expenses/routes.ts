@@ -3,14 +3,14 @@ import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/prom
 import { z } from 'zod';
 import type { AppDeps } from '../app.js';
 import { monthOf, monthStart, nextMonthStart, previousMonthStart } from '../dates.js';
-import { withTransaction } from '../db.js';
+import { type Db, withTransaction } from '../db.js';
 import { inMonthList } from '../categories/monthLists.js';
 import { lockLedger } from '../ledgers/lock.js';
 import { isPositiveAmount } from '../money.js';
 import { checkMonthOpen, MonthString } from '../monthChecks.js';
 import { type PricedAmount, priceAtDate } from '../rates/pricing.js';
 import { RateDate } from '../rates/service.js';
-import { restoreGoalsWithMoney } from '../savings/goals.js';
+import { loadGoal, restoreGoalsWithMoney } from '../savings/goals.js';
 import { rankNames } from './nameSuggestions.js';
 import { findRepeat } from './repeatCall.js';
 
@@ -24,13 +24,15 @@ export interface ExpenseDto {
   amountUah: string;
   eurUahRate: string;
   enteredCurrency: 'EUR' | 'UAH';
+  /** The savings goal it was paid from, deleted since or not; null when none (brief 139f). */
+  savingsGoalId: number | null;
   createdBy: number;
   createdAt: string;
   updatedAt: string;
 }
 
 const EXPENSE_COLUMNS = `e.expense_id, e.category_id, e.expense_date, e.name, e.amount_eur, e.amount_uah,
-  e.eur_uah_rate, e.entered_currency, e.created_by, e.created_at, e.updated_at`;
+  e.eur_uah_rate, e.entered_currency, e.savings_goal_id, e.created_by, e.created_at, e.updated_at`;
 
 function toDto(row: RowDataPacket): ExpenseDto {
   return {
@@ -42,6 +44,7 @@ function toDto(row: RowDataPacket): ExpenseDto {
     amountUah: row.amount_uah,
     eurUahRate: row.eur_uah_rate,
     enteredCurrency: row.entered_currency,
+    savingsGoalId: row.savings_goal_id,
     createdBy: row.created_by,
     createdAt: (row.created_at as Date).toISOString(),
     updatedAt: (row.updated_at as Date).toISOString(),
@@ -58,6 +61,8 @@ const ExpenseBody = z.object({
     .transform(String)
     .refine(isPositiveAmount, 'expected a positive amount with at most 2 decimals'),
   currency: z.enum(['EUR', 'UAH']),
+  // Null for none. Left out, an edit keeps the goal: older apps and the Claude connector don't know of it.
+  savingsGoalId: z.number().int().positive().nullable().optional(),
 });
 type ExpenseInput = z.infer<typeof ExpenseBody>;
 
@@ -129,14 +134,27 @@ export async function expenseRoutes(app: FastifyInstance, deps: AppDeps): Promis
     priceAtDate(deps, req, reply, { date: expenseDate, amount, currency }, 'expense');
 
   /** An expense of this ledger: a live one, or with `deleted` a soft-deleted one (for its restore). */
-  async function loadExpense(ledgerId: number, expenseId: number, deleted = false): Promise<ExpenseDto | null> {
-    const [rows] = await db.query<RowDataPacket[]>(
+  async function loadExpense(
+    conn: Db | PoolConnection,
+    ledgerId: number,
+    expenseId: number,
+    deleted = false,
+  ): Promise<ExpenseDto | null> {
+    const [rows] = await conn.query<RowDataPacket[]>(
       `SELECT ${EXPENSE_COLUMNS} FROM expenses e JOIN categories c ON c.category_id = e.category_id
         WHERE e.expense_id = ? AND c.ledger_id = ? AND e.deleted_at IS ${deleted ? 'NOT ' : ''}NULL`,
       [expenseId, ledgerId],
     );
     return rows[0] ? toDto(rows[0]) : null;
   }
+
+  /** Whether an expense may name the goal: none, the one it names `already` even if deleted since, or a live one. */
+  const canPayFrom = async (
+    conn: Db | PoolConnection,
+    ledgerId: number,
+    goalId: number | null,
+    already: number | null = null,
+  ) => goalId === null || goalId === already || (await loadGoal(conn, ledgerId, goalId)) !== null;
 
   app.get('/api/ledgers/:id/expenses', guards, async (req) => {
     const { month, categoryId } = MonthQuery.parse(req.query);
@@ -169,7 +187,7 @@ export async function expenseRoutes(app: FastifyInstance, deps: AppDeps): Promis
 
   app.get('/api/ledgers/:id/expenses/:expenseId', guards, async (req, reply) => {
     const { expenseId } = ExpenseParams.parse(req.params);
-    const expense = await loadExpense(req.ledger!.ledgerId, expenseId);
+    const expense = await loadExpense(db, req.ledger!.ledgerId, expenseId);
     if (!expense) return reply.code(404).send({ error: 'not_found' });
     return expense;
   });
@@ -205,7 +223,7 @@ export async function expenseRoutes(app: FastifyInstance, deps: AppDeps): Promis
       if (repeatId) return { expenseId: repeatId, alreadySaved: true };
       return { expenseId: await insertExpense(conn, input, priced, req.auth!.userId, at), alreadySaved: false };
     });
-    const expense = await loadExpense(ledgerId, saved.expenseId);
+    const expense = await loadExpense(db, ledgerId, saved.expenseId);
     return saved.alreadySaved
       ? reply.code(200).send({ ...expense, alreadySaved: true })
       : reply.code(201).send(expense);
@@ -214,36 +232,50 @@ export async function expenseRoutes(app: FastifyInstance, deps: AppDeps): Promis
   app.put('/api/ledgers/:id/expenses/:expenseId', guards, async (req, reply) => {
     const { expenseId } = ExpenseParams.parse(req.params);
     const input = ExpenseBody.parse(req.body);
-    const current = await loadExpense(req.ledger!.ledgerId, expenseId);
+    const ledgerId = req.ledger!.ledgerId;
+    const current = await loadExpense(db, ledgerId, expenseId);
     if (!current) return reply.code(404).send({ error: 'not_found' });
     // Both ends: an expense can neither change inside an ended month nor move into or out of one.
     const at = now();
     if (!checkMonthOpen(reply, at, monthOf(current.expenseDate), monthOf(input.expenseDate))) return reply;
     if (!(await checkCategory(req, reply, input.categoryId, input.expenseDate))) return reply;
+    const { savingsGoalId = current.savingsGoalId } = input;
+    if (!(await canPayFrom(db, ledgerId, savingsGoalId, current.savingsGoalId)))
+      return reply.code(400).send({ error: 'unknown_goal' });
     const priced = await price(req, reply, input);
     if (!priced) return reply;
 
-    // Scoped like the load above: the expense can be deleted while the rate is being fetched.
-    const [res] = await db.query<ResultSetHeader>(
-      `UPDATE expenses e JOIN categories c ON c.category_id = e.category_id
-          SET e.category_id = ?, e.expense_date = ?, e.name = ?, e.amount_eur = ?, e.amount_uah = ?,
-              e.eur_uah_rate = ?, e.entered_currency = ?, e.updated_at = ?
-        WHERE e.expense_id = ? AND c.ledger_id = ? AND e.deleted_at IS NULL`,
-      [
-        input.categoryId,
-        input.expenseDate,
-        input.name,
-        priced.amountEur,
-        priced.amountUah,
-        priced.rate,
-        input.currency,
-        now(),
-        expenseId,
-        req.ledger!.ledgerId,
-      ],
-    );
-    const updated = res.affectedRows === 1 ? await loadExpense(req.ledger!.ledgerId, expenseId) : null;
-    return updated ?? reply.code(404).send({ error: 'not_found' });
+    // Read again under the lock: while the rate was being fetched, the expense or the goal can have been deleted, or
+    // another member can have changed the expense's goal.
+    const saved = await withTransaction(db, async (conn) => {
+      await lockLedger(conn, ledgerId);
+      const stored = await loadExpense(conn, ledgerId, expenseId);
+      if (!stored) return 'not_found';
+      const { savingsGoalId = stored.savingsGoalId } = input;
+      if (!(await canPayFrom(conn, ledgerId, savingsGoalId, stored.savingsGoalId))) return 'unknown_goal';
+      await conn.query(
+        `UPDATE expenses
+            SET category_id = ?, expense_date = ?, name = ?, amount_eur = ?, amount_uah = ?, eur_uah_rate = ?,
+                entered_currency = ?, savings_goal_id = ?, updated_at = ?
+          WHERE expense_id = ?`,
+        [
+          input.categoryId,
+          input.expenseDate,
+          input.name,
+          priced.amountEur,
+          priced.amountUah,
+          priced.rate,
+          input.currency,
+          savingsGoalId,
+          now(),
+          expenseId,
+        ],
+      );
+      await restoreGoalsWithMoney(conn, ledgerId);
+      return loadExpense(conn, ledgerId, expenseId);
+    });
+    if (typeof saved === 'string') return reply.code(saved === 'not_found' ? 404 : 400).send({ error: saved });
+    return saved;
   });
 
   /**
@@ -270,7 +302,7 @@ export async function expenseRoutes(app: FastifyInstance, deps: AppDeps): Promis
   // Soft delete: the row stays so the app's Undo can restore it. An ended month's expenses stay as they are (brief 041).
   app.delete('/api/ledgers/:id/expenses/:expenseId', guards, async (req, reply) => {
     const { expenseId } = ExpenseParams.parse(req.params);
-    const expense = await loadExpense(req.ledger!.ledgerId, expenseId);
+    const expense = await loadExpense(db, req.ledger!.ledgerId, expenseId);
     if (!expense) return reply.code(404).send({ error: 'not_found' });
     if (!checkMonthOpen(reply, now(), monthOf(expense.expenseDate))) return reply;
     if (!(await setDeleted(req.ledger!.ledgerId, expenseId, true))) return reply.code(404).send({ error: 'not_found' });
@@ -279,11 +311,11 @@ export async function expenseRoutes(app: FastifyInstance, deps: AppDeps): Promis
 
   app.post('/api/ledgers/:id/expenses/:expenseId/restore', guards, async (req, reply) => {
     const { expenseId } = ExpenseParams.parse(req.params);
-    const expense = await loadExpense(req.ledger!.ledgerId, expenseId, true);
+    const expense = await loadExpense(db, req.ledger!.ledgerId, expenseId, true);
     if (!expense) return reply.code(404).send({ error: 'not_found' });
     if (!checkMonthOpen(reply, now(), monthOf(expense.expenseDate))) return reply;
     if (!(await setDeleted(req.ledger!.ledgerId, expenseId, false)))
       return reply.code(404).send({ error: 'not_found' });
-    return loadExpense(req.ledger!.ledgerId, expenseId);
+    return loadExpense(db, req.ledger!.ledgerId, expenseId);
   });
 }

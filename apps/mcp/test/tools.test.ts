@@ -184,6 +184,7 @@ describe('the budget tools', () => {
       amountUah: '631.04',
       eurUahRate: '50.4830',
       enteredCurrency: 'EUR',
+      savingsGoalId: 3,
       createdBy: 1,
       createdAt: '2026-10-05T10:00:00.000Z',
       updatedAt: '2026-10-05T10:00:00.000Z',

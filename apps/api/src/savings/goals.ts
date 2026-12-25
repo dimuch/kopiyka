@@ -62,3 +62,21 @@ export async function loadGoal(
   );
   return rows[0] ? toBalanceDto(rows[0]) : null;
 }
+
+/**
+ * Brings back this ledger's deleted goals whose balance is no longer €0. Call it after any write that can change what
+ * expenses took from a goal, in the same transaction and under the ledger's lock, so a goal's deletion can't come between.
+ */
+export async function restoreGoalsWithMoney(conn: PoolConnection, ledgerId: number): Promise<void> {
+  // Read first, then written by id: one UPDATE with this join would lock other ledgers' entries and expenses too.
+  const [rows] = await conn.query<RowDataPacket[]>(
+    `SELECT g.goal_id, ${GOAL_BALANCE} AS balance_eur
+       FROM savings_goals g LEFT JOIN ${GOAL_MOVES} m ON m.goal_id = g.goal_id
+      WHERE g.ledger_id = ? AND g.deleted_at IS NOT NULL
+      GROUP BY g.goal_id
+     HAVING balance_eur <> 0`,
+    [ledgerId],
+  );
+  if (!rows.length) return;
+  await conn.query('UPDATE savings_goals SET deleted_at = NULL WHERE goal_id IN (?)', [rows.map((row) => row.goal_id)]);
+}

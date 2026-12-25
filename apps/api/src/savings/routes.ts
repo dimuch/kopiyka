@@ -4,6 +4,8 @@ import { z } from 'zod';
 import type { AppDeps } from '../app.js';
 import { CATEGORY_ICONS } from '../categories/icons.js';
 import { monthStart, nextMonthStart } from '../dates.js';
+import { withTransaction } from '../db.js';
+import { lockLedger } from '../ledgers/lock.js';
 import { AMOUNT_RE, centsToString, toCents } from '../money.js';
 import { MonthParams } from '../monthChecks.js';
 
@@ -24,6 +26,7 @@ export interface SavingsGoalMonthDto extends SavingsGoalDto {
   addedEur: string;
 }
 
+const GoalParams = z.object({ goalId: z.coerce.number().int().positive() });
 const GoalBody = z.object({
   // 1–40 characters after trimming, like category names.
   name: z.string().trim().min(1).max(40),
@@ -31,6 +34,12 @@ const GoalBody = z.object({
   // Money crosses the wire as decimal strings; most goals start at €0.
   starting: z.string().regex(AMOUNT_RE, 'expected an amount ≥ 0, 2 decimals at most'),
 });
+
+// A field left out stays as it is, so a rename can't write back a starting amount another member just changed.
+const GoalEditBody = GoalBody.partial().refine(
+  ({ name, icon, starting }) => name !== undefined || icon !== undefined || starting !== undefined,
+  'expected a name, an icon or a starting amount',
+);
 
 function toMonthDto(row: RowDataPacket): SavingsGoalMonthDto {
   return {
@@ -75,5 +84,25 @@ export async function savingsRoutes(app: FastifyInstance, { db }: AppDeps): Prom
     );
     const dto: SavingsGoalDto = { goalId: res.insertId, name, icon, startingEur };
     return reply.code(201).send(dto);
+  });
+
+  // Under the ledger's lock, so a starting amount can't land between a deletion's balance check and its write.
+  app.put('/api/ledgers/:id/savings/goals/:goalId', guards, async (req, reply) => {
+    const { goalId } = GoalParams.parse(req.params);
+    const { name, icon, starting } = GoalEditBody.parse(req.body);
+    const ledgerId = req.ledger!.ledgerId;
+    const found = await withTransaction(db, async (conn) => {
+      await lockLedger(conn, ledgerId);
+      // Null is a value for the icon (the letter), so it can't also mean "left out" as it does for the other two.
+      const [res] = await conn.query<ResultSetHeader>(
+        `UPDATE savings_goals
+            SET name = COALESCE(?, name), icon = IF(?, ?, icon), starting_eur = COALESCE(?, starting_eur)
+          WHERE goal_id = ? AND ledger_id = ? AND deleted_at IS NULL`,
+        [name ?? null, icon !== undefined, icon ?? null, starting ?? null, goalId, ledgerId],
+      );
+      // Rows matched, not rows changed: saving a goal unchanged is found too.
+      return res.affectedRows === 1;
+    });
+    return found ? reply.code(204).send() : reply.code(404).send({ error: 'not_found' });
   });
 }

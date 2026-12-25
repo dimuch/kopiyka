@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import type { ResultSetHeader } from 'mysql2/promise';
+import type { ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
 import { createDb, type Db } from '../src/db.js';
@@ -53,6 +53,17 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
       headers,
       payload: payload as Record<string, unknown>,
     });
+
+  const edit = (goalId: number | string, payload: unknown, headers: Record<string, string> = auth) =>
+    app.inject({
+      method: 'PUT',
+      url: `/api/ledgers/${owner.ledgerId}/savings/goals/${goalId}`,
+      headers,
+      payload: payload as Record<string, unknown>,
+    });
+
+  /** The owner's goals as November lists them. */
+  const listed = async () => (await list('?month=2026-11')).json().goals;
 
   /** A goal's fields no route may take, by what is wrong with each. */
   const BAD_FIELDS: Array<[string, Record<string, unknown>]> = [
@@ -193,6 +204,72 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
       expect((await create(body, {})).statusCode).toBe(401);
 
       const outside = await create(body, await authHeader(app, stranger, clock));
+      expect(outside.statusCode).toBe(404);
+      expect(outside.json()).toEqual({ error: 'ledger_not_found' });
+    });
+  });
+
+  describe('PUT /api/ledgers/:id/savings/goals/:goalId', () => {
+    it("lets a member edit the owner's goal, and its balance follows the new starting amount", async () => {
+      const goalId = await storeGoal('Vacation', { starting: '20.00' });
+      await storeEntry(goalId, '2026-10-01', '100.00');
+
+      const body = { name: ' Holiday ', icon: 'heart', starting: '50.5' };
+      const res = await edit(goalId, body, await authHeader(app, member, clock));
+      expect(res.statusCode).toBe(204);
+      expect(await listed()).toEqual([
+        { goalId, name: 'Holiday', icon: 'heart', startingEur: '50.50', balanceEur: '150.50', addedEur: '0.00' },
+      ]);
+    });
+
+    it('leaves the fields it is not given as they are, and null clears the icon', async () => {
+      const goalId = await storeGoal('Vacation', { starting: '20.00' });
+      const stored = { goalId, balanceEur: '20.00', addedEur: '0.00', startingEur: '20.00' };
+
+      expect((await edit(goalId, { icon: 'heart' })).statusCode).toBe(204);
+      expect(await listed()).toEqual([{ ...stored, name: 'Vacation', icon: 'heart' }]);
+      expect((await edit(goalId, { name: 'Holiday' })).statusCode).toBe(204);
+      expect(await listed()).toEqual([{ ...stored, name: 'Holiday', icon: 'heart' }]);
+      expect((await edit(goalId, { icon: null })).statusCode).toBe(204);
+      expect(await listed()).toEqual([{ ...stored, name: 'Holiday', icon: null }]);
+      expect((await edit(goalId, { starting: '0' })).statusCode).toBe(204);
+      expect(await listed()).toEqual([
+        { ...stored, name: 'Holiday', icon: null, startingEur: '0.00', balanceEur: '0.00' },
+      ]);
+    });
+
+    it('answers 204 when nothing changes', async () => {
+      const goalId = await storeGoal('Vacation');
+      expect((await edit(goalId, { name: 'Vacation', icon: null, starting: '0' })).statusCode).toBe(204);
+    });
+
+    it.each([...BAD_FIELDS, ['no field at all', {}]])('answers 400 for %s and changes nothing', async (_, wrong) => {
+      const goalId = await storeGoal('Vacation');
+      const before = await listed();
+      const res = await edit(goalId, wrong);
+      expect(res.statusCode).toBe(400);
+      expect(res.json().error).toBe('invalid_request');
+      expect(await listed()).toEqual(before);
+    });
+
+    it("answers 404 for an unknown, a deleted and another ledger's goal, and 400 for a malformed id", async () => {
+      const deleted = await storeGoal('Old', { deleted: true });
+      const theirs = await storeGoal('Theirs', { user: stranger });
+      for (const goalId of [999_999, deleted, theirs]) {
+        const res = await edit(goalId, { name: 'Mine' });
+        expect(res.statusCode).toBe(404);
+        expect(res.json()).toEqual({ error: 'not_found' });
+      }
+      const [rows] = await db.query<RowDataPacket[]>('SELECT name FROM savings_goals ORDER BY goal_id');
+      expect(rows.map((row) => row.name)).toEqual(['Old', 'Theirs']);
+      expect((await edit('abc', { name: 'Mine' })).statusCode).toBe(400);
+    });
+
+    it('answers 401 without a session and 404 to someone outside the ledger', async () => {
+      const goalId = await storeGoal('Vacation');
+      expect((await edit(goalId, { name: 'Mine' }, {})).statusCode).toBe(401);
+
+      const outside = await edit(goalId, { name: 'Mine' }, await authHeader(app, stranger, clock));
       expect(outside.statusCode).toBe(404);
       expect(outside.json()).toEqual({ error: 'ledger_not_found' });
     });

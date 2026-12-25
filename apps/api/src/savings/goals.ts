@@ -12,11 +12,27 @@ export interface SavingsGoalDto {
 }
 
 export interface SavingsGoalBalanceDto extends SavingsGoalDto {
-  /** The starting amount and every live entry, as a decimal string: over all time, or in a month's list to its end. */
+  /**
+   * The starting amount and every live entry, less every live expense paid from the goal: over all time, or in a month's
+   * list to its end. A decimal string, negative when more was spent than saved.
+   */
   balanceEur: string;
 }
 
 export const GoalParams = z.object({ goalId: z.coerce.number().int().positive() });
+
+/**
+ * SQL for the money moved in and out of goals, a row per live entry and per live expense, to join as `m` on `m.goal_id`.
+ * One under the other: joined side by side, each entry would count once per expense and the other way round.
+ */
+export const GOAL_MOVES = `(SELECT goal_id, entry_date AS moved_on, amount_eur AS added_eur, 0 AS used_eur
+                              FROM savings_entries WHERE deleted_at IS NULL
+                             UNION ALL
+                            SELECT savings_goal_id, expense_date, 0, amount_eur
+                              FROM expenses WHERE deleted_at IS NULL AND savings_goal_id IS NOT NULL)`;
+
+/** SQL for the balance of goal `g`, grouped by goal, over the joined GOAL_MOVES. */
+export const GOAL_BALANCE = 'g.starting_eur + COALESCE(SUM(m.added_eur - m.used_eur), 0)';
 
 export function toBalanceDto(row: RowDataPacket): SavingsGoalBalanceDto {
   return {
@@ -29,8 +45,8 @@ export function toBalanceDto(row: RowDataPacket): SavingsGoalBalanceDto {
 }
 
 /**
- * A live goal of this ledger with its balance over all time, counting every live entry whatever its date; null when
- * there's none. Given a transaction's connection, it reads under the ledger's lock.
+ * A live goal of this ledger with its balance over all time, counting what is dated after today too; null when there's
+ * none. Given a transaction's connection, it reads under the ledger's lock.
  */
 export async function loadGoal(
   db: Db | PoolConnection,
@@ -38,10 +54,8 @@ export async function loadGoal(
   goalId: number,
 ): Promise<SavingsGoalBalanceDto | null> {
   const [rows] = await db.query<RowDataPacket[]>(
-    `SELECT g.goal_id, g.name, g.icon, g.starting_eur,
-            g.starting_eur + COALESCE(SUM(s.amount_eur), 0) AS balance_eur
-       FROM savings_goals g
-       LEFT JOIN savings_entries s ON s.goal_id = g.goal_id AND s.deleted_at IS NULL
+    `SELECT g.goal_id, g.name, g.icon, g.starting_eur, ${GOAL_BALANCE} AS balance_eur
+       FROM savings_goals g LEFT JOIN ${GOAL_MOVES} m ON m.goal_id = g.goal_id
       WHERE g.goal_id = ? AND g.ledger_id = ? AND g.deleted_at IS NULL
       GROUP BY g.goal_id`,
     [goalId, ledgerId],

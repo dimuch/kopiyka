@@ -150,7 +150,7 @@ leave money in a deleted goal. Routes' tests are in savings.int.test.ts unless s
   - Change: the migration above.
   - Tests: the column's type, nullability and default, and its foreign key; with 023 unrecorded (what a crash after the `ALTER`
     leaves), a re-run ends the same; another run does nothing.
-- [ ] 2. Take expenses paid from savings off a goal's balance (132 lines)
+- [x] 2. Take expenses paid from savings off a goal's balance (132 lines)
   - Files: apps/api/src/savings/goals.ts, apps/api/src/savings/routes.ts, apps/api/test/savings.int.test.ts
   - Change: `GOAL_MOVES`, `GOAL_BALANCE`, both queries on them, `usedEur`.
   - Tests, with expenses stored as SQL (`storeExpense`):

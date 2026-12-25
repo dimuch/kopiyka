@@ -3,17 +3,28 @@
 A snapshot so work can pick up in any tool (Claude Code or Copilot) without the chat history.
 Update it when a brief ships, is planned or is dropped.
 
-Snapshot: 2026-12-10, `main` at v1.31.0 (`93cdbbe5`, after PR #217: brief 137 is done), deployed the same day.
+Snapshot: 2026-12-25, `main` at v1.33.0 (`d9837432`, after PR #223: brief 139 is done). Last deploy recorded here:
+v1.31.0, 2026-12-10.
 
 ## In progress
 
-### 139 · Savings goals (part 1 of 9, v1.33.0)
+### 139b–139i · Savings, the parts after goals
 
-Brief and plan: `docs/features/139-savings/`. Goals on their own tab, expenses paid from them, and savings in
-Statistics. Split at Gate A into 139 (API: goals) and 139b–139i, outlined in the plan's "Later parts"; each gets its
-own brief once the previous part merges.
+Brief: `docs/features/139-savings/brief.md`, for all nine parts. Outlines: `git show d9837432:docs/features/139-savings/plan.md`,
+under "Later parts"; each part gets its own brief once the previous one merges. In order: 139b add money and 139c
+change entries (API), 139d the Savings tab and 139e a goal's page (app), 139f and 139g paying from savings, 139h and
+139i Statistics. Next: 139b.
+
+139c settles one rule for a deleted goal: its outline refuses to bring back an entry whose goal is gone, while 139f's
+brings the goal back when an expense paid from it changes.
 
 ## Recently finished
+
+### 139 · Savings goals in the API (done: #223, v1.33.0)
+
+Brief and outcome: `docs/features/139-savings/`. Part 1 of 9: any member can list a ledger's savings goals with their
+balances for a month, and create, edit and delete them. Migration 022 adds `savings_goals` and `savings_entries`. The app
+doesn't show savings yet. Left: after the deploy, check that migration 022 was applied.
 
 ### 137 · Passkey sign-in (done: #213, #215, #216, #217, v1.31.0)
 

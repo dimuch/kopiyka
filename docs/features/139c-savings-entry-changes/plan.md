@@ -109,7 +109,7 @@ Line counts are added + removed, from the draft.
 - [x] 0. Bump version to 1.35.0
   - Files: package.json, apps/mobile/app.json
   - Change: set both to 1.35.0
-- [ ] 1. Move the savings entry routes into their own file (244 lines, all moved but the imports and wiring)
+- [x] 1. Move the savings entry routes into their own file (244 lines, all moved but the imports and wiring)
   - Files: apps/api/src/savings/goals.ts, apps/api/src/savings/entryRoutes.ts, apps/api/src/savings/routes.ts,
     apps/api/src/app.ts
   - Change: the table above; `app.ts` registers `savingsEntryRoutes` after `savingsRoutes`. No SQL, message or order changes.

@@ -3,26 +3,32 @@
 A snapshot so work can pick up in any tool (Claude Code or Copilot) without the chat history.
 Update it when a brief ships, is planned or is dropped.
 
-Snapshot: 2026-12-25, `main` at v1.36.0 (`8b21f067`, after PR #229: brief 139d is done). Last deploy:
+Snapshot: 2026-12-25, `main` at v1.37.0 (`ccb2a03d`, after PR #231: brief 139e is done). Last deploy:
 v1.32.2 (`748d4450`), 2026-12-25.
 
 ## In progress
 
-### 139e–139i · Savings, the parts still to come
+### 139f–139i · Savings, the parts still to come
 
 Brief: `docs/features/139-savings/brief.md`, for all nine parts. Outlines: `git show d9837432:docs/features/139-savings/plan.md`,
-under "Later parts"; each part gets its own brief once the previous one merges. In order: 139e a goal's
-page (app), 139f and 139g paying from savings, 139h and
-139i Statistics. Next: 139e. The whole feature is deployed once, after 139i.
+under "Later parts"; each part gets its own brief once the previous one merges. In order: 139f and 139g
+paying from savings, 139h and 139i Statistics. Next: 139f. The whole feature is deployed once, after 139i.
 
 For 139f: a deleted goal comes back when an expense paid from it returns money, as with a restored entry (139c). A goal
 can then be deleted at €0 with live entries, which can't be changed until it is back. If 139f needs `ENTRY_COLUMNS` and
-`toEntryDto` too, they move out of `savings/entryRoutes.ts` to a file without routes. The goal form finds its goal in the
-month's list, so it must treat a deleted one there as gone.
+`toEntryDto` too, they move out of `savings/entryRoutes.ts` to a file without routes.
 
-Left for the user: the iPhone checks in the test plans of #229 and the later app parts.
+For 139g: the total saved, Home's "Not set", the tab's rows and "No money added yet." on a goal's page have to take deleted
+goals and paid expenses into account.
+
+Left for the user: the iPhone checks in the test plans of #229, #231 and the later app parts.
 
 ## Recently finished
+
+### 139e · A goal's page, adding money, and Home's card (done: #231, v1.37.0)
+
+Brief and outcome: `docs/features/139e-savings-goal-page/`. Part 5 of 9: a goal's page with its entries by day, a form to add,
+edit and delete them with Undo, and a Savings card on Home, whose cards now scroll.
 
 ### 139d · The Savings tab and the goal form (done: #229, v1.36.0)
 

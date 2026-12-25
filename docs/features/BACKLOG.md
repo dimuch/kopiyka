@@ -7,7 +7,11 @@ Snapshot: 2026-12-10, `main` at v1.31.0 (`93cdbbe5`, after PR #217: brief 137 is
 
 ## In progress
 
-None.
+### 139 · Savings goals (part 1 of 9, v1.33.0)
+
+Brief and plan: `docs/features/139-savings/`. Goals on their own tab, expenses paid from them, and savings in
+Statistics. Split at Gate A into 139 (API: goals) and 139b–139i, outlined in the plan's "Later parts"; each gets its
+own brief once the previous part merges.
 
 ## Recently finished
 

@@ -44,11 +44,20 @@ export function toEntryDto(row: RowDataPacket): SavingsEntryDto {
   };
 }
 
-/** A live entry in a live goal of this ledger; null when there's none. */
-async function loadEntry(db: Db | PoolConnection, ledgerId: number, entryId: number): Promise<SavingsEntryDto | null> {
+/**
+ * An entry of this ledger: a live one in a live goal, or with `deleted` a soft-deleted one (for its restore), whatever
+ * became of its goal. Null when there's none.
+ */
+async function loadEntry(
+  db: Db | PoolConnection,
+  ledgerId: number,
+  entryId: number,
+  deleted = false,
+): Promise<SavingsEntryDto | null> {
   const [rows] = await db.query<RowDataPacket[]>(
     `SELECT ${ENTRY_COLUMNS} FROM savings_entries s JOIN savings_goals g ON g.goal_id = s.goal_id
-      WHERE s.entry_id = ? AND g.ledger_id = ? AND s.deleted_at IS NULL AND g.deleted_at IS NULL`,
+      WHERE s.entry_id = ? AND g.ledger_id = ?
+        AND ${deleted ? 's.deleted_at IS NOT NULL' : 's.deleted_at IS NULL AND g.deleted_at IS NULL'}`,
     [entryId, ledgerId],
   );
   return rows[0] ? toEntryDto(rows[0]) : null;
@@ -131,5 +140,26 @@ export async function savingsEntryRoutes(app: FastifyInstance, deps: AppDeps): P
     });
     if (refused) return reply.code(refused === 'not_found' ? 404 : 409).send({ error: refused });
     return reply.code(204).send();
+  });
+
+  // A goal deleted since comes back with its entry, at €0.00 too: in a deleted goal nobody could reach the entry again.
+  app.post('/api/ledgers/:id/savings/entries/:entryId/restore', guards, async (req, reply) => {
+    const { entryId } = EntryParams.parse(req.params);
+    const ledgerId = req.ledger!.ledgerId;
+    const restored = await withTransaction(db, async (conn) => {
+      await lockLedger(conn, ledgerId);
+      const entry = await loadEntry(conn, ledgerId, entryId, true);
+      if (!entry) return 'not_found';
+      if (monthEnded(monthOf(entry.entryDate), now())) return 'month_ended';
+      await conn.query(
+        `UPDATE savings_entries s JOIN savings_goals g ON g.goal_id = s.goal_id
+            SET s.deleted_at = NULL, g.deleted_at = NULL
+          WHERE s.entry_id = ?`,
+        [entryId],
+      );
+      return entry;
+    });
+    if (typeof restored === 'string') return reply.code(restored === 'not_found' ? 404 : 409).send({ error: restored });
+    return restored;
   });
 }

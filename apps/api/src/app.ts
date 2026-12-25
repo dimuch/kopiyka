@@ -18,6 +18,7 @@ import { ledgerRoutes } from './ledgers/routes.js';
 import { passkeySignInRoutes } from './passkeys/signInRoutes.js';
 import type { RateFetcher } from './rates/nbu.js';
 import { rateRoutes } from './rates/routes.js';
+import { savingsEntryRoutes } from './savings/entryRoutes.js';
 import { savingsRoutes } from './savings/routes.js';
 import { summaryRoutes } from './summary/routes.js';
 
@@ -93,6 +94,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await balanceRoutes(app, deps);
   await summaryRoutes(app, deps);
   await savingsRoutes(app, deps);
+  await savingsEntryRoutes(app, deps);
   await rateRoutes(app, deps);
   await expenseRoutes(app, deps);
   await apiTokenRoutes(app, deps);

@@ -5,7 +5,7 @@ import type { AppDeps } from '../app.js';
 import { monthEnded, monthOf, monthStart, previousMonthStart } from '../dates.js';
 import { withTransaction } from '../db.js';
 import { lockLedger } from '../ledgers/lock.js';
-import { AMOUNT_RE, centsToString, toCents } from '../money.js';
+import { centsToString, isPositiveAmount, toCents } from '../money.js';
 import { checkMonthOpen, MonthParams } from '../monthChecks.js';
 import { checkIncome, overIncomeError, type OverIncome } from './limit.js';
 
@@ -22,9 +22,7 @@ const IncomeParams = z.object({ incomeId: z.coerce.number().int().positive() });
 // 1–40 characters after trimming, like category names. Money crosses the wire as decimal strings.
 const IncomeBody = z.object({
   title: z.string().trim().min(1).max(40),
-  amount: z
-    .string()
-    .refine((amount) => AMOUNT_RE.test(amount) && toCents(amount) > 0n, 'expected an amount > 0, 2 decimals at most'),
+  amount: z.string().refine(isPositiveAmount, 'expected an amount > 0, 2 decimals at most'),
 });
 
 function toDto(row: RowDataPacket): IncomeItemDto {

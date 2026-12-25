@@ -159,7 +159,7 @@ Line counts (added + removed) come from the draft; those of slices 4–8 are div
   - Change: the side margin is `Math.min(space.xl, (width - tabs × 44) / 2)`, with `useWindowDimensions`. With six tabs, or
     the demo's four, it stays 20 at every width from 320pt. The design doc's "20pt in from each side" gets the exception.
   - Verify: the bar's box at 320, 375 and 390 is the same as before.
-- [ ] 8. Show savings goals on their own tab (≈ 190; over 150, because the screen alone is 134)
+- [x] 8. Show savings goals on their own tab (≈ 190; over 150, because the screen alone is 134)
   - Files: apps/mobile/src/app/(tabs)/savings.tsx, apps/mobile/src/tabs.ts, apps/mobile/src/components/Icon.tsx,
     apps/mobile/src/components/TabBar.tsx (the "6 of 6" comment), apps/mobile/src/demo/tabItems.ts (its comment),
     apps/mobile/scripts/buildCheck.mts, and the tests below

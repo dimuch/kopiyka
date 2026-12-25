@@ -3,7 +3,7 @@ import { readTabs, tabTitle, useTabItems } from '@/demo/tabItems';
 import { tabTitle as realTabTitle } from '@/tabs';
 
 describe('the demo’s tabs', () => {
-  it('lists four tabs with no Statistics or Settings, and no badge', () => {
+  it('lists four tabs with no Savings, Statistics or Settings, and no badge', () => {
     const { tabs } = useTabItems();
 
     expect(tabs.map((tab) => [tab.name, tab.title, tab.href, tab.label, tab.badge])).toEqual([

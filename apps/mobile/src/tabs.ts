@@ -1,13 +1,14 @@
 import type { IconName } from '@/components/Icon';
 import { readTabRoutes, type StackRoutes } from '@/tabRoutes';
 
-export type TabName = 'index' | 'budget' | 'income' | 'expenses' | 'statistics' | 'settings';
+export type TabName = 'index' | 'budget' | 'income' | 'expenses' | 'savings' | 'statistics' | 'settings';
 
 export const TABS: readonly { name: TabName; title: string; icon: IconName; href: string }[] = [
   { name: 'index', title: 'Home', icon: 'home', href: '/' },
   { name: 'income', title: 'Income', icon: 'income', href: '/income' },
   { name: 'budget', title: 'Budget', icon: 'budget', href: '/budget' },
   { name: 'expenses', title: 'Expenses', icon: 'expenses', href: '/expenses' },
+  { name: 'savings', title: 'Savings', icon: 'savings', href: '/savings' },
   { name: 'statistics', title: 'Statistics', icon: 'stats', href: '/statistics' },
   { name: 'settings', title: 'Settings', icon: 'settings', href: '/settings' },
 ];

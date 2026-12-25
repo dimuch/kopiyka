@@ -22,15 +22,23 @@ describe('useTabItems', () => {
     ['none', [], undefined, 'Settings'],
     ['one', [invite], 1, 'Settings, 1 invite'],
     ['two', [invite, invite], 2, 'Settings, 2 invites'],
-  ])('with invites %s, keeps the six tabs and puts the badge on Settings', (_case, invites, badge, label) => {
+  ])('with invites %s, keeps the seven tabs and puts the badge on Settings', (_case, invites, badge, label) => {
     withInvites(invites);
 
     const { tabs } = useTabItems();
 
-    expect(tabs.map((tab) => tab.name)).toEqual(['index', 'income', 'budget', 'expenses', 'statistics', 'settings']);
-    expect(tabs.slice(0, 5).map((tab) => tab.badge)).toEqual([undefined, undefined, undefined, undefined, undefined]);
+    expect(tabs.map((tab) => tab.name)).toEqual([
+      'index',
+      'income',
+      'budget',
+      'expenses',
+      'savings',
+      'statistics',
+      'settings',
+    ]);
+    expect(tabs.slice(0, 6).every((tab) => tab.badge === undefined)).toBe(true);
     expect(tabs[0]).toMatchObject({ title: 'Home', icon: 'home', href: '/', label: 'Home' });
-    expect(tabs[5]).toMatchObject({ badge, label });
+    expect(tabs[6]).toMatchObject({ badge, label });
   });
 
   it('runs the invites reload itself when a tab gains focus', () => {

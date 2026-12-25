@@ -42,8 +42,10 @@ export function moduleList(sources: readonly string[]): string[] {
 export const BANNED_IN_DEMO = [
   'src/app/_layout.tsx',
   'src/app/(tabs)/index.tsx',
+  'src/app/(tabs)/savings.tsx',
   'src/app/(tabs)/settings.tsx',
   'src/app/(tabs)/statistics.tsx',
+  'src/app/goal-form.tsx',
   'src/app/login.tsx',
   'src/app/members.tsx',
   'src/app/no-ledger.tsx',

@@ -70,7 +70,7 @@ export function TabBar({
               key={tab.name}
               href={tabHref(tab.href, params[tab.name])}
               pressOpacity={pressedOpacity}
-              // Same roles and names as the library bar: iOS reads "Settings, 1 invite, tab, 6 of 6". The aria props, not
+              // Same roles and names as the library bar: iOS reads "Settings, 1 invite, tab, 7 of 7". The aria props, not
               // accessibility*, because react-native-web only renders aria-label and aria-selected from these. The role
               // comes after PlatformPressable's own `link`, so it wins.
               role={Platform.select({ ios: 'button', default: 'tab' })}

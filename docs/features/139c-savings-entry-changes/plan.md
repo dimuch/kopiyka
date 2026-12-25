@@ -128,7 +128,7 @@ Line counts are added + removed, from the draft.
     - "waits for the deletion of its goal, and is then refused", with a €0.00 entry.
     - The five-reply test (nothing else moves) goes on through a deletion.
     - 401; non-member 404.
-- [ ] 3. Edit a savings entry (182 lines: 30 of code)
+- [x] 3. Edit a savings entry (182 lines: 30 of code)
   - Files: apps/api/src/savings/entryRoutes.ts, apps/api/test/savings.int.test.ts
   - Change: the `PUT` route. In the tests, the add's table of bad bodies becomes `BAD_ENTRIES`, used by both.
   - Over 150 lines because the route can't land without its refusals, lock and second lookup, and their tests.

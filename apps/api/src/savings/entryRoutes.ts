@@ -87,6 +87,36 @@ export async function savingsEntryRoutes(app: FastifyInstance, deps: AppDeps): P
     return reply.code(201).send(dto);
   });
 
+  // The whole entry, as for an expense: its price depends on the date, amount and currency together. The rate is fetched
+  // before the lock here too, so the entry is looked up again under it: it or its goal may be deleted by then.
+  app.put('/api/ledgers/:id/savings/entries/:entryId', guards, async (req, reply) => {
+    const { entryId } = EntryParams.parse(req.params);
+    const { entryDate, note, amount, currency } = EntryBody.parse(req.body);
+    const ledgerId = req.ledger!.ledgerId;
+    const current = await loadEntry(db, ledgerId, entryId);
+    if (!current) return reply.code(404).send({ error: 'not_found' });
+    // Both ends: an entry can neither change inside an ended month nor move into or out of one.
+    if (!checkMonthOpen(reply, now(), monthOf(current.entryDate), monthOf(entryDate))) return reply;
+    const priced = await priceAtDate(deps, req, reply, { date: entryDate, amount, currency }, 'savings entry');
+    if (!priced) return reply;
+
+    const { amountEur, amountUah, rate } = priced;
+    const found = await withTransaction(db, async (conn) => {
+      await lockLedger(conn, ledgerId);
+      if (!(await loadEntry(conn, ledgerId, entryId))) return false;
+      await conn.query(
+        `UPDATE savings_entries
+            SET entry_date = ?, note = ?, amount_eur = ?, amount_uah = ?, eur_uah_rate = ?, entered_currency = ?
+          WHERE entry_id = ?`,
+        [entryDate, note, amountEur, amountUah, rate, currency, entryId],
+      );
+      return true;
+    });
+    if (!found) return reply.code(404).send({ error: 'not_found' });
+    const dto: SavingsEntryDto = { entryId, entryDate, note, amountEur, amountUah, enteredCurrency: currency };
+    return dto;
+  });
+
   // Soft delete: the row stays, so it can be restored.
   app.delete('/api/ledgers/:id/savings/entries/:entryId', guards, async (req, reply) => {
     const { entryId } = EntryParams.parse(req.params);

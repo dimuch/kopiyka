@@ -113,7 +113,7 @@ Line counts (added + removed) come from the draft; those of slices 4–8 are div
 - [x] 0. Bump version to 1.36.0
   - Files: package.json, apps/mobile/app.json
   - Change: set both to 1.36.0
-- [ ] 1. Move the Expenses row into a shared component (≈ 185)
+- [x] 1. Move the Expenses row into a shared component (≈ 185)
   - Files: apps/mobile/src/components/TileRow.tsx, apps/mobile/src/app/(tabs)/expenses.tsx, apps/mobile/demo-modules.txt
   - Change: `TileRow` as above, with the row's styles and its "two sibling buttons" comment; Expenses passes the rest in.
     `demo-modules.txt` gains `src/components/TileRow.tsx`, the only new module that reaches the demo.

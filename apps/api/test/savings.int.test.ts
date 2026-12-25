@@ -178,8 +178,8 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
       const goal = { goalId: expect.any(Number), name: 'Vacation', icon: 'heart', startingEur: '500.50' };
       expect(res.json()).toEqual(goal);
 
-      const listed = await list('?month=2026-11', await authHeader(app, member, clock));
-      expect(listed.json()).toEqual({
+      const seenByMember = await list('?month=2026-11', await authHeader(app, member, clock));
+      expect(seenByMember.json()).toEqual({
         goals: [{ ...goal, goalId: res.json().goalId, balanceEur: '500.50', addedEur: '0.00' }],
       });
     });

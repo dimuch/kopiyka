@@ -211,3 +211,12 @@ Line counts are added + removed, from the draft.
 ## Deviations
 
 ## Consolidate
+
+CONSOLIDATE: reused 0 · extracted 0 · left 3 (the plan's own slices already share `ENTRY_COLUMNS`, `loadEntry` and
+`EntryBody`)
+
+- LEFT "lock, look the entry up, check its month" in the deletion and the restore: two copies of three lines, one of a live
+  entry and one of a deleted one. The edit's is different: it checks before the lock, and two dates.
+- LEFT the one line that turns a refusal into 404 or 409, in both of those and a goal's deletion: each has its own codes, and
+  a helper would be no shorter than the line.
+- LEFT the insert's and the update's column lists: different statements with different columns.

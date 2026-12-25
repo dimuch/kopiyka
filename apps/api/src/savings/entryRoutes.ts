@@ -97,7 +97,8 @@ export async function savingsEntryRoutes(app: FastifyInstance, deps: AppDeps): P
   });
 
   // The whole entry, as for an expense: its price depends on the date, amount and currency together. The rate is fetched
-  // before the lock here too, so the entry is looked up again under it: it or its goal may be deleted by then.
+  // before the lock here too, so the entry is looked up again under it: it or its goal may be deleted by then. Its month
+  // isn't: only midnight on the 1st could change that answer, as when an entry is added or an expense edited.
   app.put('/api/ledgers/:id/savings/entries/:entryId', guards, async (req, reply) => {
     const { entryId } = EntryParams.parse(req.params);
     const { entryDate, note, amount, currency } = EntryBody.parse(req.body);

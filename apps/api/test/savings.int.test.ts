@@ -46,6 +46,24 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
   const list = (query: string, headers: Record<string, string> = auth, ledgerId = owner.ledgerId) =>
     app.inject({ method: 'GET', url: `/api/ledgers/${ledgerId}/savings${query}`, headers });
 
+  const create = (payload: unknown, headers: Record<string, string> = auth) =>
+    app.inject({
+      method: 'POST',
+      url: `/api/ledgers/${owner.ledgerId}/savings/goals`,
+      headers,
+      payload: payload as Record<string, unknown>,
+    });
+
+  /** A goal's fields no route may take, by what is wrong with each. */
+  const BAD_FIELDS: Array<[string, Record<string, unknown>]> = [
+    ['a blank name', { name: '   ' }],
+    ['a name of 41 characters', { name: 'x'.repeat(41) }],
+    ['an unknown icon', { icon: 'not-an-icon' }],
+    ['a negative starting amount', { starting: '-1' }],
+    ['three decimals', { starting: '1.005' }],
+    ['a number for the starting amount', { starting: 5 }],
+  ];
+
   beforeAll(async () => {
     await resetSchema();
     db = createDb(TEST_DB_URL!);
@@ -134,6 +152,47 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
       expect((await list('?month=2026-11', {})).statusCode).toBe(401);
 
       const outside = await list('?month=2026-11', await authHeader(app, stranger, clock));
+      expect(outside.statusCode).toBe(404);
+      expect(outside.json()).toEqual({ error: 'ledger_not_found' });
+    });
+  });
+
+  describe('POST /api/ledgers/:id/savings/goals', () => {
+    it('creates a goal that another member then lists with its starting amount', async () => {
+      const res = await create({ name: '  Vacation ', icon: 'heart', starting: '500.5' });
+      expect(res.statusCode).toBe(201);
+      const goal = { goalId: expect.any(Number), name: 'Vacation', icon: 'heart', startingEur: '500.50' };
+      expect(res.json()).toEqual(goal);
+
+      const listed = await list('?month=2026-11', await authHeader(app, member, clock));
+      expect(listed.json()).toEqual({
+        goals: [{ ...goal, goalId: res.json().goalId, balanceEur: '500.50', addedEur: '0.00' }],
+      });
+    });
+
+    it('takes a goal without an icon that starts at €0', async () => {
+      const res = await create({ name: 'Cushion', icon: null, starting: '0' });
+      expect(res.statusCode).toBe(201);
+      expect(res.json()).toEqual({ goalId: expect.any(Number), name: 'Cushion', icon: null, startingEur: '0.00' });
+    });
+
+    it.each([
+      ...BAD_FIELDS,
+      ['no name', { name: undefined }],
+      ['no icon field', { icon: undefined }],
+      ['no starting amount', { starting: undefined }],
+    ])('answers 400 for %s and creates nothing', async (_, wrong) => {
+      const res = await create({ name: 'Vacation', icon: null, starting: '0', ...wrong });
+      expect(res.statusCode).toBe(400);
+      expect(res.json().error).toBe('invalid_request');
+      expect((await list('?month=2026-11')).json()).toEqual({ goals: [] });
+    });
+
+    it('answers 401 without a session and 404 to someone outside the ledger', async () => {
+      const body = { name: 'Vacation', icon: null, starting: '0' };
+      expect((await create(body, {})).statusCode).toBe(401);
+
+      const outside = await create(body, await authHeader(app, stranger, clock));
       expect(outside.statusCode).toBe(404);
       expect(outside.json()).toEqual({ error: 'ledger_not_found' });
     });

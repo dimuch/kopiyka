@@ -1,7 +1,10 @@
 import type { FastifyInstance } from 'fastify';
-import type { RowDataPacket } from 'mysql2/promise';
+import type { ResultSetHeader, RowDataPacket } from 'mysql2/promise';
+import { z } from 'zod';
 import type { AppDeps } from '../app.js';
+import { CATEGORY_ICONS } from '../categories/icons.js';
 import { monthStart, nextMonthStart } from '../dates.js';
+import { AMOUNT_RE, centsToString, toCents } from '../money.js';
 import { MonthParams } from '../monthChecks.js';
 
 export interface SavingsGoalDto {
@@ -20,6 +23,14 @@ export interface SavingsGoalMonthDto extends SavingsGoalDto {
   /** The month's own entries, without the starting amount. */
   addedEur: string;
 }
+
+const GoalBody = z.object({
+  // 1–40 characters after trimming, like category names.
+  name: z.string().trim().min(1).max(40),
+  icon: z.enum(CATEGORY_ICONS).nullable(),
+  // Money crosses the wire as decimal strings; most goals start at €0.
+  starting: z.string().regex(AMOUNT_RE, 'expected an amount ≥ 0, 2 decimals at most'),
+});
 
 function toMonthDto(row: RowDataPacket): SavingsGoalMonthDto {
   return {
@@ -53,5 +64,16 @@ export async function savingsRoutes(app: FastifyInstance, { db }: AppDeps): Prom
       [monthStart(month), nextMonthStart(month), req.ledger!.ledgerId],
     );
     return { goals: rows.map(toMonthDto) };
+  });
+
+  app.post('/api/ledgers/:id/savings/goals', guards, async (req, reply) => {
+    const { name, icon, starting } = GoalBody.parse(req.body);
+    const startingEur = centsToString(toCents(starting));
+    const [res] = await db.query<ResultSetHeader>(
+      'INSERT INTO savings_goals (ledger_id, name, icon, starting_eur) VALUES (?, ?, ?, ?)',
+      [req.ledger!.ledgerId, name, icon, startingEur],
+    );
+    const dto: SavingsGoalDto = { goalId: res.insertId, name, icon, startingEur };
+    return reply.code(201).send(dto);
   });
 }

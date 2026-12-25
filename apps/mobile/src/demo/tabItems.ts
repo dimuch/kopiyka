@@ -9,7 +9,7 @@ import { readTabRoutes } from '@/tabRoutes';
 
 export type { TabItem, TabName };
 
-/** The demo's four tabs: no Savings, Statistics or Settings, so nothing of theirs reaches its bundle. No badge, no invites. */
+/** The demo's four tabs: no Savings, Statistics or Settings, so nothing of theirs reaches its bundle. No badge. */
 const TABS: TabItem[] = [
   { name: 'index', title: 'Home', icon: 'home', href: '/', badge: undefined, label: 'Home' },
   { name: 'income', title: 'Income', icon: 'income', href: '/income', badge: undefined, label: 'Income' },

@@ -479,6 +479,7 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
       ['a negative amount', { amount: '-1' }],
       ['three decimals', { amount: '1.005' }],
       ['an amount that is no number', { amount: 'abc' }],
+      ['a number for the amount', { amount: 5 }],
       ['an unknown currency', { currency: 'USD' }],
       ['a date that does not exist', { entryDate: '2026-11-31' }],
       ['a note of 201 characters', { note: 'x'.repeat(201) }],

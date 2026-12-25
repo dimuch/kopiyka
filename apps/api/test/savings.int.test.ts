@@ -92,6 +92,18 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
   const removeEntry = (entryId: number | string, headers: Record<string, string> = auth) =>
     app.inject({ method: 'DELETE', url: `/api/ledgers/${owner.ledgerId}/savings/entries/${entryId}`, headers });
 
+  const editEntry = (
+    entryId: number | string,
+    wanted: Record<string, unknown> = {},
+    headers: Record<string, string> = auth,
+  ) =>
+    app.inject({
+      method: 'PUT',
+      url: `/api/ledgers/${owner.ledgerId}/savings/entries/${entryId}`,
+      headers,
+      payload: { ...ENTRY, ...wanted },
+    });
+
   /** Every stored entry, whole: a refused change leaves these as they were. */
   async function storedEntries(): Promise<RowDataPacket[]> {
     const [rows] = await db.query<RowDataPacket[]>('SELECT * FROM savings_entries ORDER BY entry_id');
@@ -133,6 +145,18 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
     ['a negative starting amount', { starting: '-1' }],
     ['three decimals', { starting: '1.005' }],
     ['a number for the starting amount', { starting: 5 }],
+  ];
+
+  /** An entry's fields neither adding nor editing may take, by what is wrong with each. */
+  const BAD_ENTRIES: Array<[string, Record<string, unknown>]> = [
+    ['an amount of 0', { amount: '0' }],
+    ['a negative amount', { amount: '-1' }],
+    ['three decimals', { amount: '1.005' }],
+    ['an amount that is no number', { amount: 'abc' }],
+    ['a number for the amount', { amount: 5 }],
+    ['an unknown currency', { currency: 'USD' }],
+    ['a date that does not exist', { entryDate: '2026-11-31' }],
+    ['a note of 201 characters', { note: 'x'.repeat(201) }],
   ];
 
   beforeAll(async () => {
@@ -508,16 +532,7 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
       expect((await add(goalId, { entryDate: '2026-11-22' })).statusCode).toBe(201);
     });
 
-    it.each([
-      ['an amount of 0', { amount: '0' }],
-      ['a negative amount', { amount: '-1' }],
-      ['three decimals', { amount: '1.005' }],
-      ['an amount that is no number', { amount: 'abc' }],
-      ['a number for the amount', { amount: 5 }],
-      ['an unknown currency', { currency: 'USD' }],
-      ['a date that does not exist', { entryDate: '2026-11-31' }],
-      ['a note of 201 characters', { note: 'x'.repeat(201) }],
-    ])('answers 400 for %s and saves nothing', async (_, wrong) => {
+    it.each(BAD_ENTRIES)('answers 400 for %s and saves nothing', async (_, wrong) => {
       const res = await add(await storeGoal('Vacation'), wrong);
       expect(res.statusCode).toBe(400);
       expect(res.json().error).toBe('invalid_request');
@@ -602,6 +617,8 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
       const added = await add(await storeGoal('Vacation'), { amount: '100' });
       expect(added.statusCode).toBe(201);
       expect(await figures()).toEqual(before);
+      expect((await editEntry(added.json().entryId, { amount: '60' })).statusCode).toBe(200);
+      expect(await figures()).toEqual(before);
       expect((await removeEntry(added.json().entryId)).statusCode).toBe(204);
       expect(await figures()).toEqual(before);
     });
@@ -613,6 +630,129 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
       const outside = await add(goalId, {}, await authHeader(app, stranger, clock));
       expect([outside.statusCode, outside.json()]).toEqual([404, { error: 'ledger_not_found' }]);
       expect(await entryCount()).toBe(0);
+    });
+  });
+
+  describe('PUT /api/ledgers/:id/savings/entries/:entryId', () => {
+    it("lets a member lower the owner's €100 to €60, which stays the owner's and in its goal", async () => {
+      const goalId = await storeGoal('Vacation');
+      const entryId = await storeEntry(goalId, '2026-11-02', '100.00');
+      await storeEntry(goalId, '2026-11-03', '7.00');
+
+      const wanted = { entryDate: '2026-11-02', amount: '60', note: ' less ' };
+      const res = await editEntry(entryId, wanted, await authHeader(app, member, clock));
+      expect(res.statusCode).toBe(200);
+      const edited = {
+        entryId,
+        entryDate: '2026-11-02',
+        note: 'less',
+        amountEur: '60.00',
+        amountUah: '3028.98',
+        enteredCurrency: 'EUR',
+      };
+      expect(res.json()).toEqual(edited);
+      expect(await listed()).toMatchObject([{ balanceEur: '67.00', addedEur: '67.00' }]);
+      const goal = (await read(goalId)).json();
+      expect([goal.balanceEur, goal.entries[1]]).toEqual(['67.00', edited]);
+      expect((await storedEntries())[0]).toMatchObject({ goal_id: goalId, created_by: owner.userId });
+
+      const again = await editEntry(entryId, wanted);
+      expect([again.statusCode, again.json()]).toEqual([200, edited]);
+      const { note: _, ...withoutNote } = wanted;
+      expect((await editEntry(entryId, withoutNote)).json()).toEqual({ ...edited, note: '' });
+    });
+
+    it("moves an entry to its new date's month, at that date's rate", async () => {
+      fetchRate = async (date) => (date === '2026-11-20' ? 50.6 : 40);
+      const entryId = await storeEntry(await storeGoal('Vacation'), '2026-12-01', '100.00');
+      const res = await editEntry(entryId, { entryDate: '2026-11-20', amount: '1000', currency: 'UAH' });
+      expect(res.json()).toMatchObject({ amountEur: '19.76', amountUah: '1000.00', enteredCurrency: 'UAH' });
+      expect(await listed()).toMatchObject([{ balanceEur: '19.76', addedEur: '19.76' }]);
+      expect((await list('?month=2026-12')).json().goals).toMatchObject([{ balanceEur: '19.76', addedEur: '0.00' }]);
+      expect((await storedEntries())[0]!.eur_uah_rate).toBe('50.6000');
+    });
+
+    it('refuses an ended month on either side, a date after tomorrow and a missing rate', async () => {
+      fetchRate = async () => {
+        throw new Error('NBU is down');
+      };
+      const goalId = await storeGoal('Vacation');
+      const october = await storeEntry(goalId, '2026-10-31', '5.00');
+      const november = await storeEntry(goalId, '2026-11-02', '5.00');
+      const before = await storedEntries();
+      const refusals: Array<[number, string, number, string]> = [
+        [october, '2026-10-30', 409, 'month_ended'],
+        [october, '2026-11-02', 409, 'month_ended'],
+        [november, '2026-10-31', 409, 'month_ended'],
+        [november, '2026-11-23', 400, 'date_in_future'],
+        [november, '2026-11-22', 503, 'rate_unavailable'],
+      ];
+      for (const [entryId, entryDate, status, error] of refusals) {
+        const res = await editEntry(entryId, { entryDate });
+        expect([entryDate, res.statusCode, res.json()]).toEqual([entryDate, status, { error }]);
+      }
+      expect(await storedEntries()).toEqual(before);
+    });
+
+    it.each([
+      ...BAD_ENTRIES,
+      // The whole entry is sent: a field left out isn't kept as it was.
+      ['no amount', { amount: undefined }],
+      ['no date', { entryDate: undefined }],
+    ])('answers 400 for %s and changes nothing', async (_, wrong) => {
+      const entryId = await storeEntry(await storeGoal('Vacation'), '2026-11-02', '100.00');
+      const before = await storedEntries();
+      const res = await editEntry(entryId, wrong);
+      expect(res.statusCode).toBe(400);
+      expect(res.json().error).toBe('invalid_request');
+      expect(await storedEntries()).toEqual(before);
+    });
+
+    it("answers 404 for an unknown, a deleted, a deleted goal's and another ledger's entry, asking for no rate", async () => {
+      fetchRate = async () => {
+        throw new Error('no rate should be asked for');
+      };
+      const deleted = await storeEntry(await storeGoal('Vacation'), '2026-10-01', '5.00', true);
+      const orphan = await storeEntry(await storeGoal('Old', { deleted: true }), '2026-10-01', '0.00');
+      const theirs = await storeEntry(await storeGoal('Theirs', { user: stranger }), '2026-10-01', '5.00');
+      const before = await storedEntries();
+      for (const entryId of [999_999, deleted, orphan, theirs]) {
+        const res = await editEntry(entryId);
+        expect([res.statusCode, res.json()]).toEqual([404, { error: 'not_found' }]);
+      }
+      expect(await storedEntries()).toEqual(before);
+      expect((await editEntry('abc')).statusCode).toBe(400);
+    });
+
+    it('answers 404 when the entry is deleted while its rate is being fetched', async () => {
+      const entryId = await storeEntry(await storeGoal('Vacation'), '2026-11-02', '100.00');
+      fetchRate = async () => {
+        expect((await removeEntry(entryId)).statusCode).toBe(204);
+        return 50.483;
+      };
+      const res = await editEntry(entryId);
+      expect([res.statusCode, res.json()]).toEqual([404, { error: 'not_found' }]);
+      expect(await storedEntries()).toMatchObject([{ amount_eur: '100.00', deleted_at: clock }]);
+    });
+
+    it('waits for the deletion of its goal, and is then refused', async () => {
+      // Worth €0.00, so the goal could be deleted with it, and the edit would leave €5 in it.
+      const goalId = await storeGoal('Vacation');
+      const entryId = await storeEntry(goalId, '2026-11-02', '0.00');
+      const before = await storedEntries();
+      const res = await whileGoalIsDeleted(goalId, () => editEntry(entryId));
+      expect([res.statusCode, res.json()]).toEqual([404, { error: 'not_found' }]);
+      expect(await storedEntries()).toEqual(before);
+    });
+
+    it('answers 401 without a session and 404 to someone outside the ledger', async () => {
+      const entryId = await storeEntry(await storeGoal('Vacation'), '2026-11-02', '100.00');
+      const before = await storedEntries();
+      expect((await editEntry(entryId, {}, {})).statusCode).toBe(401);
+
+      const outside = await editEntry(entryId, {}, await authHeader(app, stranger, clock));
+      expect([outside.statusCode, outside.json()]).toEqual([404, { error: 'ledger_not_found' }]);
+      expect(await storedEntries()).toEqual(before);
     });
   });
 

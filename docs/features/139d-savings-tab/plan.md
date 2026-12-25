@@ -154,7 +154,7 @@ Line counts (added + removed) come from the draft; those of slices 4–8 are div
   - Tests: goalForm.test.ts → each code's text, and `null` for any other code and for none. Verify: `/goal-form?goalId=4`
     edits; `?goalId=` says the link isn't valid; an unknown id says the goal isn't there; deleting a goal with money is
     refused in words, and Save still works after it. Save on an untouched goal closes with no request sent.
-- [ ] 7. Fit the tab bar to more tabs on a narrow screen (≈ 15)
+- [x] 7. Fit the tab bar to more tabs on a narrow screen (≈ 15)
   - Files: apps/mobile/src/components/TabBar.tsx, docs/design/design-system.md
   - Change: the side margin is `Math.min(space.xl, (width - tabs × 44) / 2)`, with `useWindowDimensions`. With six tabs, or
     the demo's four, it stays 20 at every width from 320pt. The design doc's "20pt in from each side" gets the exception.

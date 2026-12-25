@@ -169,7 +169,7 @@ Line counts are from the draft. The test file grows slice by slice.
   - Tests: a member edits the owner's goal and its balance follows the new starting amount; a
     name alone leaves the icon and starting amount; saving unchanged values is 204; the same bad bodies and `{}` 400;
     unknown, deleted and other ledger's goal 404 `not_found`; malformed id 400; 401; non-member 404.
-- [ ] 5. Delete a savings goal that holds no money (≈ 70 lines)
+- [x] 5. Delete a savings goal that holds no money (≈ 70 lines)
   - Files: apps/api/src/savings/routes.ts, apps/api/test/savings.int.test.ts
   - Change: `DELETE /savings/goals/:goalId`, the balance check and the soft delete under the ledger lock.
   - Tests: 409 `goal_not_empty` with a starting amount, and again with only a future entry; 204 at €0, then gone from

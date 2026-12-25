@@ -3,22 +3,27 @@
 A snapshot so work can pick up in any tool (Claude Code or Copilot) without the chat history.
 Update it when a brief ships, is planned or is dropped.
 
-Snapshot: 2026-12-25, `main` at v1.33.0 (`d9837432`, after PR #223: brief 139 is done). Last deploy recorded here:
+Snapshot: 2026-12-25, `main` at v1.34.0 (`239b6571`, after PR #225: brief 139b is done). Last deploy recorded here:
 v1.31.0, 2026-12-10.
 
 ## In progress
 
-### 139b–139i · Savings, the parts after goals
+### 139c–139i · Savings, the parts still to come
 
 Brief: `docs/features/139-savings/brief.md`, for all nine parts. Outlines: `git show d9837432:docs/features/139-savings/plan.md`,
-under "Later parts"; each part gets its own brief once the previous one merges. In order: 139b add money and 139c
-change entries (API), 139d the Savings tab and 139e a goal's page (app), 139f and 139g paying from savings, 139h and
-139i Statistics. Next: 139b.
+under "Later parts"; each part gets its own brief once the previous one merges. In order: 139c change entries
+(API), 139d the Savings tab and 139e a goal's page (app), 139f and 139g paying from savings, 139h and
+139i Statistics. Next: 139c.
 
 139c settles one rule for a deleted goal: its outline refuses to bring back an entry whose goal is gone, while 139f's
 brings the goal back when an expense paid from it changes.
 
 ## Recently finished
+
+### 139b · Add money to a savings goal in the API (done: #225, v1.34.0)
+
+Brief and outcome: `docs/features/139b-savings-entries/`. Part 2 of 9: any member can add money to a goal in EUR or UAH,
+priced like an expense, and read a goal with its all-time balance and entries. No migration.
 
 ### 139 · Savings goals in the API (done: #223, v1.33.0)
 
@@ -271,6 +276,7 @@ Each row's outcome is in its brief's folder, `docs/features/<brief>-<slug>/outco
 - Settings still shows "Coming soon." from `PlaceholderPage` above the real settings (052).
 - Conventions §3 could state: from 2026-11, a write that raises a month's planned total or lowers its income checks
   `checkIncome` under `lockLedger`; and list income among what an ended month refuses (058, 060).
+- Conventions §3's list of what an ended month locks could name savings entries, beside income (139b).
 - Fold `incomeCents`, `sumCents` and `plannedCents` in `data/monthSummary.ts` into one helper (059, 061).
 - Connector: support CIMD (`client_id_metadata_document_supported`) with an allowlist of client hosts, once Claude or
   the spec drops DCR (063).

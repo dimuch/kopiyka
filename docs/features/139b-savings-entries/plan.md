@@ -132,7 +132,7 @@ Line counts are added + removed, from the draft.
   - Change: `isPositiveAmount`, used by both schemas with their messages unchanged.
   - Tests: money.test.ts → `'0.01'`, `'12.5'`, `'99999999.99'` pass; `'0'`, `'0.00'`, `'-1'`, `'1.234'`, `'abc'`, `''`
     don't. Expense and income tests unmodified.
-- [ ] 3. Read a savings goal with its entries (144 lines)
+- [x] 3. Read a savings goal with its entries (144 lines)
   - Files: apps/api/src/savings/routes.ts, apps/api/test/savings.int.test.ts
   - Change: `loadGoal`, taken from the deletion, which now calls it; `GET /savings/goals/:goalId`; `toBalanceDto` replaces
     `toMonthDto`, and the list adds `addedEur` to it.

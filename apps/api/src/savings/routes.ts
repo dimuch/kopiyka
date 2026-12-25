@@ -1,12 +1,12 @@
 import type { FastifyInstance } from 'fastify';
-import type { ResultSetHeader, RowDataPacket } from 'mysql2/promise';
+import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import { z } from 'zod';
 import type { AppDeps } from '../app.js';
 import { CATEGORY_ICONS } from '../categories/icons.js';
 import { monthStart, nextMonthStart } from '../dates.js';
-import { withTransaction } from '../db.js';
+import { type Db, withTransaction } from '../db.js';
 import { lockLedger } from '../ledgers/lock.js';
-import { AMOUNT_RE, centsToString, toCents } from '../money.js';
+import { AMOUNT_RE, centsToString, type Currency, toCents } from '../money.js';
 import { MonthParams } from '../monthChecks.js';
 
 export interface SavingsGoalDto {
@@ -18,12 +18,26 @@ export interface SavingsGoalDto {
   startingEur: string;
 }
 
-/** A goal's figures for one month, as decimal strings. */
-export interface SavingsGoalMonthDto extends SavingsGoalDto {
-  /** The starting amount and every entry up to the month's last day. */
+export interface SavingsGoalBalanceDto extends SavingsGoalDto {
+  /** The starting amount and every live entry, as a decimal string: over all time, or in a month's list to its end. */
   balanceEur: string;
-  /** The month's own entries, without the starting amount. */
+}
+
+/** A goal's figures for one month. */
+export interface SavingsGoalMonthDto extends SavingsGoalBalanceDto {
+  /** The month's own entries, without the starting amount: a decimal string. */
   addedEur: string;
+}
+
+/** Money added to a goal (brief 139b), at the NBU rate of its date. */
+export interface SavingsEntryDto {
+  entryId: number;
+  entryDate: string;
+  note: string;
+  /** Decimal strings, exactly as stored. */
+  amountEur: string;
+  amountUah: string;
+  enteredCurrency: Currency;
 }
 
 const GoalParams = z.object({ goalId: z.coerce.number().int().positive() });
@@ -41,15 +55,46 @@ const GoalEditBody = GoalBody.partial().refine(
   'expected a name, an icon or a starting amount',
 );
 
-function toMonthDto(row: RowDataPacket): SavingsGoalMonthDto {
+function toBalanceDto(row: RowDataPacket): SavingsGoalBalanceDto {
   return {
     goalId: row.goal_id,
     name: row.name,
     icon: row.icon,
     startingEur: row.starting_eur,
     balanceEur: row.balance_eur,
-    addedEur: row.added_eur,
   };
+}
+
+function toEntryDto(row: RowDataPacket): SavingsEntryDto {
+  return {
+    entryId: Number(row.entry_id),
+    entryDate: row.entry_date,
+    note: row.note,
+    amountEur: row.amount_eur,
+    amountUah: row.amount_uah,
+    enteredCurrency: row.entered_currency,
+  };
+}
+
+/**
+ * A live goal of this ledger with its balance over all time, counting every live entry whatever its date; null when
+ * there's none. Given a transaction's connection, it reads under the ledger's lock.
+ */
+async function loadGoal(
+  db: Db | PoolConnection,
+  ledgerId: number,
+  goalId: number,
+): Promise<SavingsGoalBalanceDto | null> {
+  const [rows] = await db.query<RowDataPacket[]>(
+    `SELECT g.goal_id, g.name, g.icon, g.starting_eur,
+            g.starting_eur + COALESCE(SUM(s.amount_eur), 0) AS balance_eur
+       FROM savings_goals g
+       LEFT JOIN savings_entries s ON s.goal_id = g.goal_id AND s.deleted_at IS NULL
+      WHERE g.goal_id = ? AND g.ledger_id = ? AND g.deleted_at IS NULL
+      GROUP BY g.goal_id`,
+    [goalId, ledgerId],
+  );
+  return rows[0] ? toBalanceDto(rows[0]) : null;
 }
 
 /**
@@ -72,7 +117,8 @@ export async function savingsRoutes(app: FastifyInstance, { db, now }: AppDeps):
         ORDER BY g.goal_id`,
       [monthStart(month), nextMonthStart(month), req.ledger!.ledgerId],
     );
-    return { goals: rows.map(toMonthDto) };
+    const goals: SavingsGoalMonthDto[] = rows.map((row) => ({ ...toBalanceDto(row), addedEur: row.added_eur }));
+    return { goals };
   });
 
   app.post('/api/ledgers/:id/savings/goals', guards, async (req, reply) => {
@@ -84,6 +130,20 @@ export async function savingsRoutes(app: FastifyInstance, { db, now }: AppDeps):
     );
     const dto: SavingsGoalDto = { goalId: res.insertId, name, icon, startingEur };
     return reply.code(201).send(dto);
+  });
+
+  app.get('/api/ledgers/:id/savings/goals/:goalId', guards, async (req, reply) => {
+    const { goalId } = GoalParams.parse(req.params);
+    const goal = await loadGoal(db, req.ledger!.ledgerId, goalId);
+    if (!goal) return reply.code(404).send({ error: 'not_found' });
+    const [rows] = await db.query<RowDataPacket[]>(
+      `SELECT entry_id, entry_date, note, amount_eur, amount_uah, entered_currency
+         FROM savings_entries
+        WHERE goal_id = ? AND deleted_at IS NULL
+        ORDER BY entry_date DESC, entry_id DESC`,
+      [goalId],
+    );
+    return { ...goal, entries: rows.map(toEntryDto) };
   });
 
   // Under the ledger's lock, so a starting amount can't land between a deletion's balance check and its write.
@@ -106,23 +166,15 @@ export async function savingsRoutes(app: FastifyInstance, { db, now }: AppDeps):
     return found ? reply.code(204).send() : reply.code(404).send({ error: 'not_found' });
   });
 
-  // Only at €0, counting every live entry whatever its date. The row and its entries stay, for past figures.
+  // Only at €0. The row and its entries stay, for past figures.
   app.delete('/api/ledgers/:id/savings/goals/:goalId', guards, async (req, reply) => {
     const { goalId } = GoalParams.parse(req.params);
     const ledgerId = req.ledger!.ledgerId;
     const refused = await withTransaction(db, async (conn) => {
       await lockLedger(conn, ledgerId);
-      const [rows] = await conn.query<RowDataPacket[]>(
-        `SELECT g.starting_eur + COALESCE(SUM(s.amount_eur), 0) AS balance_eur
-           FROM savings_goals g
-           LEFT JOIN savings_entries s ON s.goal_id = g.goal_id AND s.deleted_at IS NULL
-          WHERE g.goal_id = ? AND g.ledger_id = ? AND g.deleted_at IS NULL
-          GROUP BY g.goal_id`,
-        [goalId, ledgerId],
-      );
-      const goal = rows[0];
+      const goal = await loadGoal(conn, ledgerId, goalId);
       if (!goal) return 'not_found';
-      if (toCents(goal.balance_eur) !== 0n) return 'goal_not_empty';
+      if (toCents(goal.balanceEur) !== 0n) return 'goal_not_empty';
       await conn.query('UPDATE savings_goals SET deleted_at = ? WHERE goal_id = ?', [now(), goalId]);
       return null;
     });

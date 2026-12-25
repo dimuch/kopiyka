@@ -119,7 +119,7 @@ merge, check that `git show origin/main:package.json` is still below it.
 
 Line counts (added + removed) are the draft's, divided between slices by hand.
 
-- [ ] 0. Bump version to 1.37.0
+- [x] 0. Bump version to 1.37.0
   - Files: package.json, apps/mobile/app.json
   - Change: set both to 1.37.0
 - [ ] 1. Load a savings goal with its entries, and open its form on it (≈ 125)

@@ -106,7 +106,7 @@ shows a goal whose `deleted_at` is cleared, so rollback is safe.
 
 Line counts are added + removed, from the draft.
 
-- [ ] 0. Bump version to 1.35.0
+- [x] 0. Bump version to 1.35.0
   - Files: package.json, apps/mobile/app.json
   - Change: set both to 1.35.0
 - [ ] 1. Move the savings entry routes into their own file (244 lines, all moved but the imports and wiring)

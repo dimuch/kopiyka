@@ -194,7 +194,7 @@ leave money in a deleted goal. Routes' tests are in savings.int.test.ts unless s
   - Tests: €300 in "car" from a goal with €500: the category says 300.00, the goal 200.00 with 500.00 added and 300.00 used,
     December 200.00 with nothing used; €200.01 more is saved and leaves `'-0.01'`. Slice 5's refusal and rate-fetch tests also send `POST`; a
     new expense waits for its goal's deletion and is then refused. expenses.repeat.int.test.ts passes unmodified.
-- [ ] 7. List deleted goals in the months they held or moved money (57 lines)
+- [x] 7. List deleted goals in the months they held or moved money (57 lines)
   - Files: apps/api/src/savings/routes.ts, apps/api/test/savings.int.test.ts
   - Change: `deletedGoals`.
   - Tests: €300 added in August and used in October: nothing in July, listed August to October with each month's figures, nothing

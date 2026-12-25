@@ -2,7 +2,7 @@ import type { SavingsGoal } from '@/api/types';
 import { normalizeName } from '@/data/categoryName';
 import { normalizePlanned } from '@/format';
 
-/** A savings goal's fields as the API takes them: `starting` in EUR ('12.50', ≥ 0), and an icon key or null for the letter. */
+/** A goal's fields as the API takes them: `starting` in EUR ('12.50', ≥ 0), and an icon key or null for the letter. */
 export interface GoalFields {
   name: string;
   starting: string;

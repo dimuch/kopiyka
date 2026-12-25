@@ -170,7 +170,7 @@ leave money in a deleted goal. Routes' tests are in savings.int.test.ts unless s
   - Change: `setDeleted` runs in a transaction: lock, the same `UPDATE`, `restoreGoalsWithMoney`.
   - Tests: both directions, with another ledger's deleted goal left alone; "waits for the deletion of its goal, and then brings
     it back". expenses.int.test.ts passes unmodified.
-- [ ] 5. Edit the savings goal an expense is paid from (202 lines: 95 of code)
+- [x] 5. Edit the savings goal an expense is paid from (202 lines: 95 of code)
   - Files: apps/api/src/expenses/routes.ts, apps/api/test/savings.int.test.ts, apps/api/test/apiTokens.auth.int.test.ts,
     apps/mcp/test/tools.test.ts
   - Change: `savingsGoalId` in the DTO and the body; `canPayFrom`; `PUT` in a transaction with its second read.

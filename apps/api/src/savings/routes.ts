@@ -3,10 +3,11 @@ import type { ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import { z } from 'zod';
 import type { AppDeps } from '../app.js';
 import { CATEGORY_ICONS } from '../categories/icons.js';
+import { ROW_NAME } from '../categories/monthLists.js';
 import { monthStart, nextMonthStart } from '../dates.js';
 import { withTransaction } from '../db.js';
 import { lockLedger } from '../ledgers/lock.js';
-import { AMOUNT_RE, centsToString, toCents } from '../money.js';
+import { AMOUNT_RE, centsToString, type Currency, toCents } from '../money.js';
 import { MonthParams } from '../monthChecks.js';
 import { ENTRY_COLUMNS, toEntryDto } from './entryRoutes.js';
 import {
@@ -25,6 +26,32 @@ export interface SavingsGoalMonthDto extends SavingsGoalBalanceDto {
   addedEur: string;
   /** The month's own expenses paid from the goal: a decimal string >= 0. */
   usedEur: string;
+}
+
+/** An expense paid from a goal, as the goal's page lists it. */
+export interface GoalExpenseDto {
+  expenseId: number;
+  expenseDate: string;
+  name: string;
+  categoryId: number;
+  /** The category's name in the expense's month (brief 037). */
+  categoryName: string;
+  amountEur: string;
+  amountUah: string;
+  enteredCurrency: Currency;
+}
+
+function toGoalExpenseDto(row: RowDataPacket): GoalExpenseDto {
+  return {
+    expenseId: Number(row.expense_id),
+    expenseDate: row.expense_date,
+    name: row.name,
+    categoryId: row.category_id,
+    categoryName: row.category_name,
+    amountEur: row.amount_eur,
+    amountUah: row.amount_uah,
+    enteredCurrency: row.entered_currency,
+  };
 }
 
 const GoalBody = z.object({
@@ -92,7 +119,18 @@ export async function savingsRoutes(app: FastifyInstance, { db, now }: AppDeps):
         ORDER BY entry_date DESC, entry_id DESC`,
       [goalId],
     );
-    return { ...goal, entries: rows.map(toEntryDto) };
+    const [expenses] = await db.query<RowDataPacket[]>(
+      `SELECT e.expense_id, e.expense_date, e.name, e.category_id, ${ROW_NAME} AS category_name,
+              e.amount_eur, e.amount_uah, e.entered_currency
+         FROM expenses e
+         JOIN categories c ON c.category_id = e.category_id
+         LEFT JOIN category_months m ON m.category_id = e.category_id
+                                    AND m.list_month = DATE_FORMAT(e.expense_date, '%Y-%m-01')
+        WHERE e.savings_goal_id = ? AND e.deleted_at IS NULL
+        ORDER BY e.expense_date DESC, e.created_at DESC, e.expense_id DESC`,
+      [goalId],
+    );
+    return { ...goal, entries: rows.map(toEntryDto), expenses: expenses.map(toGoalExpenseDto) };
   });
 
   // Under the ledger's lock, so a starting amount can't land between a deletion's balance check and its write.

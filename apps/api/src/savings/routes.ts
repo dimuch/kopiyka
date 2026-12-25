@@ -9,12 +9,22 @@ import { lockLedger } from '../ledgers/lock.js';
 import { AMOUNT_RE, centsToString, toCents } from '../money.js';
 import { MonthParams } from '../monthChecks.js';
 import { ENTRY_COLUMNS, toEntryDto } from './entryRoutes.js';
-import { GoalParams, loadGoal, type SavingsGoalBalanceDto, type SavingsGoalDto, toBalanceDto } from './goals.js';
+import {
+  GOAL_BALANCE,
+  GOAL_MOVES,
+  GoalParams,
+  loadGoal,
+  type SavingsGoalBalanceDto,
+  type SavingsGoalDto,
+  toBalanceDto,
+} from './goals.js';
 
 /** A goal's figures for one month. */
 export interface SavingsGoalMonthDto extends SavingsGoalBalanceDto {
   /** The month's own entries, without the starting amount: a decimal string. */
   addedEur: string;
+  /** The month's own expenses paid from the goal: a decimal string >= 0. */
+  usedEur: string;
 }
 
 const GoalBody = z.object({
@@ -40,18 +50,22 @@ export async function savingsRoutes(app: FastifyInstance, { db, now }: AppDeps):
 
   app.get('/api/ledgers/:id/savings', guards, async (req) => {
     const { month } = MonthParams.parse(req.query);
+    const first = monthStart(month);
     const [rows] = await db.query<RowDataPacket[]>(
-      `SELECT g.goal_id, g.name, g.icon, g.starting_eur,
-              g.starting_eur + COALESCE(SUM(s.amount_eur), 0) AS balance_eur,
-              COALESCE(SUM(CASE WHEN s.entry_date >= ? THEN s.amount_eur END), 0) AS added_eur
-         FROM savings_goals g
-         LEFT JOIN savings_entries s ON s.goal_id = g.goal_id AND s.deleted_at IS NULL AND s.entry_date < ?
+      `SELECT g.goal_id, g.name, g.icon, g.starting_eur, ${GOAL_BALANCE} AS balance_eur,
+              COALESCE(SUM(CASE WHEN m.moved_on >= ? THEN m.added_eur END), 0) AS added_eur,
+              COALESCE(SUM(CASE WHEN m.moved_on >= ? THEN m.used_eur END), 0) AS used_eur
+         FROM savings_goals g LEFT JOIN ${GOAL_MOVES} m ON m.goal_id = g.goal_id AND m.moved_on < ?
         WHERE g.ledger_id = ? AND g.deleted_at IS NULL
         GROUP BY g.goal_id
         ORDER BY g.goal_id`,
-      [monthStart(month), nextMonthStart(month), req.ledger!.ledgerId],
+      [first, first, nextMonthStart(month), req.ledger!.ledgerId],
     );
-    const goals: SavingsGoalMonthDto[] = rows.map((row) => ({ ...toBalanceDto(row), addedEur: row.added_eur }));
+    const goals: SavingsGoalMonthDto[] = rows.map((row) => ({
+      ...toBalanceDto(row),
+      addedEur: row.added_eur,
+      usedEur: row.used_eur,
+    }));
     return { goals };
   });
 
@@ -99,7 +113,7 @@ export async function savingsRoutes(app: FastifyInstance, { db, now }: AppDeps):
     return found ? reply.code(204).send() : reply.code(404).send({ error: 'not_found' });
   });
 
-  // Only at €0. The row and its entries stay, for past figures.
+  // Only at exactly €0. The row, its entries and its expenses stay, for past figures.
   app.delete('/api/ledgers/:id/savings/goals/:goalId', guards, async (req, reply) => {
     const { goalId } = GoalParams.parse(req.params);
     const ledgerId = req.ledger!.ledgerId;

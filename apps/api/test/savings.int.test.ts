@@ -49,6 +49,16 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
     return res.insertId;
   }
 
+  /** An expense in the owner's 'car', paid from the goal, written as SQL so that any date can be used. */
+  async function storeExpense(goalId: number, date: string, amount: string, deleted = false): Promise<number> {
+    const [res] = await db.query<ResultSetHeader>(
+      `INSERT INTO expenses (category_id, expense_date, name, amount_eur, created_by, savings_goal_id, deleted_at)
+       SELECT category_id, ?, 'Tyres', ?, ?, ?, ? FROM categories WHERE ledger_id = ? AND tech_name = 'car'`,
+      [date, amount, owner.userId, goalId, deleted ? clock : null, owner.ledgerId],
+    );
+    return res.insertId;
+  }
+
   const list = (query: string, headers: Record<string, string> = auth, ledgerId = owner.ledgerId) =>
     app.inject({ method: 'GET', url: `/api/ledgers/${ledgerId}/savings${query}`, headers });
 
@@ -140,6 +150,18 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
   /** The owner's goals as November lists them. */
   const listed = async () => (await list('?month=2026-11')).json().goals;
 
+  /** Every goal's balance over all time, deleted or not, worked out from the rows without the API's own queries. */
+  async function storedGoals(): Promise<Array<{ goalId: number; cents: number; deleted: boolean }>> {
+    const cents = (table: string, goal: string) =>
+      `(SELECT COALESCE(SUM(amount_eur * 100), 0) FROM ${table} WHERE ${goal} = g.goal_id AND deleted_at IS NULL)`;
+    const [rows] = await db.query<RowDataPacket[]>(
+      `SELECT goal_id, deleted_at, starting_eur * 100 + ${cents('savings_entries', 'goal_id')}
+                                   - ${cents('expenses', 'savings_goal_id')} AS cents
+         FROM savings_goals g ORDER BY goal_id`,
+    );
+    return rows.map((row) => ({ goalId: row.goal_id, cents: Number(row.cents), deleted: row.deleted_at !== null }));
+  }
+
   /** A goal's fields no route may take, by what is wrong with each. */
   const BAD_FIELDS: Array<[string, Record<string, unknown>]> = [
     ['a blank name', { name: '   ' }],
@@ -206,6 +228,7 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
             startingEur: '0.00',
             balanceEur: vacationBalance,
             addedEur: vacationAdded,
+            usedEur: '0.00',
           },
           {
             goalId: cushion,
@@ -214,12 +237,34 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
             startingEur: '20.00',
             balanceEur: '20.00',
             addedEur: '0.00',
+            usedEur: '0.00',
           },
         ],
       });
       expect(await figures('2026-09')).toEqual(goals('0.00', '0.00'));
       expect(await figures('2026-10')).toEqual(goals('150.00', '150.00'));
       expect(await figures('2026-11')).toEqual(goals('157.00', '7.00'));
+    });
+
+    it('takes the expenses paid from a goal off its balance, in the month they are dated', async () => {
+      const goalId = await storeGoal('Vacation', { starting: '20.00' });
+      await storeEntry(goalId, '2026-10-01', '100.00');
+      await storeEntry(goalId, '2026-10-31', '50.00');
+      await storeEntry(goalId, '2026-11-01', '7.00');
+      await storeExpense(goalId, '2026-10-05', '30.00');
+      await storeExpense(goalId, '2026-11-02', '40.00');
+      await storeExpense(goalId, '2026-11-30', '0.55');
+      await storeExpense(goalId, '2026-11-03', '900.00', true);
+
+      const figures = async (month: string) => {
+        const [goal] = (await list(`?month=${month}`)).json().goals;
+        return [goal.balanceEur, goal.addedEur, goal.usedEur];
+      };
+      expect(await figures('2026-09')).toEqual(['20.00', '0.00', '0.00']);
+      expect(await figures('2026-10')).toEqual(['140.00', '150.00', '30.00']); // 20 + 150 − 30
+      expect(await figures('2026-11')).toEqual(['106.45', '7.00', '40.55']); // 140 + 7 − 40.55
+      expect(await figures('2026-12')).toEqual(['106.45', '0.00', '0.00']);
+      expect((await read(goalId)).json().balanceEur).toBe('106.45');
     });
 
     it("shows every member the same goals, never a deleted one or another ledger's", async () => {
@@ -265,7 +310,7 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
 
       const seenByMember = await list('?month=2026-11', await authHeader(app, member, clock));
       expect(seenByMember.json()).toEqual({
-        goals: [{ ...goal, goalId: res.json().goalId, balanceEur: '500.50', addedEur: '0.00' }],
+        goals: [{ ...goal, goalId: res.json().goalId, balanceEur: '500.50', addedEur: '0.00', usedEur: '0.00' }],
       });
     });
 
@@ -361,13 +406,21 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
       const res = await edit(goalId, body, await authHeader(app, member, clock));
       expect(res.statusCode).toBe(204);
       expect(await listed()).toEqual([
-        { goalId, name: 'Holiday', icon: 'heart', startingEur: '50.50', balanceEur: '150.50', addedEur: '0.00' },
+        {
+          goalId,
+          name: 'Holiday',
+          icon: 'heart',
+          startingEur: '50.50',
+          balanceEur: '150.50',
+          addedEur: '0.00',
+          usedEur: '0.00',
+        },
       ]);
     });
 
     it('leaves the fields it is not given as they are, and null clears the icon', async () => {
       const goalId = await storeGoal('Vacation', { starting: '20.00' });
-      const stored = { goalId, balanceEur: '20.00', addedEur: '0.00', startingEur: '20.00' };
+      const stored = { goalId, balanceEur: '20.00', addedEur: '0.00', usedEur: '0.00', startingEur: '20.00' };
 
       expect((await edit(goalId, { icon: 'heart' })).statusCode).toBe(204);
       expect(await listed()).toEqual([{ ...stored, name: 'Vacation', icon: 'heart' }]);
@@ -430,6 +483,19 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
         expect(res.json()).toEqual({ error: 'goal_not_empty' });
       }
       expect((await listed()).map((goal: { goalId: number }) => goal.goalId)).toEqual([started, future]);
+    });
+
+    it('refuses a goal below €0, and deletes one that expenses brought to exactly €0', async () => {
+      const goalId = await storeGoal('Tyres');
+      await storeEntry(goalId, '2026-10-01', '300.00');
+      const expenseId = await storeExpense(goalId, '2026-11-02', '300.01');
+      expect(await listed()).toMatchObject([{ balanceEur: '-0.01' }]);
+      const refused = await remove(goalId);
+      expect([refused.statusCode, refused.json()]).toEqual([409, { error: 'goal_not_empty' }]);
+
+      await db.query('UPDATE expenses SET amount_eur = ? WHERE expense_id = ?', ['300.00', expenseId]);
+      expect((await remove(goalId)).statusCode).toBe(204);
+      expect(await storedGoals()).toEqual([{ goalId, cents: 0, deleted: true }]);
     });
 
     it('lets a member delete a goal at €0, and keeps its row and entries', async () => {

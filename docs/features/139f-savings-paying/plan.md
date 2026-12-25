@@ -142,7 +142,7 @@ Before the push and again before the merge, check `git show origin/main:package.
 Line counts are added + removed, from the draft. Balances and the way back come before anything can name a goal, so no slice can
 leave money in a deleted goal. Routes' tests are in savings.int.test.ts unless said.
 
-- [ ] 0. Bump version to 1.38.0
+- [x] 0. Bump version to 1.38.0
   - Files: package.json, apps/mobile/app.json
   - Change: set both to 1.38.0
 - [ ] 1. Let an expense hold the savings goal it was paid from (42 lines)

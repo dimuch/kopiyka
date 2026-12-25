@@ -1,0 +1,57 @@
+import type { FastifyInstance } from 'fastify';
+import type { RowDataPacket } from 'mysql2/promise';
+import type { AppDeps } from '../app.js';
+import { monthStart, nextMonthStart } from '../dates.js';
+import { MonthParams } from '../monthChecks.js';
+
+export interface SavingsGoalDto {
+  goalId: number;
+  name: string;
+  /** A key from categories/icons.ts; null shows the letter. */
+  icon: string | null;
+  /** Saved before the goal was in the app: a decimal string >= 0, as stored. */
+  startingEur: string;
+}
+
+/** A goal's figures for one month, as decimal strings. */
+export interface SavingsGoalMonthDto extends SavingsGoalDto {
+  /** The starting amount and every entry up to the month's last day. */
+  balanceEur: string;
+  /** The month's own entries, without the starting amount. */
+  addedEur: string;
+}
+
+function toMonthDto(row: RowDataPacket): SavingsGoalMonthDto {
+  return {
+    goalId: row.goal_id,
+    name: row.name,
+    icon: row.icon,
+    startingEur: row.starting_eur,
+    balanceEur: row.balance_eur,
+    addedEur: row.added_eur,
+  };
+}
+
+/**
+ * A ledger's savings goals (brief 139). Any member reads and writes any goal. A balance is worked out when read, never
+ * stored, and a goal isn't tied to a month, so an ended month locks none of these.
+ */
+export async function savingsRoutes(app: FastifyInstance, { db }: AppDeps): Promise<void> {
+  const guards = { preHandler: [app.requireAuth, app.requireLedger] };
+
+  app.get('/api/ledgers/:id/savings', guards, async (req) => {
+    const { month } = MonthParams.parse(req.query);
+    const [rows] = await db.query<RowDataPacket[]>(
+      `SELECT g.goal_id, g.name, g.icon, g.starting_eur,
+              g.starting_eur + COALESCE(SUM(s.amount_eur), 0) AS balance_eur,
+              COALESCE(SUM(CASE WHEN s.entry_date >= ? THEN s.amount_eur END), 0) AS added_eur
+         FROM savings_goals g
+         LEFT JOIN savings_entries s ON s.goal_id = g.goal_id AND s.deleted_at IS NULL AND s.entry_date < ?
+        WHERE g.ledger_id = ? AND g.deleted_at IS NULL
+        GROUP BY g.goal_id
+        ORDER BY g.goal_id`,
+      [monthStart(month), nextMonthStart(month), req.ledger!.ledgerId],
+    );
+    return { goals: rows.map(toMonthDto) };
+  });
+}

@@ -1,0 +1,141 @@
+import type { FastifyInstance } from 'fastify';
+import type { ResultSetHeader } from 'mysql2/promise';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { buildApp } from '../src/app.js';
+import { createDb, type Db } from '../src/db.js';
+import { addMember } from '../src/ledgers/members.js';
+import {
+  authHeader,
+  badMonthReply,
+  clearData,
+  makeUser,
+  resetSchema,
+  TEST_DB_URL,
+  testConfig,
+  testDbReachable,
+  type TestUser,
+} from './helpers.js';
+
+describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
+  const config = testConfig();
+  const clock = new Date('2026-11-21T10:00:00Z');
+  let db: Db;
+  let app: FastifyInstance;
+  let owner: TestUser;
+  let member: TestUser;
+  let stranger: TestUser;
+  let auth: { authorization: string };
+
+  async function storeGoal(name: string, { starting = '0.00', deleted = false, user = owner } = {}): Promise<number> {
+    const [res] = await db.query<ResultSetHeader>(
+      'INSERT INTO savings_goals (ledger_id, name, icon, starting_eur, deleted_at) VALUES (?, ?, ?, ?, ?)',
+      [user.ledgerId, name, null, starting, deleted ? clock : null],
+    );
+    return res.insertId;
+  }
+
+  async function storeEntry(goalId: number, date: string, amount: string, deleted = false): Promise<void> {
+    await db.query(
+      `INSERT INTO savings_entries (goal_id, entry_date, amount_eur, amount_uah, eur_uah_rate, entered_currency,
+                                    created_by, deleted_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [goalId, date, amount, '0.00', '50.0000', 'EUR', owner.userId, deleted ? clock : null],
+    );
+  }
+
+  const list = (query: string, headers: Record<string, string> = auth, ledgerId = owner.ledgerId) =>
+    app.inject({ method: 'GET', url: `/api/ledgers/${ledgerId}/savings${query}`, headers });
+
+  beforeAll(async () => {
+    await resetSchema();
+    db = createDb(TEST_DB_URL!);
+    app = await buildApp({ config, db, now: () => clock, fetchRate: async () => 50.483 });
+  });
+
+  beforeEach(async () => {
+    await clearData(db);
+    owner = await makeUser(db, config, 'owner');
+    member = await makeUser(db, config, 'member');
+    stranger = await makeUser(db, config, 'stranger');
+    await addMember(db, owner.ledgerId, member.userId);
+    auth = await authHeader(app, owner, clock);
+  });
+
+  afterAll(async () => {
+    await app?.close();
+    await db?.end();
+  });
+
+  describe('GET /api/ledgers/:id/savings', () => {
+    it('adds up entries, carries them over, and leaves later and deleted ones out', async () => {
+      const vacation = await storeGoal('Vacation');
+      const cushion = await storeGoal('Cushion', { starting: '20.00' });
+      await storeEntry(vacation, '2026-10-01', '100.00');
+      await storeEntry(vacation, '2026-10-31', '50.00');
+      await storeEntry(vacation, '2026-11-01', '7.00');
+      await storeEntry(vacation, '2026-10-15', '900.00', true);
+
+      const figures = async (month: string) => {
+        const res = await list(`?month=${month}`);
+        expect(res.statusCode).toBe(200);
+        return res.json();
+      };
+      const goals = (vacationBalance: string, vacationAdded: string) => ({
+        goals: [
+          {
+            goalId: vacation,
+            name: 'Vacation',
+            icon: null,
+            startingEur: '0.00',
+            balanceEur: vacationBalance,
+            addedEur: vacationAdded,
+          },
+          {
+            goalId: cushion,
+            name: 'Cushion',
+            icon: null,
+            startingEur: '20.00',
+            balanceEur: '20.00',
+            addedEur: '0.00',
+          },
+        ],
+      });
+      expect(await figures('2026-09')).toEqual(goals('0.00', '0.00'));
+      expect(await figures('2026-10')).toEqual(goals('150.00', '150.00'));
+      expect(await figures('2026-11')).toEqual(goals('157.00', '7.00'));
+    });
+
+    it("shows every member the same goals, never a deleted one or another ledger's", async () => {
+      await storeGoal('Vacation');
+      await storeGoal('Old', { deleted: true });
+      await storeGoal('Theirs', { user: stranger });
+
+      for (const headers of [auth, await authHeader(app, member, clock)]) {
+        const res = await list('?month=2026-11', headers);
+        expect(res.json().goals.map((goal: { name: string }) => goal.name)).toEqual(['Vacation']);
+      }
+    });
+
+    it('answers an empty list for a ledger without goals', async () => {
+      expect((await list('?month=2026-11')).json()).toEqual({ goals: [] });
+    });
+
+    it('answers 400 for a missing or malformed month', async () => {
+      const missing = await list('');
+      expect(missing.statusCode).toBe(400);
+      expect(missing.json().error).toBe('invalid_request');
+
+      const malformed = await list('?month=2026-13');
+      expect(malformed.statusCode).toBe(400);
+      expect(malformed.json()).toEqual(badMonthReply('month'));
+    });
+
+    it('answers 401 without a session and 404 to someone outside the ledger', async () => {
+      expect((await list('?month=2026-11', {})).statusCode).toBe(401);
+
+      const outside = await list('?month=2026-11', await authHeader(app, stranger, clock));
+      expect(outside.statusCode).toBe(404);
+      expect(outside.json()).toEqual({ error: 'ledger_not_found' });
+    });
+  });
+});

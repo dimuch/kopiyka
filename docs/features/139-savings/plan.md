@@ -150,7 +150,7 @@ Line counts are from the draft. The test file grows slice by slice.
   - Tests: savings.migration.int.test.ts → both tables' columns, types and nullability; running the migrations again
     changes nothing; with `savings_entries` dropped and 022 unrecorded (what a crash halfway leaves), a re-run ends in
     the same columns.
-- [ ] 2. List a ledger's savings goals with their balances for a month (≈ 145 lines)
+- [x] 2. List a ledger's savings goals with their balances for a month (≈ 145 lines)
   - Files: apps/api/src/savings/routes.ts, apps/api/src/app.ts, apps/api/test/savings.int.test.ts
   - Change: `savingsRoutes` with the DTOs and `GET /savings?month=`, registered after `summaryRoutes`.
   - Tests: savings.int.test.ts, goals and entries stored with SQL → "adds up entries, carries them over, and leaves

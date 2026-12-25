@@ -163,7 +163,7 @@ Line counts are from the draft. The test file grows slice by slice.
   - Tests: the name is trimmed, `'500.5'` becomes `'500.50'`, and another member then lists it with that balance and
     €0.00 added; no icon and €0 work; missing or bad name, icon and starting amount are 400 and write nothing; 401;
     non-member 404.
-- [ ] 4. Edit a savings goal (≈ 50 lines)
+- [x] 4. Edit a savings goal (≈ 50 lines)
   - Files: apps/api/src/savings/routes.ts, apps/api/src/ledgers/lock.ts (its comment), apps/api/test/savings.int.test.ts
   - Change: `PUT /savings/goals/:goalId`, under the ledger lock; `lockLedger`'s comment lists savings goals too.
   - Tests: a member edits the owner's goal and its balance follows the new starting amount; a

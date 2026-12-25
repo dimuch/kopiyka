@@ -36,7 +36,7 @@ export default function Savings() {
   // A missing or malformed month opens the current one.
   const month = parseMonthParam(params.month) ?? thisMonth;
   const { goals, error, reload } = useSavings(ledger.ledgerId, month);
-  const addGoal = () => pushOnce('/goal-form');
+  const addGoal = () => pushOnce({ pathname: '/goal-form', params: { month } });
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
@@ -79,8 +79,7 @@ export default function Savings() {
                         icon={goal.icon}
                         amount={balance}
                         label={`${goal.name}, ${balance}` + (added ? `, ${added}` : '')}
-                        hint="Edits the goal"
-                        onPress={() => pushOnce({ pathname: '/goal-form', params: { goalId: goal.goalId } })}
+                        onPress={() => pushOnce({ pathname: '/goal/[goalId]', params: { goalId: goal.goalId, month } })}
                       >
                         {added && (
                           <Text variant="caption" color="muted" tabular>

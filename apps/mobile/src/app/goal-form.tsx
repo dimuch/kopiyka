@@ -1,4 +1,4 @@
-import { useLocalSearchParams } from 'expo-router';
+import { type Href, router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
 import { ScrollView, StyleSheet, type TextInputInstance, View } from 'react-native';
 import { useAnnouncedError } from '@/announcedError';
@@ -18,34 +18,36 @@ import { fieldStyle, TextField } from '@/components/TextField';
 import { changedGoalFields, checkGoal, goalRefusedText } from '@/data/goalForm';
 import { addGoal, deleteGoal, editGoal } from '@/data/savings';
 import { useGoal } from '@/data/useGoal';
-import { parseIdParam } from '@/linkParams';
+import { parseIdParam, parseMonthParam } from '@/linkParams';
+import { savingsTab } from '@/savingsTab';
 import { type Palette, space } from '@/theme';
 
-/** Closes the modal; opened straight from a web link, it goes to the Savings tab. */
-const leave = () => backOr('/savings');
-
-/** Adds a savings goal, `/goal-form`, or edits one, `/goal-form?goalId=4` (brief 139d). */
+/**
+ * Adds a savings goal, `/goal-form`, or edits one, `/goal-form?goalId=4` (brief 139d). `month` is only the Savings tab's
+ * month, to go back to.
+ */
 export default function GoalFormScreen() {
-  const params = useLocalSearchParams<{ goalId?: string | string[] }>();
+  const params = useLocalSearchParams<{ goalId?: string | string[]; month?: string | string[] }>();
   // Present but malformed (`?goalId=` included) is a bad link, not the add screen.
   const editing = params.goalId !== undefined;
   const goalId = parseIdParam(params.goalId);
+  const tab = savingsTab(parseMonthParam(params.month));
   // A save in flight navigates when it ends, so the user can't leave meanwhile.
   const [busy, setBusy] = useState(false);
 
   return (
-    <ModalFormScreen title={editing ? 'Edit goal' : 'Add a goal'} onBack={leave} busy={busy}>
+    <ModalFormScreen title={editing ? 'Edit goal' : 'Add a goal'} onBack={() => backOr(tab)} busy={busy}>
       {goalId !== null ? (
-        <EditLoader goalId={goalId} busy={busy} setBusy={setBusy} />
+        <EditLoader goalId={goalId} tab={tab} busy={busy} setBusy={setBusy} />
       ) : editing ? null : (
-        <GoalForm current={null} busy={busy} setBusy={setBusy} />
+        <GoalForm current={null} tab={tab} busy={busy} setBusy={setBusy} />
       )}
     </ModalFormScreen>
   );
 }
 
 /** Loads the goal and opens the form on it. */
-function EditLoader({ goalId, ...form }: { goalId: number } & Saving) {
+function EditLoader({ goalId, ...form }: { goalId: number; tab: Href } & Saving) {
   const { ledger } = useSession();
   return (
     <GoalLoad {...useGoal(ledger.ledgerId, goalId)}>
@@ -55,7 +57,7 @@ function EditLoader({ goalId, ...form }: { goalId: number } & Saving) {
 }
 
 /** A goal's name, starting amount and icon with one Save; `current` is null when adding. */
-function GoalForm({ current, busy, setBusy }: { current: SavingsGoalEntries | null } & Saving) {
+function GoalForm({ current, tab, busy, setBusy }: { current: SavingsGoalEntries | null; tab: Href } & Saving) {
   const colors = useColors();
   const styles = useThemedStyles(makeStyles);
   const { ledger } = useSession();
@@ -71,7 +73,7 @@ function GoalForm({ current, busy, setBusy }: { current: SavingsGoalEntries | nu
   const locked = busy || gone;
 
   /** Runs a save or a delete, then leaves; a refusal or failure keeps the form open with its reason. */
-  async function run(action: () => Promise<void>, failed: string) {
+  async function run(action: () => Promise<void>, failed: string, leave = () => backOr(tab)) {
     inFlight.current = true;
     setBusy(true);
     clearError();
@@ -106,7 +108,12 @@ function GoalForm({ current, busy, setBusy }: { current: SavingsGoalEntries | nu
   // At once, with no confirm and no Undo: a goal that can be deleted holds no money.
   async function remove(goalId: number) {
     if (inFlight.current || gone) return;
-    await run(() => deleteGoal(ledger.ledgerId, goalId), 'Couldn’t delete. Check your connection and try again.');
+    await run(
+      () => deleteGoal(ledger.ledgerId, goalId),
+      'Couldn’t delete. Check your connection and try again.',
+      // Past the goal's page, which has nothing left to show.
+      () => router.dismissTo(tab),
+    );
   }
 
   return (

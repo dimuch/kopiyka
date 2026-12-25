@@ -1,0 +1,132 @@
+import { useLocalSearchParams } from 'expo-router';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import type { SavingsGoalEntries } from '@/api/types';
+import { useThemedStyles } from '@/appearance/AppearanceContext';
+import { useSession } from '@/auth/AuthContext';
+import { backOr } from '@/closeToBudget';
+import { Card } from '@/components/Card';
+import { CategoryTile } from '@/components/CategoryTile';
+import { GoalLoad } from '@/components/GoalLoad';
+import { IconButton } from '@/components/IconButton';
+import { LoadError } from '@/components/LoadError';
+import { ScreenHeader } from '@/components/ScreenHeader';
+import { PageTabBar, useTabBarRoom } from '@/components/TabBar';
+import { Text } from '@/components/Text';
+import { goalTileKey } from '@/data/savingsFigures';
+import { useGoal } from '@/data/useGoal';
+import { eur, toCents } from '@/format';
+import { parseIdParam, parseMonthParam } from '@/linkParams';
+import { usePushOnce } from '@/pushOnce';
+import { savingsTab } from '@/savingsTab';
+import { type Palette, space } from '@/theme';
+
+/**
+ * A savings goal and what it holds (brief 139e), `/goal/4?month=2026-11`. The month is only where Back goes:
+ * a goal isn't month data, so the page is the same from every month.
+ */
+export default function GoalScreen() {
+  const styles = useThemedStyles(makeStyles);
+  const params = useLocalSearchParams<{ goalId: string | string[]; month?: string | string[] }>();
+  const goalId = parseIdParam(params.goalId);
+  const month = parseMonthParam(params.month);
+  return (
+    <View style={styles.page}>
+      <SafeAreaView style={styles.screen} edges={['top']}>
+        {/* Checked before anything loads, so a bad link fetches nothing. */}
+        {goalId !== null ? <GoalPage goalId={goalId} month={month} /> : <InvalidLink month={month} />}
+      </SafeAreaView>
+      <PageTabBar fallback="savings" />
+    </View>
+  );
+}
+
+function InvalidLink({ month }: { month: string | null }) {
+  return (
+    <>
+      <ScreenHeader back={{ label: 'Back', onPress: () => backOr(savingsTab(month)) }} />
+      <LoadError message="That link isn’t valid." />
+    </>
+  );
+}
+
+function GoalPage({ goalId, month }: { goalId: number; month: string | null }) {
+  const styles = useThemedStyles(makeStyles);
+  const { ledger } = useSession();
+  const { value, error, reload } = useGoal(ledger.ledgerId, goalId);
+  const barRoom = useTabBarRoom();
+  const pushOnce = usePushOnce();
+  const goal = value?.goal;
+  // The form gets the month too: after a reload there's no page to go back to on web.
+  const link = month ? { goalId, month } : { goalId };
+
+  return (
+    <>
+      <ScreenHeader
+        back={{ label: 'Back', onPress: () => backOr(savingsTab(month)) }}
+        trailing={
+          goal ? (
+            <IconButton
+              icon="edit"
+              label="Edit goal"
+              tone="muted"
+              onPress={() => pushOnce({ pathname: '/goal-form', params: link })}
+            />
+          ) : null
+        }
+      />
+      <ScrollView
+        // Ends 16pt above the tab bar, so nothing scrolls behind it.
+        style={[styles.scroll, { marginBottom: barRoom }]}
+        contentContainerStyle={styles.content}
+      >
+        <GoalLoad value={value} error={error} reload={reload}>
+          {(goal) => (
+            <>
+              <View style={styles.titleRow}>
+                <CategoryTile techName={goalTileKey(goalId)} label={goal.name} icon={goal.icon} size={52} />
+                <Text variant="display" style={styles.name}>
+                  {goal.name}
+                </Text>
+              </View>
+              <BalanceCard goal={goal} />
+            </>
+          )}
+        </GoalLoad>
+      </ScrollView>
+    </>
+  );
+}
+
+/** What the goal holds now, and the part of it from before the app: one screen-reader stop. */
+function BalanceCard({ goal }: { goal: SavingsGoalEntries }) {
+  const styles = useThemedStyles(makeStyles);
+  const startingCents = toCents(goal.startingEur);
+  return (
+    <Card padding="padded" accessible style={styles.card}>
+      <Text variant="labelRegular" color="muted">
+        Balance
+      </Text>
+      <Text variant="amountLg">{eur(toCents(goal.balanceEur))}</Text>
+      {startingCents > 0 && (
+        <Text variant="labelRegular" color="muted" tabular>
+          Starting amount {eur(startingCents)}
+        </Text>
+      )}
+    </Card>
+  );
+}
+
+const makeStyles = (colors: Palette) =>
+  StyleSheet.create({
+    page: { flex: 1, backgroundColor: colors.bg },
+    screen: { flex: 1, backgroundColor: colors.bg, paddingHorizontal: space.xl, paddingTop: space.xl },
+    // Out to the screen's edges, with the gutter inside, so the scroll view doesn't clip the cards' side shadows.
+    scroll: { marginHorizontal: -space.xl },
+    // The 8pt under the last card keeps its shadow from being cut at the scroll view's edge.
+    content: { gap: space.lg, paddingTop: space.sm, paddingBottom: space.sm, paddingHorizontal: space.xl },
+    titleRow: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
+    // A long name wraps beside the tile.
+    name: { flex: 1 },
+    card: { gap: space.xxs },
+  });

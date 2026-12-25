@@ -24,6 +24,7 @@ function Screens() {
       <Stack.Protected guard={signedIn} redirectTo={landing}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="category/[categoryId]" />
+        <Stack.Screen name="goal/[goalId]" />
         <Stack.Screen name="members" />
         <Stack.Screen name="expense" />
         <Stack.Screen name="delete-category" options={{ presentation: 'modal' }} />

@@ -67,7 +67,7 @@ Why: "a new capability, and everything that exists keeps working": people can re
     January to a month of the same year.
   - Tests: demoIncome.test.ts → with 10.00 added in 2026-10 and 99.00 in 2025-12, 2026-09…2026-11 answers 0.00, 10.00,
     200.00; after a POST of 35.5 to November, it answers 235.50
-- [ ] 3. Show the year's income so far under the Income list (~50 lines)
+- [x] 3. Show the year's income so far under the Income list (~50 lines)
   - Files: apps/mobile/src/app/(tabs)/income.tsx, apps/mobile/demo-modules.txt
   - Change:
     - ``const year = useSummary(ledger.ledgerId, { from: `${month.slice(0, 4)}-01`, to: month })``.

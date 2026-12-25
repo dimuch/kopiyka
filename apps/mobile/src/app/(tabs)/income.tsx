@@ -15,18 +15,19 @@ import { ScreenHeader } from '@/components/ScreenHeader';
 import { useTabBarRoom } from '@/components/TabBar';
 import { Text } from '@/components/Text';
 import { copyPreviousIncome } from '@/data/income';
-import { incomeCents } from '@/data/monthSummary';
+import { incomeCents, incomeYearTotal } from '@/data/monthSummary';
 import { tabTitle } from '@/data/tabItems';
 import { useCopyPrevious } from '@/data/useCopyPrevious';
 import { useIncome } from '@/data/useIncome';
+import { useSummary } from '@/data/useSummary';
 import { eur, kyivMonth, monthName, shiftMonth, toCents } from '@/format';
 import { parseMonthParam } from '@/linkParams';
 import { usePushOnce } from '@/pushOnce';
 import { type Palette, space } from '@/theme';
 
 /**
- * A month's income items from every member, and their total (brief 059). The month lives in the route
- * (`/income?month=2026-11`), like the Budget tab's.
+ * A month's income items from every member, and their total (brief 059); under them, the year's income from January
+ * through that month (brief 138). The month lives in the route (`/income?month=2026-11`), like the Budget tab's.
  */
 export default function Income() {
   const styles = useThemedStyles(makeStyles);
@@ -42,6 +43,8 @@ export default function Income() {
   const ended = month < thisMonth;
   const previousMonth = shiftMonth(month, -1);
   const previous = useIncome(ledger.ledgerId, previousMonth);
+  const yearNumber = month.slice(0, 4);
+  const year = useSummary(ledger.ledgerId, { from: `${yearNumber}-01`, to: month });
 
   // Budget's copy flow (brief 035), for income (brief 061).
   const { busy, note, hideCopy, startCopy } = useCopyPrevious({
@@ -50,7 +53,11 @@ export default function Income() {
     copy: copyPreviousIncome,
     current: items,
     reload,
-    reloadPrevious: previous.reload,
+    // A refused copy means the previous month changed elsewhere, and the year's total counts it too.
+    reloadPrevious: () => {
+      previous.reload();
+      year.reload();
+    },
   });
   const totalText = items ? eur(incomeCents(items)) : null;
   const canCopy = !ended && !!previous.items?.length && !hideCopy;
@@ -82,7 +89,10 @@ export default function Income() {
         <LoadState
           data={items}
           error={error}
-          onRetry={reload}
+          onRetry={() => {
+            reload();
+            year.reload();
+          }}
           loadMessage="Couldn’t load this month’s income. Check your connection and try again."
           spinnerStyle={styles.loading}
         >
@@ -157,6 +167,26 @@ export default function Income() {
                   </View>
                 </>
               )}
+              {/* After a failed refetch the error alone, rather than a total that may be out of date. */}
+              <LoadState
+                data={year.error ? null : year.summary}
+                error={year.error}
+                onRetry={year.reload}
+                loadMessage={`Couldn’t load the total for ${yearNumber}. Check your connection and try again.`}
+                spinnerStyle={null}
+              >
+                {(summary) => {
+                  const total = incomeYearTotal(month, summary.months, items);
+                  return (
+                    total && (
+                      <View accessible accessibilityLabel={total.label} style={styles.yearTotal}>
+                        <Text variant="bodyMedium">{total.title}</Text>
+                        <Text variant="amount">{total.amount}</Text>
+                      </View>
+                    )
+                  );
+                }}
+              </LoadState>
             </>
           )}
         </LoadState>
@@ -188,4 +218,15 @@ const makeStyles = (colors: Palette) =>
     },
     list: { gap: space.sm },
     rowText: { flex: 1, gap: space.xxs },
+    // The divider brief 138 asks for. Its side padding lines the amount up with the cards' amounts.
+    yearTotal: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'baseline',
+      gap: space.md,
+      borderTopWidth: 1,
+      borderTopColor: colors.hairline,
+      paddingTop: space.md,
+      paddingHorizontal: space.md,
+    },
   });

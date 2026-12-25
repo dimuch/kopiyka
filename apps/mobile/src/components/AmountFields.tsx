@@ -1,4 +1,5 @@
-import { StyleSheet, View } from 'react-native';
+import type { Ref } from 'react';
+import { StyleSheet, type TextInputInstance, View } from 'react-native';
 import type { Currency } from '@/api/types';
 import { useColors, useThemedStyles } from '@/appearance/AppearanceContext';
 import { Icon } from '@/components/Icon';
@@ -42,6 +43,7 @@ export function AmountFields({ entered, amountText, otherText, onChange, disable
 }
 
 export function AmountField({
+  ref,
   currency,
   label = 'Amount',
   value,
@@ -49,6 +51,8 @@ export function AmountField({
   editable,
   onSubmitEditing,
 }: {
+  /** The input, for the field before it to focus. */
+  ref?: Ref<TextInputInstance>;
   currency: Currency;
   /** What the amount is, before 'in EUR'. */
   label?: string;
@@ -70,6 +74,7 @@ export function AmountField({
           {currency === 'UAH' ? '₴' : '€'}
         </Text>
         <TextField
+          ref={ref}
           accessibilityLabel={`${label} in ${currency}`}
           value={value}
           onChangeText={onChangeText}

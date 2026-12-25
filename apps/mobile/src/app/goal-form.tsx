@@ -1,6 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, type TextInputInstance, View } from 'react-native';
 import { useAnnouncedError } from '@/announcedError';
 import { ApiError } from '@/api/apiError';
 import type { SavingsGoal } from '@/api/types';
@@ -82,6 +82,7 @@ function GoalForm({ current, busy, setBusy }: { current: SavingsGoal | null } & 
   const [gone, setGone] = useState(false);
   // `busy` disables the button only after a re-render; two presses in one tick would both get here.
   const inFlight = useRef(false);
+  const startingInput = useRef<TextInputInstance>(null);
   const locked = busy || gone;
 
   /** Runs a save or a delete, then leaves; a refusal or failure keeps the form open with its reason. */
@@ -141,7 +142,10 @@ function GoalForm({ current, busy, setBusy }: { current: SavingsGoal | null } & 
             setNameText(typed);
             clearError();
           }}
-          onSubmitEditing={save}
+          // Not a save: a blank starting amount would go through as €0.
+          onSubmitEditing={() => startingInput.current?.focus()}
+          returnKeyType="next"
+          submitBehavior="submit"
           editable={!locked}
           autoFocus
           placeholder="e.g. Vacation"
@@ -152,6 +156,7 @@ function GoalForm({ current, busy, setBusy }: { current: SavingsGoal | null } & 
 
       <View style={styles.group}>
         <AmountField
+          ref={startingInput}
           label="Starting amount"
           currency="EUR"
           value={startingText}

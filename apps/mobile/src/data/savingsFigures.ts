@@ -1,4 +1,4 @@
-import type { SavingsGoal } from '@/api/types';
+import type { SavingsEntry, SavingsGoal } from '@/api/types';
 import { eur, monthName, toCents } from '@/format';
 
 /**
@@ -20,4 +20,15 @@ export function savingsTotals(goals: SavingsGoal[]): { savedCents: number; added
 /** '€50 added in October'. */
 export function addedText(addedCents: number, month: string): string {
   return `${eur(addedCents)} added in ${monthName(month)}`;
+}
+
+/** Entries grouped by date, days and entries in the order given (the API sends newest first). */
+export function entriesByDay(entries: SavingsEntry[]): { date: string; entries: SavingsEntry[] }[] {
+  const byDay = new Map<string, SavingsEntry[]>();
+  for (const entry of entries) {
+    const day = byDay.get(entry.entryDate);
+    if (day) day.push(entry);
+    else byDay.set(entry.entryDate, [entry]);
+  }
+  return [...byDay].map(([date, dayEntries]) => ({ date, entries: dayEntries }));
 }

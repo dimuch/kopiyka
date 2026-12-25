@@ -32,6 +32,8 @@ export const darkColors = {
   backdrop: 'rgba(5,6,8,0.62)',
   /** The rare edge, where two same-colour surfaces meet: each theme's `text` at 6%. */
   hairline: 'rgba(237,236,242,0.06)',
+  /** A line between content on the page, which `hairline` is too faint for: `text` at 12%. */
+  divider: 'rgba(237,236,242,0.12)',
 };
 
 export type Palette = typeof darkColors;
@@ -58,6 +60,7 @@ export const lightColors: Palette = {
   activeTint: '#E3F4E8',
   backdrop: 'rgba(17,16,20,0.35)',
   hairline: 'rgba(17,16,20,0.06)',
+  divider: 'rgba(17,16,20,0.12)',
 };
 
 /** The four Inter faces, by weight; AppShell loads each under this name. */

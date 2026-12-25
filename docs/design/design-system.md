@@ -56,6 +56,7 @@ is the only place raw colours, font names and sizes may appear (conventions §2)
 | `danger`                | `#C23B31`             | over plan, delete                                     | 4.4:1 on `track`, 5.3:1 on white                    |
 | `active` / `activeTint` | `#1B7A3D` / `#E3F4E8` | open ledger                                           | 4.7:1                                               |
 | `hairline`              | `rgba(17,16,20,0.06)` | the rare border                                       | —                                                   |
+| `divider`               | `rgba(17,16,20,0.12)` | the line above Income's year total                    | —                                                   |
 | `backdrop`              | `rgba(17,16,20,0.35)` | sheet scrim                                           | —                                                   |
 
 **Progress bars** go from under plan to over plan as `positive` (green) → `caution` → `danger`.
@@ -76,8 +77,8 @@ example, "€15 left" in `cautionText`, just as an over-plan row shows "€9 ove
 (11.2:1 on `surface`). `faint`, `active`, `activeTint` and `backdrop` aren't set here, so
 they keep their values from before brief 105 (`#6E757E`, `#6FD08C`, `#132A1C`,
 `rgba(5,6,8,0.62)`). `hairline` is `rgba(237,236,242,0.06)`, dark `text` at 6% as light's is
-light `text` at 6% (1.12:1 on `bg`, 1.16:1 on `surface`; light's is 1.13:1 on both). In dark
-mode, cards have no shadow: elevation comes from `surface` being lighter than `bg`; floating
+light `text` at 6% (1.12:1 on `bg`, 1.16:1 on `surface`; light's is 1.13:1 on both). `divider` is
+the same at 12%. In dark mode, cards have no shadow: elevation comes from `surface` being lighter than `bg`; floating
 surfaces get a `hairline` ring instead (see Elevation).
 
 ## Type

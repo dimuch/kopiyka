@@ -179,9 +179,11 @@ export default function Income() {
                   const total = incomeYearTotal(month, summary.months, items);
                   return (
                     total && (
-                      <View accessible accessibilityLabel={total.label} style={styles.yearTotal}>
-                        <Text variant="bodyMedium">{total.title}</Text>
-                        <Text variant="amount">{total.amount}</Text>
+                      <View accessible accessibilityLabel={total.label} style={[styles.sectionHead, styles.yearTotal]}>
+                        <Text variant="heading">{total.title}</Text>
+                        <Text variant="heading" tabular>
+                          {total.amount}
+                        </Text>
                       </View>
                     )
                   );
@@ -218,15 +220,6 @@ const makeStyles = (colors: Palette) =>
     },
     list: { gap: space.sm },
     rowText: { flex: 1, gap: space.xxs },
-    // The divider brief 138 asks for. Its side padding lines the amount up with the cards' amounts.
-    yearTotal: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'baseline',
-      gap: space.md,
-      borderTopWidth: 1,
-      borderTopColor: colors.hairline,
-      paddingTop: space.md,
-      paddingHorizontal: space.md,
-    },
+    // Added to `sectionHead`, so the year's total matches the Income heading; the divider is brief 138's.
+    yearTotal: { borderTopWidth: 1, borderTopColor: colors.divider, paddingTop: space.md },
   });

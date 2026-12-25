@@ -130,9 +130,10 @@ describe('hairline', () => {
   it.each([
     ['dark', darkColors],
     ['light', lightColors],
-  ])("draws the hairline in %s's text colour at 6%%", (_scheme, colors) => {
+  ])("draws the hairline and divider in %s's text colour at 6%% and 12%%", (_scheme, colors) => {
     const [red, green, blue] = [1, 3, 5].map((offset) => parseInt(colors.text.slice(offset, offset + 2), 16));
     expect(colors.hairline).toBe(`rgba(${red},${green},${blue},0.06)`);
+    expect(colors.divider).toBe(`rgba(${red},${green},${blue},0.12)`);
   });
 
   it("takes the design system's light hairline", () => {

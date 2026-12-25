@@ -17,7 +17,7 @@ export async function deleteGoal(ledgerId: number, goalId: number): Promise<void
   await api(`/api/ledgers/${ledgerId}/savings/goals/${goalId}`, { method: 'DELETE' });
 }
 
-/** The POST body: only the entered side; the API prices the other at the date's NBU rate. */
+/** The POST/PUT body: only the entered side; the API prices the other at the date's NBU rate. */
 export interface EntryInput {
   entryDate: string;
   note: string;
@@ -25,7 +25,14 @@ export interface EntryInput {
   currency: Currency;
 }
 
-/** Adds money to a goal. */
-export async function saveEntry(ledgerId: number, goalId: number, input: EntryInput): Promise<void> {
-  await api(`/api/ledgers/${ledgerId}/savings/goals/${goalId}/entries`, { method: 'POST', body: input });
+/** Adds money to a goal, or replaces entry `entryId` when given. */
+export async function saveEntry(
+  ledgerId: number,
+  goalId: number,
+  entryId: number | null,
+  input: EntryInput,
+): Promise<void> {
+  const base = `/api/ledgers/${ledgerId}/savings`;
+  if (entryId === null) await api(`${base}/goals/${goalId}/entries`, { method: 'POST', body: input });
+  else await api(`${base}/entries/${entryId}`, { method: 'PUT', body: input });
 }

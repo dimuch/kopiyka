@@ -1,21 +1,24 @@
 import { useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { SavingsEntry, SavingsGoalEntries } from '@/api/types';
 import { useThemedStyles } from '@/appearance/AppearanceContext';
 import { useSession } from '@/auth/AuthContext';
 import { backOr } from '@/closeToBudget';
-import { Card } from '@/components/Card';
+import { Card, useCardStyle } from '@/components/Card';
 import { CategoryTile } from '@/components/CategoryTile';
 import { GoalLoad } from '@/components/GoalLoad';
 import { IconButton } from '@/components/IconButton';
 import { LoadError } from '@/components/LoadError';
+import { Pressable } from '@/components/Pressable';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { PageTabBar, useTabBarRoom } from '@/components/TabBar';
 import { Text } from '@/components/Text';
+import { expenseLocked } from '@/data/expenseLock';
 import { entriesByDay, goalTileKey } from '@/data/savingsFigures';
 import { useGoal } from '@/data/useGoal';
-import { eur, shortDate, toCents, uah } from '@/format';
+import { eur, kyivToday, shortDate, toCents, uah } from '@/format';
 import { parseIdParam, parseMonthParam } from '@/linkParams';
 import { usePushOnce } from '@/pushOnce';
 import { savingsTab } from '@/savingsTab';
@@ -98,7 +101,10 @@ function GoalPage({ goalId, month }: { goalId: number; month: string | null }) {
                 </Text>
               </View>
               <BalanceCard goal={goal} />
-              <Entries entries={goal.entries} />
+              <Entries
+                entries={goal.entries}
+                onOpen={(entryId) => pushOnce({ pathname: '/savings-entry', params: { ...link, entryId } })}
+              />
             </>
           )}
         </GoalLoad>
@@ -127,8 +133,10 @@ function BalanceCard({ goal }: { goal: SavingsGoalEntries }) {
 }
 
 /** The money added, by day: newest first. */
-function Entries({ entries }: { entries: SavingsEntry[] }) {
+function Entries({ entries, onOpen }: { entries: SavingsEntry[]; onOpen: (entryId: number) => void }) {
   const styles = useThemedStyles(makeStyles);
+  const rowCard = useCardStyle('none');
+  const [today] = useState(() => kyivToday(new Date()));
   if (entries.length === 0) {
     return (
       <Text variant="labelRegular" color="muted" style={styles.dayHead}>
@@ -145,7 +153,13 @@ function Entries({ entries }: { entries: SavingsEntry[] }) {
             {shortDate(day.date)}
           </Text>
           {day.entries.map((entry) => (
-            <Card key={entry.entryId} padding="none" accessible style={styles.item}>
+            <Pressable
+              key={entry.entryId}
+              accessibilityRole="button"
+              accessibilityHint={expenseLocked(entry.entryDate, today) ? 'View this entry' : 'Edit this entry'}
+              onPress={() => onOpen(entry.entryId)}
+              style={[rowCard, styles.item]}
+            >
               <View style={styles.itemText}>
                 <Text variant="bodyMedium">{entry.note || 'Money added'}</Text>
                 <Text variant="caption" color="muted" tabular>
@@ -153,7 +167,7 @@ function Entries({ entries }: { entries: SavingsEntry[] }) {
                 </Text>
               </View>
               <Text variant="amount">{eur(toCents(entry.amountEur))}</Text>
-            </Card>
+            </Pressable>
           ))}
         </View>
       ))}

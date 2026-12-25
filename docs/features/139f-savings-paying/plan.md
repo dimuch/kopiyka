@@ -145,7 +145,7 @@ leave money in a deleted goal. Routes' tests are in savings.int.test.ts unless s
 - [x] 0. Bump version to 1.38.0
   - Files: package.json, apps/mobile/app.json
   - Change: set both to 1.38.0
-- [ ] 1. Let an expense hold the savings goal it was paid from (42 lines)
+- [x] 1. Let an expense hold the savings goal it was paid from (42 lines)
   - Files: apps/api/migrations/023_expense_savings_goal.sql, apps/api/test/expenseSavingsGoal.migration.int.test.ts
   - Change: the migration above.
   - Tests: the column's type, nullability and default, and its foreign key; with 023 unrecorded (what a crash after the `ALTER`

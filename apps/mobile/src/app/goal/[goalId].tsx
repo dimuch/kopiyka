@@ -1,7 +1,7 @@
 import { useLocalSearchParams } from 'expo-router';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import type { SavingsGoalEntries } from '@/api/types';
+import type { SavingsEntry, SavingsGoalEntries } from '@/api/types';
 import { useThemedStyles } from '@/appearance/AppearanceContext';
 import { useSession } from '@/auth/AuthContext';
 import { backOr } from '@/closeToBudget';
@@ -13,16 +13,16 @@ import { LoadError } from '@/components/LoadError';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { PageTabBar, useTabBarRoom } from '@/components/TabBar';
 import { Text } from '@/components/Text';
-import { goalTileKey } from '@/data/savingsFigures';
+import { entriesByDay, goalTileKey } from '@/data/savingsFigures';
 import { useGoal } from '@/data/useGoal';
-import { eur, toCents } from '@/format';
+import { eur, shortDate, toCents, uah } from '@/format';
 import { parseIdParam, parseMonthParam } from '@/linkParams';
 import { usePushOnce } from '@/pushOnce';
 import { savingsTab } from '@/savingsTab';
 import { type Palette, space } from '@/theme';
 
 /**
- * A savings goal and what it holds (brief 139e), `/goal/4?month=2026-11`. The month is only where Back goes:
+ * A savings goal with all the money added to it (brief 139e), `/goal/4?month=2026-11`. The month is only where Back goes:
  * a goal isn't month data, so the page is the same from every month.
  */
 export default function GoalScreen() {
@@ -90,6 +90,7 @@ function GoalPage({ goalId, month }: { goalId: number; month: string | null }) {
                 </Text>
               </View>
               <BalanceCard goal={goal} />
+              <Entries entries={goal.entries} />
             </>
           )}
         </GoalLoad>
@@ -117,6 +118,41 @@ function BalanceCard({ goal }: { goal: SavingsGoalEntries }) {
   );
 }
 
+/** The money added, by day: newest first. */
+function Entries({ entries }: { entries: SavingsEntry[] }) {
+  const styles = useThemedStyles(makeStyles);
+  if (entries.length === 0) {
+    return (
+      <Text variant="labelRegular" color="muted" style={styles.dayHead}>
+        No money added yet.
+      </Text>
+    );
+  }
+  return (
+    <View style={styles.days}>
+      {entriesByDay(entries).map((day) => (
+        <View key={day.date} style={styles.day}>
+          {/* With its year, unlike a category's days: these run over all time. */}
+          <Text variant="caption" color="muted" style={styles.dayHead}>
+            {shortDate(day.date)}
+          </Text>
+          {day.entries.map((entry) => (
+            <Card key={entry.entryId} padding="none" accessible style={styles.item}>
+              <View style={styles.itemText}>
+                <Text variant="bodyMedium">{entry.note || 'Money added'}</Text>
+                <Text variant="caption" color="muted" tabular>
+                  {uah(toCents(entry.amountUah))}
+                </Text>
+              </View>
+              <Text variant="amount">{eur(toCents(entry.amountEur))}</Text>
+            </Card>
+          ))}
+        </View>
+      ))}
+    </View>
+  );
+}
+
 const makeStyles = (colors: Palette) =>
   StyleSheet.create({
     page: { flex: 1, backgroundColor: colors.bg },
@@ -129,4 +165,16 @@ const makeStyles = (colors: Palette) =>
     // A long name wraps beside the tile.
     name: { flex: 1 },
     card: { gap: space.xxs },
+    days: { gap: space.lg },
+    day: { gap: space.sm },
+    dayHead: { paddingHorizontal: space.xs },
+    item: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: space.md,
+      paddingVertical: space.sm,
+      paddingHorizontal: space.md,
+    },
+    itemText: { gap: space.xxs, flex: 1 },
   });

@@ -136,7 +136,7 @@ Line counts (added + removed) are the draft's, divided between slices by hand.
     goal form takes the month and leaves a deleted goal through `dismissTo`.
   - Tests: buildCheck.test.ts → the route is banned in the demo. Verify: with an ended month open, tab → goal → Back, and tab →
     goal → Edit → Delete both end on that month; the same from a reloaded page; `/goal/abc` says the link isn't valid.
-- [ ] 3. List the money added to a goal, by day (≈ 95)
+- [x] 3. List the money added to a goal, by day (≈ 95)
   - Files: apps/mobile/src/app/goal/[goalId].tsx, apps/mobile/src/data/savingsFigures.ts,
     apps/mobile/test/savingsFigures.test.ts
   - Tests: savingsFigures.test.ts → `entriesByDay`: two entries on one date and one a year earlier keep their order; none

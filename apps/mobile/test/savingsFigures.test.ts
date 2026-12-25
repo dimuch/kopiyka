@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { SavingsGoal } from '@/api/types';
-import { addedText, goalTileKey, savingsTotals } from '@/data/savingsFigures';
+import type { SavingsEntry, SavingsGoal } from '@/api/types';
+import { addedText, entriesByDay, goalTileKey, savingsTotals } from '@/data/savingsFigures';
 import { categoryTile } from '@/theme';
 
 const goal = (balanceEur: string, addedEur: string): SavingsGoal => ({
@@ -48,5 +48,24 @@ describe('goalTileKey', () => {
       ...hues.flatMap((hue, index) => hues.slice(index + 1, index + 4).map((later) => apart(hue, later))),
     );
     expect(closest).toBeGreaterThanOrEqual(15);
+  });
+});
+
+describe('entriesByDay', () => {
+  it('groups by date, days and entries in the order given', () => {
+    const entry = (entryId: number, entryDate: string): SavingsEntry => ({
+      entryId,
+      entryDate,
+      note: '',
+      amountEur: '100.00',
+      amountUah: '4900.00',
+      enteredCurrency: 'EUR',
+    });
+    const [latest, sameDay, lastYear] = [entry(3, '2026-11-06'), entry(2, '2026-11-06'), entry(1, '2025-11-06')];
+    expect(entriesByDay([latest, sameDay, lastYear])).toEqual([
+      { date: '2026-11-06', entries: [latest, sameDay] },
+      { date: '2025-11-06', entries: [lastYear] },
+    ]);
+    expect(entriesByDay([])).toEqual([]);
   });
 });

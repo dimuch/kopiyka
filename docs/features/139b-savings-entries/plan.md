@@ -206,6 +206,9 @@ Line counts are added + removed, from the draft.
 
 ## Deviations
 
+- Slices 3 and 4: about 157 and 224 changed lines, against 144 and 211 drafted, so about 485 in all. The extra is mostly
+  tests.
+
 ## Consolidate
 
 CONSOLIDATE: reused 0 · extracted 0 · left 2 (the plan's own slices already shared pricing, the > 0 check and the

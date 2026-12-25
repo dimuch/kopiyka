@@ -61,7 +61,7 @@ Why: "a new capability, and everything that exists keeps working": people can re
     - January 2027 with Jan 10.00 and one item of 2500.00: €2,500, label names January alone
     - no items, earlier income 500.50: €500.50
     - no items, earlier months all 0.00: null
-- [ ] 2. Answer the income summary in the demo store (~45 lines)
+- [x] 2. Answer the income summary in the demo store (~45 lines)
   - Files: apps/mobile/src/demo/incomeRoutes.ts, apps/mobile/test/demoIncome.test.ts
   - Change: the demo route from Contracts, stepping `from…to` with `shiftMonth`. No range checks: the app always sends
     January to a month of the same year.

@@ -118,7 +118,7 @@ rollback is safe.
 
 Line counts are added + removed, from the draft.
 
-- [ ] 0. Bump version to 1.34.0
+- [x] 0. Bump version to 1.34.0
   - Files: package.json, apps/mobile/app.json
   - Change: set both to 1.34.0
 - [ ] 1. Move pricing at a date's rate out of the expense routes (69 lines)

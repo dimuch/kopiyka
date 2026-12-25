@@ -329,4 +329,16 @@ Each: base `main` after the previous part, its own minor bump, the next free mig
 
 ## Deviations
 
+- Slices 2–5: more test lines than drafted (the test file is about 400 lines in all), mostly for bad bodies and access.
+  The route file is about 150, as planned.
+
 ## Consolidate
+
+CONSOLIDATE: reused 0 · extracted 0 · left 3
+
+- LEFT the name rule (1–40 characters, trimmed), also in categories and income: a one-line rule per domain, and each
+  may change on its own.
+- LEFT the amount ≥ 0 and nullable icon schemas, also private to `categories/routes.ts`: two copies in two domains,
+  one line each, built on the shared `AMOUNT_RE` and `CATEGORY_ICONS`.
+- LEFT the two balance queries in `savings/routes.ts`: the list's stops at the month's end, the deletion's counts every
+  entry. 139b's all-time balance would be the third.

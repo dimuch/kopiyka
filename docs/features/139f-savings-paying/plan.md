@@ -188,7 +188,7 @@ leave money in a deleted goal. Routes' tests are in savings.int.test.ts unless s
     - A write token's edit keeps the goal. The connector's list fixture gets `savingsGoalId`, and its exact reply doesn't change.
     - The five-reply test (income, categories, expenses, summary, month balance): giving the expense a goal changes only that
       field. Set `updated_at = updated_at` in its SQL, or `ON UPDATE` makes it fail now and then.
-- [ ] 6. Pay a new expense from a savings goal (77 lines)
+- [x] 6. Pay a new expense from a savings goal (77 lines)
   - Files: apps/api/src/expenses/routes.ts, apps/api/src/expenses/repeatCall.ts, apps/api/test/savings.int.test.ts
   - Change: `POST` stores the goal, checks it before the rate and under the lock, and always takes the lock.
   - Tests: €300 in "car" from a goal with €500: the category says 300.00, the goal 200.00 with 500.00 added and 300.00 used,

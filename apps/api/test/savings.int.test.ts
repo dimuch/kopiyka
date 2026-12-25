@@ -1066,6 +1066,29 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
       expect(await goals()).toEqual([[30000, false]]);
     });
 
+    it('counts €300 as spent in its category and as used from its goal, which keeps €200', async () => {
+      const goalId = await storeGoal('Tyres');
+      await storeEntry(goalId, '2026-11-02', '500.00');
+      const res = await expense('POST', '', tyres({ savingsGoalId: goalId }));
+      expect([res.statusCode, res.json().savingsGoalId]).toEqual([201, goalId]);
+
+      expect(await listed()).toMatchObject([{ balanceEur: '200.00', addedEur: '500.00', usedEur: '300.00' }]);
+      expect((await list('?month=2026-12')).json().goals).toMatchObject([
+        { balanceEur: '200.00', addedEur: '0.00', usedEur: '0.00' },
+      ]);
+      expect((await read(goalId)).json().balanceEur).toBe('200.00');
+      const spent = await app.inject({
+        method: 'GET',
+        url: `/api/ledgers/${owner.ledgerId}/categories/${car}?month=2026-11`,
+        headers: auth,
+      });
+      expect(spent.json().totalEur).toBe('300.00');
+
+      // More than it holds is saved too.
+      expect((await expense('POST', '', tyres({ amount: '200.01', savingsGoalId: goalId }))).statusCode).toBe(201);
+      expect(await listed()).toMatchObject([{ balanceEur: '-0.01', usedEur: '500.01' }]);
+    });
+
     it('keeps every goal right as an expense changes its amount, date, category and goal', async () => {
       const [first, second] = [await storeGoal('Tyres'), await storeGoal('Cushion', { starting: '1000.00' })];
       const { expenseId } = (await expense('POST', '', tyres())).json();
@@ -1091,11 +1114,15 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
         throw new Error('no rate should be asked for');
       };
       for (const savingsGoalId of [999_999, deleted, theirs]) {
-        const res = await expense('PUT', `/${expenseId}`, tyres({ savingsGoalId }));
-        expect([res.statusCode, res.json()]).toEqual([400, { error: 'unknown_goal' }]);
+        for (const res of [
+          await expense('POST', '', tyres({ savingsGoalId })),
+          await expense('PUT', `/${expenseId}`, tyres({ savingsGoalId })),
+        ]) {
+          expect([res.statusCode, res.json()]).toEqual([400, { error: 'unknown_goal' }]);
+        }
       }
       for (const savingsGoalId of ['1', 0, 1.5]) {
-        expect((await expense('PUT', `/${expenseId}`, tyres({ savingsGoalId }))).json().error).toBe('invalid_request');
+        expect((await expense('POST', '', tyres({ savingsGoalId }))).json().error).toBe('invalid_request');
       }
       expect((await goals()).map(([cents]) => cents)).toEqual([-500, 0, 0]);
     });
@@ -1120,18 +1147,29 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
         expect((await remove(goalId)).statusCode).toBe(204);
         return 50.483;
       };
-      const res = await expense('PUT', `/${expenseId}`, tyres({ expenseDate: '2026-11-18', savingsGoalId: goalId }));
-      expect([res.statusCode, res.json()]).toEqual([400, { error: 'unknown_goal' }]);
-      expect(await goals()).toEqual([[0, true]]);
+      for (const send of [
+        () => expense('POST', '', tyres({ expenseDate: '2026-11-19', savingsGoalId: goalId })),
+        () => expense('PUT', `/${expenseId}`, tyres({ expenseDate: '2026-11-18', savingsGoalId: goalId })),
+      ]) {
+        const res = await send();
+        expect([res.statusCode, res.json()]).toEqual([400, { error: 'unknown_goal' }]);
+        expect(await goals()).toEqual([[0, true]]);
+        await db.query('UPDATE savings_goals SET deleted_at = NULL');
+      }
     });
 
-    it('waits for the deletion of its goal, and brings it back when made smaller', async () => {
+    it.each([
+      ['a new expense is refused', 'POST', 400, [0, true]],
+      ['a smaller one brings it back', 'PUT', 200, [4000, false]],
+    ] as const)('waits for the deletion of its goal: %s', async (_, method, status, after) => {
       const { goalId, expenseId } = await spentGoal();
       await db.query('UPDATE savings_goals SET deleted_at = NULL');
       const body = tyres({ amount: '260', savingsGoalId: goalId });
-      const res = await whileGoalIsDeleted(goalId, () => expense('PUT', `/${expenseId}`, body));
-      expect(res.statusCode).toBe(200);
-      expect(await goals()).toEqual([[4000, false]]);
+      const res = await whileGoalIsDeleted(goalId, () =>
+        expense(method, method === 'POST' ? '' : `/${expenseId}`, body),
+      );
+      expect(res.statusCode).toBe(status);
+      expect(await goals()).toEqual([after]);
     });
 
     it('keeps the goal another member gave it while the rate was being fetched, when it says nothing of one', async () => {

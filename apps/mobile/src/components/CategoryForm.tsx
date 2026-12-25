@@ -1,15 +1,12 @@
 import { type ReactNode, useRef, useState } from 'react';
-import { Keyboard, ScrollView, StyleSheet, type TextInputInstance, View } from 'react-native';
+import { ScrollView, StyleSheet, type TextInputInstance, View } from 'react-native';
 import { useAnnouncedError } from '@/announcedError';
 import { ApiError } from '@/api/apiError';
 import type { Category } from '@/api/types';
 import { useColors, useThemedStyles } from '@/appearance/AppearanceContext';
 import { Button } from '@/components/Button';
-import { CategoryIconPicker } from '@/components/CategoryIconPicker';
-import { findCategoryIcon } from '@/components/categoryIcons';
+import { CategoryIconField } from '@/components/CategoryIconPicker';
 import { ErrorLine } from '@/components/ErrorLine';
-import { Icon, StrokeIcon } from '@/components/Icon';
-import { Pressable } from '@/components/Pressable';
 import { Text } from '@/components/Text';
 import { fieldStyle, symbolStyle, TextField } from '@/components/TextField';
 import { type CategoryFields, checkFields } from '@/data/categoryForm';
@@ -17,9 +14,6 @@ import { nameRefusedText } from '@/data/categoryName';
 import { overIncomeText } from '@/data/overIncome';
 import { monthName } from '@/format';
 import { type Palette, space } from '@/theme';
-
-/** The chosen icon in the Icon field: Icon's own default size, like the chevron beside it. */
-const FIELD_ICON_SIZE = 20;
 
 /**
  * A category's name and planned amount with one Save, for adding and editing in a 'YYYY-MM' month (brief 065): checks
@@ -52,15 +46,12 @@ export function CategoryForm({
   const [nameText, setNameText] = useState(current?.displayName ?? '');
   const [amountText, setAmountText] = useState(current?.plannedEur ?? '');
   const [icon, setIcon] = useState(current?.icon ?? null);
-  const [picking, setPicking] = useState(false);
   const { error, showError, clearError } = useAnnouncedError();
   // The month ended, or the edited category left it, meanwhile: saving again can't help.
   const [gone, setGone] = useState(false);
   // `busy` disables the button only after a re-render; two presses in one tick would both get here.
   const inFlight = useRef(false);
   const amountInput = useRef<TextInputInstance>(null);
-
-  const chosen = findCategoryIcon(icon);
 
   async function submit() {
     if (inFlight.current || gone) return;
@@ -149,42 +140,15 @@ export function CategoryForm({
         </View>
       </View>
 
-      <View style={styles.field}>
-        <Text variant="label" color="muted">
-          Icon
-        </Text>
-        <Text variant="labelRegular" color="muted">
-          Same in every month
-        </Text>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Icon: ${chosen?.label ?? 'Letter'}`}
-          aria-expanded={picking}
-          disabled={busy || gone}
-          onPress={() => {
-            Keyboard.dismiss();
-            setPicking(!picking);
-          }}
-          style={[styles.input, styles.iconField]}
-        >
-          <View style={styles.iconChoice}>
-            {chosen ? <StrokeIcon paths={chosen.paths} size={FIELD_ICON_SIZE} color={colors.text} /> : null}
-            <Text variant="input">{chosen?.label ?? 'Letter'}</Text>
-          </View>
-          <Icon name="down" color={colors.muted} />
-        </Pressable>
-        {picking ? (
-          <CategoryIconPicker
-            value={icon}
-            disabled={busy || gone}
-            onChange={(picked) => {
-              setIcon(picked);
-              setPicking(false);
-              clearError();
-            }}
-          />
-        ) : null}
-      </View>
+      <CategoryIconField
+        value={icon}
+        hint="Same in every month"
+        disabled={busy || gone}
+        onChange={(picked) => {
+          setIcon(picked);
+          clearError();
+        }}
+      />
 
       <ErrorLine text={error} />
 
@@ -205,6 +169,4 @@ const makeStyles = (colors: Palette) =>
     symbol: symbolStyle,
     input: fieldStyle(colors),
     amount: { paddingLeft: space.xxxl, fontVariant: ['tabular-nums'] },
-    iconField: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    iconChoice: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   });

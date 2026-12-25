@@ -80,6 +80,17 @@ export default function Savings() {
                         amount={balance}
                         label={`${goal.name}, ${balance}` + (added ? `, ${added}` : '')}
                         onPress={() => pushOnce({ pathname: '/goal/[goalId]', params: { goalId: goal.goalId, month } })}
+                        // In an ended month too: it adds to today.
+                        action={
+                          <IconButton
+                            icon="plus"
+                            label={`Add money to ${goal.name}`}
+                            tone="accent"
+                            onPress={() =>
+                              pushOnce({ pathname: '/savings-entry', params: { goalId: goal.goalId, month } })
+                            }
+                          />
+                        }
                       >
                         {added && (
                           <Text variant="caption" color="muted" tabular>

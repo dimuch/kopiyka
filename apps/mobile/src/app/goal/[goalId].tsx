@@ -57,7 +57,7 @@ function GoalPage({ goalId, month }: { goalId: number; month: string | null }) {
   const barRoom = useTabBarRoom();
   const pushOnce = usePushOnce();
   const goal = value?.goal;
-  // The form gets the month too: after a reload there's no page to go back to on web.
+  // The forms get the month too: after a reload there's no page to go back to on web.
   const link = month ? { goalId, month } : { goalId };
 
   return (
@@ -66,12 +66,20 @@ function GoalPage({ goalId, month }: { goalId: number; month: string | null }) {
         back={{ label: 'Back', onPress: () => backOr(savingsTab(month)) }}
         trailing={
           goal ? (
-            <IconButton
-              icon="edit"
-              label="Edit goal"
-              tone="muted"
-              onPress={() => pushOnce({ pathname: '/goal-form', params: link })}
-            />
+            <>
+              <IconButton
+                icon="plus"
+                label={`Add money to ${goal.name}`}
+                tone="accent"
+                onPress={() => pushOnce({ pathname: '/savings-entry', params: link })}
+              />
+              <IconButton
+                icon="edit"
+                label="Edit goal"
+                tone="muted"
+                onPress={() => pushOnce({ pathname: '/goal-form', params: link })}
+              />
+            </>
           ) : null
         }
       />

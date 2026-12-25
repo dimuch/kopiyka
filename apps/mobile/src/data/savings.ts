@@ -1,4 +1,5 @@
 import { api } from '@/api/client';
+import type { Currency } from '@/api/types';
 import type { GoalFields } from '@/data/goalForm';
 
 /** Adds a savings goal to the ledger (brief 139d). The reply isn't read: screens reload on focus. */
@@ -14,4 +15,17 @@ export async function editGoal(ledgerId: number, goalId: number, changes: Partia
 /** Deletes a goal that holds no money (else 409 goal_not_empty); there's no Undo. */
 export async function deleteGoal(ledgerId: number, goalId: number): Promise<void> {
   await api(`/api/ledgers/${ledgerId}/savings/goals/${goalId}`, { method: 'DELETE' });
+}
+
+/** The POST body: only the entered side; the API prices the other at the date's NBU rate. */
+export interface EntryInput {
+  entryDate: string;
+  note: string;
+  amount: string;
+  currency: Currency;
+}
+
+/** Adds money to a goal. */
+export async function saveEntry(ledgerId: number, goalId: number, input: EntryInput): Promise<void> {
+  await api(`/api/ledgers/${ledgerId}/savings/goals/${goalId}/entries`, { method: 'POST', body: input });
 }

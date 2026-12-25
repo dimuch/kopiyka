@@ -149,7 +149,7 @@ Line counts (added + removed) are the draft's, divided between slices by hand.
     above the tab bar or the Undo bar; the title stays put. `HomeCards`, `moneyCards` and the demo's Home don't change.
   - Tests: savingsFigures.test.ts → `savingsCard`: loading, failed, no goals "Not set", goals at €0 "€0", a sum with cents, a
     failed refresh that keeps its figure. Verify: at 375×667 the cards' boxes; with two invites, scroll to Settings.
-- [ ] 5. Add money to a savings goal (≈ 230; over 150, because the form alone is about 175)
+- [x] 5. Add money to a savings goal (≈ 230; over 150, because the form alone is about 175)
   - Files: apps/mobile/src/app/savings-entry.tsx, apps/mobile/src/data/entryForm.ts, apps/mobile/src/data/savings.ts,
     apps/mobile/src/app/\_layout.tsx, apps/mobile/src/app/goal/[goalId].tsx, apps/mobile/src/app/(tabs)/savings.tsx,
     apps/mobile/scripts/buildCheck.mts, apps/mobile/test/entryForm.test.ts, apps/mobile/test/buildCheck.test.ts

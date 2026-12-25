@@ -50,6 +50,7 @@ export const BANNED_IN_DEMO = [
   'src/app/login.tsx',
   'src/app/members.tsx',
   'src/app/no-ledger.tsx',
+  'src/app/savings-entry.tsx',
   'src/api/client.ts',
   'src/api/baseUrl.ts',
   'src/auth/',

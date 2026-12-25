@@ -31,6 +31,7 @@ function Screens() {
         <Stack.Screen name="category-form" options={{ presentation: 'modal' }} />
         <Stack.Screen name="income-item" options={{ presentation: 'modal' }} />
         <Stack.Screen name="goal-form" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="savings-entry" options={{ presentation: 'modal' }} />
         <Stack.Screen name="actual-end" options={{ presentation: 'modal' }} />
       </Stack.Protected>
       <Stack.Protected guard={state.status === 'noLedger'} redirectTo={landing}>

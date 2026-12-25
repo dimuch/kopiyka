@@ -277,3 +277,11 @@ Settled at Gate A, under the user's standing OK for this run:
 ## Deviations
 
 ## Consolidate
+
+CONSOLIDATE: reused 0 · extracted 0 · left 3 (`GOAL_MOVES`, `GOAL_BALANCE` and `ROW_NAME` already serve every query that needs
+them)
+
+- LEFT `canPayFrom` in `expenses/routes.ts`: both its callers are there.
+- LEFT `GoalExpenseDto` beside `ExpenseDto`: a goal's page needs the category's name and not the rate, author or times.
+- LEFT the "read, price, then read again under the lock" shape in an expense's edit beside a savings entry's: other checks at each
+  step, and only the pricing is common, which `priceAtDate` already is.

@@ -165,7 +165,7 @@ leave money in a deleted goal. Routes' tests are in savings.int.test.ts unless s
   - Change: `restoreGoalsWithMoney`, called at the end of `removeFromMonth` and `restoreToMonth`.
   - Tests: a removal gives €300 back to a deleted goal, which returns, and €100 to a live one; the restore takes both again,
     and a goal emptied and deleted in between returns at −€300. A deleted goal at €0 stays deleted.
-- [ ] 4. Bring a deleted goal back when its expense is deleted or restored (61 lines)
+- [x] 4. Bring a deleted goal back when its expense is deleted or restored (61 lines)
   - Files: apps/api/src/expenses/routes.ts, apps/api/src/ledgers/lock.ts (its comment), apps/api/test/savings.int.test.ts
   - Change: `setDeleted` runs in a transaction: lock, the same `UPDATE`, `restoreGoalsWithMoney`.
   - Tests: both directions, with another ledger's deleted goal left alone; "waits for the deletion of its goal, and then brings

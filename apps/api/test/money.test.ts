@@ -1,10 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { AMOUNT_RE, centsToString, convert, e4ToString, rateToE4, SIGNED_AMOUNT_RE, toCents } from '../src/money.js';
+import {
+  AMOUNT_RE,
+  centsToString,
+  convert,
+  e4ToString,
+  isPositiveAmount,
+  rateToE4,
+  SIGNED_AMOUNT_RE,
+  toCents,
+} from '../src/money.js';
 
 describe('money', () => {
   it('validates amounts as at most 8 digits and 2 decimals', () => {
     for (const ok of ['0.01', '12', '12.5', '12.50', '99999999.99']) expect(AMOUNT_RE.test(ok)).toBe(true);
     for (const bad of ['', '-1', '1.234', '1e3', '123456789', '.5', '1.']) expect(AMOUNT_RE.test(bad)).toBe(false);
+  });
+
+  it('tells an amount above zero from zero and from text that is no amount', () => {
+    for (const ok of ['0.01', '12.5', '99999999.99']) expect(isPositiveAmount(ok)).toBe(true);
+    for (const bad of ['0', '0.00', '-1', '1.234', 'abc', '']) expect(isPositiveAmount(bad)).toBe(false);
   });
 
   it('converts between strings and cents', () => {

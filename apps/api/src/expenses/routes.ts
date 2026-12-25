@@ -5,7 +5,7 @@ import type { AppDeps } from '../app.js';
 import { monthOf, monthStart, nextMonthStart, previousMonthStart } from '../dates.js';
 import { withTransaction } from '../db.js';
 import { inMonthList } from '../categories/monthLists.js';
-import { AMOUNT_RE, toCents } from '../money.js';
+import { isPositiveAmount } from '../money.js';
 import { checkMonthOpen, MonthString } from '../monthChecks.js';
 import { type PricedAmount, priceAtDate } from '../rates/pricing.js';
 import { RateDate } from '../rates/service.js';
@@ -54,10 +54,7 @@ const ExpenseBody = z.object({
   amount: z
     .union([z.string(), z.number()])
     .transform(String)
-    .refine(
-      (amount) => AMOUNT_RE.test(amount) && toCents(amount) > 0n,
-      'expected a positive amount with at most 2 decimals',
-    ),
+    .refine(isPositiveAmount, 'expected a positive amount with at most 2 decimals'),
   currency: z.enum(['EUR', 'UAH']),
 });
 type ExpenseInput = z.infer<typeof ExpenseBody>;

@@ -127,7 +127,7 @@ Line counts are added + removed, from the draft.
     both call sites and the order of refusals stay. `insertExpense` takes `PricedAmount`.
   - Tests: expenses.int.test.ts and expenses.repeat.int.test.ts pass unmodified. They don't read the log, so compare
     the warning by eye: `{ err, date }` and "EUR rate unavailable for expense" (the same before and after in the draft).
-- [ ] 2. Share the check that an amount is more than zero (34 lines)
+- [x] 2. Share the check that an amount is more than zero (34 lines)
   - Files: apps/api/src/money.ts, apps/api/src/expenses/routes.ts, apps/api/src/income/routes.ts, apps/api/test/money.test.ts
   - Change: `isPositiveAmount`, used by both schemas with their messages unchanged.
   - Tests: money.test.ts → `'0.01'`, `'12.5'`, `'99999999.99'` pass; `'0'`, `'0.00'`, `'-1'`, `'1.234'`, `'abc'`, `''`

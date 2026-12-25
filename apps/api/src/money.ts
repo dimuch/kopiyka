@@ -17,6 +17,11 @@ export function toCents(amount: string): bigint {
   return BigInt(whole!) * 100n + BigInt(frac.padEnd(2, '0'));
 }
 
+/** An AMOUNT_RE amount of at least a cent. One check, so toCents never sees text that isn't an amount. */
+export function isPositiveAmount(amount: string): boolean {
+  return AMOUNT_RE.test(amount) && toCents(amount) > 0n;
+}
+
 /** 1250n → '12.50' */
 export function centsToString(cents: bigint): string {
   const sign = cents < 0n ? '-' : '';

@@ -120,7 +120,7 @@ Line counts (added + removed) come from the draft; those of slices 4–8 are div
   - Verify: layout snapshots (`docs/design/layout-snapshots.md`) of Expenses in the current and an ended month, light and
     dark, with a category under, near and over its plan. The before set is taken on the base. Then a drag, a tap and "+" by
     hand. `yarn mobile export:web && yarn mobile check-builds`.
-- [ ] 2. Move the category form's icon field beside its picker (≈ 135)
+- [x] 2. Move the category form's icon field beside its picker (≈ 135)
   - Files: apps/mobile/src/components/CategoryIconPicker.tsx, apps/mobile/src/components/CategoryForm.tsx
   - Change: `CategoryIconField` holds the label, the button, its open state and the picker. The picker is no longer exported.
   - Verify: layout snapshots of `/category-form` for adding and editing, picker closed and open, light and dark; pick an

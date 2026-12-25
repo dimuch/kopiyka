@@ -1,26 +1,88 @@
-import { StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { Keyboard, StyleSheet, View } from 'react-native';
 import { useColors, useThemedStyles } from '@/appearance/AppearanceContext';
-import { CATEGORY_ICON_THEMES } from '@/components/categoryIcons';
-import { StrokeIcon } from '@/components/Icon';
+import { CATEGORY_ICON_THEMES, findCategoryIcon } from '@/components/categoryIcons';
+import { Icon, StrokeIcon } from '@/components/Icon';
 import { Pressable } from '@/components/Pressable';
 import { Text } from '@/components/Text';
+import { fieldStyle } from '@/components/TextField';
 import { type Palette, radius, size, space } from '@/theme';
 
 /** The drawn icon inside a 44pt cell. */
 const ICON_SIZE = 22;
+/** The chosen icon in the field: Icon's own default size, like the chevron beside it. */
+const FIELD_ICON_SIZE = 20;
+
+/** A form's Icon field, for a category or a savings goal: the chosen icon's name, opening the picker under it. */
+export function CategoryIconField({
+  value,
+  onChange,
+  disabled,
+  hint,
+}: {
+  value: string | null;
+  onChange: (icon: string | null) => void;
+  disabled: boolean;
+  /** A line under the label. */
+  hint?: string;
+}) {
+  const colors = useColors();
+  const styles = useThemedStyles(makeStyles);
+  const [picking, setPicking] = useState(false);
+  const chosen = findCategoryIcon(value);
+  return (
+    <View style={styles.field}>
+      <Text variant="label" color="muted">
+        Icon
+      </Text>
+      {hint ? (
+        <Text variant="labelRegular" color="muted">
+          {hint}
+        </Text>
+      ) : null}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Icon: ${chosen?.label ?? 'Letter'}`}
+        aria-expanded={picking}
+        disabled={disabled}
+        onPress={() => {
+          Keyboard.dismiss();
+          setPicking(!picking);
+        }}
+        style={styles.input}
+      >
+        <View style={styles.choice}>
+          {chosen ? <StrokeIcon paths={chosen.paths} size={FIELD_ICON_SIZE} color={colors.text} /> : null}
+          <Text variant="input">{chosen?.label ?? 'Letter'}</Text>
+        </View>
+        <Icon name="down" color={colors.muted} />
+      </Pressable>
+      {picking ? (
+        <CategoryIconPicker
+          value={value}
+          disabled={disabled}
+          onChange={(picked) => {
+            onChange(picked);
+            setPicking(false);
+          }}
+        />
+      ) : null}
+    </View>
+  );
+}
 
 /**
  * Brief 114: a category's icon as one radio group: "Letter" (no icon), then each theme's icons in a wrap grid, the
  * chosen one on the accent tint. Radios like AppearancePicker's, so a screen reader says "Dog, radio button, selected".
  */
-export function CategoryIconPicker({
+function CategoryIconPicker({
   value,
   onChange,
-  disabled = false,
+  disabled,
 }: {
   value: string | null;
   onChange: (icon: string | null) => void;
-  disabled?: boolean;
+  disabled: boolean;
 }) {
   const colors = useColors();
   const styles = useThemedStyles(makeStyles);
@@ -74,6 +136,9 @@ export function CategoryIconPicker({
 
 const makeStyles = (colors: Palette) =>
   StyleSheet.create({
+    field: { gap: space.sm },
+    input: { ...fieldStyle(colors), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+    choice: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
     group: { gap: space.lg },
     letterTouch: { alignSelf: 'flex-start', minHeight: size.iconButton, justifyContent: 'center' },
     letter: {

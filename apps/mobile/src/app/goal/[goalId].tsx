@@ -15,8 +15,10 @@ import { Pressable } from '@/components/Pressable';
 import { ScreenHeader } from '@/components/ScreenHeader';
 import { PageTabBar, useTabBarRoom } from '@/components/TabBar';
 import { Text } from '@/components/Text';
+import { UndoToast, useToastRoom } from '@/components/UndoToast';
 import { expenseLocked } from '@/data/expenseLock';
 import { entriesByDay, goalTileKey } from '@/data/savingsFigures';
+import { setPendingUndo, useUndoOffer } from '@/data/undo';
 import { useGoal } from '@/data/useGoal';
 import { eur, kyivToday, shortDate, toCents, uah } from '@/format';
 import { parseIdParam, parseMonthParam } from '@/linkParams';
@@ -57,11 +59,19 @@ function GoalPage({ goalId, month }: { goalId: number; month: string | null }) {
   const styles = useThemedStyles(makeStyles);
   const { ledger } = useSession();
   const { value, error, reload } = useGoal(ledger.ledgerId, goalId);
+  const toast = useUndoOffer(reload);
+  const toastRoom = useToastRoom();
   const barRoom = useTabBarRoom();
   const pushOnce = usePushOnce();
   const goal = value?.goal;
   // The forms get the month too: after a reload there's no page to go back to on web.
   const link = month ? { goalId, month } : { goalId };
+
+  function edit() {
+    // The goal can be deleted there, and this page with it: its Undo then goes on to the Savings tab.
+    if (toast.offer?.status === 'offer' || toast.offer?.status === 'failed') setPendingUndo(toast.offer.undo);
+    pushOnce({ pathname: '/goal-form', params: link });
+  }
 
   return (
     <>
@@ -76,19 +86,14 @@ function GoalPage({ goalId, month }: { goalId: number; month: string | null }) {
                 tone="accent"
                 onPress={() => pushOnce({ pathname: '/savings-entry', params: link })}
               />
-              <IconButton
-                icon="edit"
-                label="Edit goal"
-                tone="muted"
-                onPress={() => pushOnce({ pathname: '/goal-form', params: link })}
-              />
+              <IconButton icon="edit" label="Edit goal" tone="muted" onPress={edit} />
             </>
           ) : null
         }
       />
       <ScrollView
-        // Ends 16pt above the tab bar, so nothing scrolls behind it.
-        style={[styles.scroll, { marginBottom: barRoom }]}
+        // Ends 16pt above the tab bar, or above the Undo bar while it shows.
+        style={[styles.scroll, { marginBottom: toast.offer ? toastRoom : barRoom }]}
         contentContainerStyle={styles.content}
       >
         <GoalLoad value={value} error={error} reload={reload}>
@@ -109,6 +114,7 @@ function GoalPage({ goalId, month }: { goalId: number; month: string | null }) {
           )}
         </GoalLoad>
       </ScrollView>
+      {toast.offer ? <UndoToast offer={toast.offer} onUndo={toast.restore} /> : null}
     </>
   );
 }

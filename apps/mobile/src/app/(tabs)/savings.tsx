@@ -14,8 +14,10 @@ import { ScreenHeader } from '@/components/ScreenHeader';
 import { useTabBarRoom } from '@/components/TabBar';
 import { Text } from '@/components/Text';
 import { TileRow } from '@/components/TileRow';
+import { UndoToast, useToastRoom } from '@/components/UndoToast';
 import { addedText, goalTileKey, savingsTotals } from '@/data/savingsFigures';
 import { tabTitle } from '@/data/tabItems';
+import { useUndoOffer } from '@/data/undo';
 import { useSavings } from '@/data/useSavings';
 import { eur, kyivMonth, monthName, toCents } from '@/format';
 import { parseMonthParam } from '@/linkParams';
@@ -29,6 +31,7 @@ import { type Palette, space } from '@/theme';
 export default function Savings() {
   const styles = useThemedStyles(makeStyles);
   const barRoom = useTabBarRoom();
+  const toastRoom = useToastRoom();
   const pushOnce = usePushOnce();
   const { ledger } = useSession();
   const params = useLocalSearchParams<{ month?: string | string[] }>();
@@ -36,6 +39,8 @@ export default function Savings() {
   // A missing or malformed month opens the current one.
   const month = parseMonthParam(params.month) ?? thisMonth;
   const { goals, error, reload } = useSavings(ledger.ledgerId, month);
+  // An entry's Undo comes here when its goal's page is gone, or was never open.
+  const toast = useUndoOffer(reload);
   const addGoal = () => pushOnce({ pathname: '/goal-form', params: { month } });
 
   return (
@@ -52,7 +57,10 @@ export default function Savings() {
         trailing={goals ? <IconButton icon="plus" label="Add a goal" tone="accent" onPress={addGoal} /> : null}
       />
 
-      <ScrollView style={[styles.scroll, { marginBottom: barRoom }]} contentContainerStyle={styles.content}>
+      <ScrollView
+        style={[styles.scroll, { marginBottom: toast.offer ? toastRoom : barRoom }]}
+        contentContainerStyle={styles.content}
+      >
         <LoadState
           data={goals}
           error={error}
@@ -106,6 +114,7 @@ export default function Savings() {
           }
         </LoadState>
       </ScrollView>
+      {toast.offer ? <UndoToast offer={toast.offer} onUndo={toast.restore} /> : null}
     </SafeAreaView>
   );
 }

@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest';
+import type { SavingsGoal } from '@/api/types';
+import { addedText, goalTileKey, savingsTotals } from '@/data/savingsFigures';
+import { categoryTile } from '@/theme';
+
+const goal = (balanceEur: string, addedEur: string): SavingsGoal => ({
+  goalId: 1,
+  name: 'Vacation',
+  icon: null,
+  startingEur: '0.00',
+  balanceEur,
+  addedEur,
+});
+
+describe('savingsTotals', () => {
+  it('adds up balances and what was added, to the cent', () => {
+    // 0.10 + 0.20 is 0.30 in cents; floats would give 0.30000000000000004.
+    expect(savingsTotals([goal('150.10', '0.10'), goal('20.20', '0.20')])).toEqual({
+      savedCents: 17030,
+      addedCents: 30,
+    });
+  });
+
+  it('is €0 without goals', () => {
+    expect(savingsTotals([])).toEqual({ savedCents: 0, addedCents: 0 });
+  });
+});
+
+describe('addedText', () => {
+  it.each([
+    [5000, '2026-10', '€50 added in October'],
+    [1250, '2026-11', '€12.50 added in November'],
+    [0, '2026-11', '€0 added in November'],
+  ])('%i cents in %s → %s', (cents, month, expected) => {
+    expect(addedText(cents, month)).toBe(expected);
+  });
+});
+
+describe('goalTileKey', () => {
+  it('gives goals made one after another clearly different hues', () => {
+    const hues = Array.from({ length: 30 }, (_, index) =>
+      Number(/\d+/.exec(categoryTile(goalTileKey(index + 1), 'light').fg)![0]),
+    );
+    const apart = (first: number, second: number) => Math.min(Math.abs(first - second), 360 - Math.abs(first - second));
+
+    // Each goal against the next three.
+    const closest = Math.min(
+      ...hues.flatMap((hue, index) => hues.slice(index + 1, index + 4).map((later) => apart(hue, later))),
+    );
+    expect(closest).toBeGreaterThanOrEqual(15);
+  });
+});

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { changedGoalFields, checkGoal } from '@/data/goalForm';
+import { changedGoalFields, checkGoal, goalRefusedText } from '@/data/goalForm';
 
 const nameError = { error: 'A name needs 1 to 40 characters.' };
 const amountError = { error: 'Enter an amount in euros, like 120 or 120.50.' };
@@ -33,5 +33,16 @@ describe('changedGoalFields', () => {
     [{ name: 'Vacation', starting: '500.00', icon: null }, { icon: null }],
   ])('%j against Vacation gives %j', (fields, expected) => {
     expect(changedGoalFields(fields, vacation)).toEqual(expected);
+  });
+});
+
+describe('goalRefusedText', () => {
+  it.each([
+    ['goal_not_empty', 'This goal holds money, so it can’t be deleted. Its balance has to be €0 first.'],
+    ['not_found', 'This goal isn’t there any more.'],
+    ['internal', null],
+    [null, null],
+  ])('%j → %j', (code, expected) => {
+    expect(goalRefusedText(code)).toBe(expected);
   });
 });

@@ -963,6 +963,8 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
   describe('expenses paid from a goal', () => {
     let car: number;
 
+    const expense = (method: 'POST' | 'PUT' | 'DELETE', path: string, payload?: object) =>
+      app.inject({ method, url: `/api/ledgers/${owner.ledgerId}/expenses${path}`, headers: auth, payload });
     const category = (method: 'POST' | 'DELETE', path = '') =>
       app.inject({
         method,
@@ -1020,6 +1022,33 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
           })
         ).statusCode,
       ).toBe(200);
+    });
+
+    it('gives the money back when deleted and takes it again when restored, with a deleted goal back each time', async () => {
+      const { goalId, expenseId } = await spentGoal();
+      await storeGoal('Theirs', { user: stranger, deleted: true, starting: '5.00' });
+
+      expect((await expense('DELETE', `/${expenseId}`)).statusCode).toBe(204);
+      expect(await goals()).toEqual([
+        [30000, false],
+        [500, true],
+      ]);
+
+      await db.query('UPDATE savings_entries SET deleted_at = ?', [clock]);
+      expect((await remove(goalId)).statusCode).toBe(204);
+      expect((await expense('POST', `/${expenseId}/restore`)).statusCode).toBe(200);
+      expect(await goals()).toEqual([
+        [-30000, false],
+        [500, true],
+      ]);
+    });
+
+    it('waits for the deletion of its goal, and then brings it back', async () => {
+      const { goalId, expenseId } = await spentGoal();
+      await db.query('UPDATE savings_goals SET deleted_at = NULL');
+      const res = await whileGoalIsDeleted(goalId, () => expense('DELETE', `/${expenseId}`));
+      expect(res.statusCode).toBe(204);
+      expect(await goals()).toEqual([[30000, false]]);
     });
   });
 });

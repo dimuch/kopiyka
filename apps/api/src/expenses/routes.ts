@@ -5,10 +5,12 @@ import type { AppDeps } from '../app.js';
 import { monthOf, monthStart, nextMonthStart, previousMonthStart } from '../dates.js';
 import { withTransaction } from '../db.js';
 import { inMonthList } from '../categories/monthLists.js';
+import { lockLedger } from '../ledgers/lock.js';
 import { isPositiveAmount } from '../money.js';
 import { checkMonthOpen, MonthString } from '../monthChecks.js';
 import { type PricedAmount, priceAtDate } from '../rates/pricing.js';
 import { RateDate } from '../rates/service.js';
+import { restoreGoalsWithMoney } from '../savings/goals.js';
 import { rankNames } from './nameSuggestions.js';
 import { findRepeat } from './repeatCall.js';
 
@@ -246,17 +248,23 @@ export async function expenseRoutes(app: FastifyInstance, deps: AppDeps): Promis
 
   /**
    * Sets or clears deleted_at on an expense of this ledger; false when no expense was in the other state.
-   * A restore also needs a live category: a deleted one's expenses come back with it.
+   * A restore also needs a live category: a deleted one's expenses come back with it. Both change what the expense's
+   * goal holds, so they take the lock its deletion takes.
    */
   async function setDeleted(ledgerId: number, expenseId: number, deleted: boolean): Promise<boolean> {
-    const [res] = await db.query<ResultSetHeader>(
-      `UPDATE expenses e JOIN categories c ON c.category_id = e.category_id
-          SET e.deleted_at = ?, e.updated_at = e.updated_at -- not an edit; keep ON UPDATE from firing
-        WHERE e.expense_id = ? AND c.ledger_id = ? AND e.deleted_at IS ${deleted ? '' : 'NOT '}NULL
-          ${deleted ? '' : `AND c.deleted_at IS NULL AND ${inMonthList('e.expense_date')}`}`,
-      [deleted ? now() : null, expenseId, ledgerId],
-    );
-    return res.affectedRows === 1;
+    return withTransaction(db, async (conn) => {
+      await lockLedger(conn, ledgerId);
+      const [res] = await conn.query<ResultSetHeader>(
+        `UPDATE expenses e JOIN categories c ON c.category_id = e.category_id
+            SET e.deleted_at = ?, e.updated_at = e.updated_at -- not an edit; keep ON UPDATE from firing
+          WHERE e.expense_id = ? AND c.ledger_id = ? AND e.deleted_at IS ${deleted ? '' : 'NOT '}NULL
+            ${deleted ? '' : `AND c.deleted_at IS NULL AND ${inMonthList('e.expense_date')}`}`,
+        [deleted ? now() : null, expenseId, ledgerId],
+      );
+      if (res.affectedRows !== 1) return false;
+      await restoreGoalsWithMoney(conn, ledgerId);
+      return true;
+    });
   }
 
   // Soft delete: the row stays so the app's Undo can restore it. An ended month's expenses stay as they are (brief 041).

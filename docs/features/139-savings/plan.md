@@ -157,7 +157,7 @@ Line counts are from the draft. The test file grows slice by slice.
     later and deleted ones out": €100 on 1 Oct, €50 on 31 Oct, €7 on 1 Nov and a deleted €900 read €0 in September,
     €150 (added €150) in October, €157 (added €7) in November, beside a goal that is only a €20 starting amount;
     missing and malformed month 400; another ledger's goals never listed; 401 and non-member 404.
-- [ ] 3. Create a savings goal (≈ 65 lines)
+- [x] 3. Create a savings goal (≈ 65 lines)
   - Files: apps/api/src/savings/routes.ts, apps/api/test/savings.int.test.ts
   - Change: `GoalBody` and `POST /savings/goals`.
   - Tests: the name is trimmed, `'500.5'` becomes `'500.50'`, and another member then lists it with that balance and

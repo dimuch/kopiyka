@@ -144,7 +144,7 @@ Line counts are added + removed, from the draft.
     - The same four 404s as in slice 2, with a `fetchRate` that throws, so no rate was asked for; malformed id 400.
     - "answers 404 when the entry is deleted while its rate is being fetched": the `fetchRate` stub deletes it.
     - "waits for the deletion of its goal, and is then refused", with a €0.00 entry. 401; non-member 404.
-- [ ] 4. Restore a deleted savings entry, and its goal with it (115 lines: 37 of code)
+- [x] 4. Restore a deleted savings entry, and its goal with it (115 lines: 37 of code)
   - Files: apps/api/src/savings/entryRoutes.ts, apps/api/test/savings.int.test.ts
   - Change: `loadEntry`'s `deleted` and the restore route. The five-reply test goes on through a restore.
   - Tests:

@@ -114,7 +114,7 @@ Line counts are added + removed, from the draft.
     apps/api/src/app.ts
   - Change: the table above; `app.ts` registers `savingsEntryRoutes` after `savingsRoutes`. No SQL, message or order changes.
   - Tests: savings.int.test.ts and apiTokens.auth.int.test.ts pass unmodified.
-- [ ] 2. Delete a savings entry (119 lines: 44 of code)
+- [x] 2. Delete a savings entry (119 lines: 44 of code)
   - Files: apps/api/src/savings/entryRoutes.ts, apps/api/src/savings/routes.ts, apps/api/test/savings.int.test.ts
   - Change: `EntryParams`, `ENTRY_COLUMNS`, `loadEntry` and the `DELETE` route, which sets `deleted_at` to `now()`.
   - Test helpers: `storedEntries()` (`SELECT *`, to show that a refusal changed nothing) and `whileGoalIsDeleted`, which

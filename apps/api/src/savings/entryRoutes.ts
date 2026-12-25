@@ -1,9 +1,9 @@
 import type { FastifyInstance } from 'fastify';
-import type { ResultSetHeader, RowDataPacket } from 'mysql2/promise';
+import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import { z } from 'zod';
 import type { AppDeps } from '../app.js';
-import { monthOf } from '../dates.js';
-import { withTransaction } from '../db.js';
+import { monthEnded, monthOf } from '../dates.js';
+import { type Db, withTransaction } from '../db.js';
 import { lockLedger } from '../ledgers/lock.js';
 import { type Currency, isPositiveAmount } from '../money.js';
 import { checkMonthOpen } from '../monthChecks.js';
@@ -22,6 +22,10 @@ export interface SavingsEntryDto {
   enteredCurrency: Currency;
 }
 
+/** What `toEntryDto` reads. */
+export const ENTRY_COLUMNS = 'entry_id, entry_date, note, amount_eur, amount_uah, entered_currency';
+
+const EntryParams = z.object({ entryId: z.coerce.number().int().positive() });
 const EntryBody = z.object({
   entryDate: RateDate,
   note: z.string().trim().max(200).default(''),
@@ -38,6 +42,16 @@ export function toEntryDto(row: RowDataPacket): SavingsEntryDto {
     amountUah: row.amount_uah,
     enteredCurrency: row.entered_currency,
   };
+}
+
+/** A live entry in a live goal of this ledger; null when there's none. */
+async function loadEntry(db: Db | PoolConnection, ledgerId: number, entryId: number): Promise<SavingsEntryDto | null> {
+  const [rows] = await db.query<RowDataPacket[]>(
+    `SELECT ${ENTRY_COLUMNS} FROM savings_entries s JOIN savings_goals g ON g.goal_id = s.goal_id
+      WHERE s.entry_id = ? AND g.ledger_id = ? AND s.deleted_at IS NULL AND g.deleted_at IS NULL`,
+    [entryId, ledgerId],
+  );
+  return rows[0] ? toEntryDto(rows[0]) : null;
 }
 
 /** The money added to savings goals (brief 139b). Any member writes any entry; one dated in an ended month is locked. */
@@ -71,5 +85,21 @@ export async function savingsEntryRoutes(app: FastifyInstance, deps: AppDeps): P
     if (entryId === null) return reply.code(404).send({ error: 'not_found' });
     const dto: SavingsEntryDto = { entryId, entryDate, note, amountEur, amountUah, enteredCurrency: currency };
     return reply.code(201).send(dto);
+  });
+
+  // Soft delete: the row stays, so it can be restored.
+  app.delete('/api/ledgers/:id/savings/entries/:entryId', guards, async (req, reply) => {
+    const { entryId } = EntryParams.parse(req.params);
+    const ledgerId = req.ledger!.ledgerId;
+    const refused = await withTransaction(db, async (conn) => {
+      await lockLedger(conn, ledgerId);
+      const entry = await loadEntry(conn, ledgerId, entryId);
+      if (!entry) return 'not_found';
+      if (monthEnded(monthOf(entry.entryDate), now())) return 'month_ended';
+      await conn.query('UPDATE savings_entries SET deleted_at = ? WHERE entry_id = ?', [now(), entryId]);
+      return null;
+    });
+    if (refused) return reply.code(refused === 'not_found' ? 404 : 409).send({ error: refused });
+    return reply.code(204).send();
   });
 }

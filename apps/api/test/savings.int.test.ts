@@ -3,6 +3,7 @@ import type { ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
 import { createDb, type Db } from '../src/db.js';
+import { lockLedger } from '../src/ledgers/lock.js';
 import { addMember } from '../src/ledgers/members.js';
 import type { RateFetcher } from '../src/rates/nbu.js';
 import {
@@ -87,6 +88,39 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
     const [rows] = await db.query<RowDataPacket[]>('SELECT COUNT(*) AS entries FROM savings_entries');
     return rows[0]!.entries;
   };
+
+  const removeEntry = (entryId: number | string, headers: Record<string, string> = auth) =>
+    app.inject({ method: 'DELETE', url: `/api/ledgers/${owner.ledgerId}/savings/entries/${entryId}`, headers });
+
+  /** Every stored entry, whole: a refused change leaves these as they were. */
+  async function storedEntries(): Promise<RowDataPacket[]> {
+    const [rows] = await db.query<RowDataPacket[]>('SELECT * FROM savings_entries ORDER BY entry_id');
+    return rows;
+  }
+
+  /**
+   * Sends a request in the middle of its goal's deletion, between the balance check and the write: it must wait for the
+   * ledger's lock, and answers once the goal is deleted.
+   */
+  async function whileGoalIsDeleted(goalId: number, send: () => ReturnType<typeof removeEntry>) {
+    const conn = await db.getConnection();
+    try {
+      await conn.beginTransaction();
+      await lockLedger(conn, owner.ledgerId);
+      const answer = Promise.resolve(send());
+      const first = await Promise.race([
+        answer.then(() => 'answered'),
+        new Promise((resolve) => setTimeout(() => resolve('waiting'), 300)),
+      ]);
+      expect(first).toBe('waiting');
+      await conn.query('UPDATE savings_goals SET deleted_at = ? WHERE goal_id = ?', [clock, goalId]);
+      await conn.commit();
+      return await answer;
+    } finally {
+      await conn.rollback();
+      conn.release();
+    }
+  }
 
   /** The owner's goals as November lists them. */
   const listed = async () => (await list('?month=2026-11')).json().goals;
@@ -565,7 +599,10 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
       const before = await figures();
       expect(before[4]).toMatchObject({ balance: { closingEur: '1970.00' } });
 
-      expect((await add(await storeGoal('Vacation'), { amount: '100' })).statusCode).toBe(201);
+      const added = await add(await storeGoal('Vacation'), { amount: '100' });
+      expect(added.statusCode).toBe(201);
+      expect(await figures()).toEqual(before);
+      expect((await removeEntry(added.json().entryId)).statusCode).toBe(204);
       expect(await figures()).toEqual(before);
     });
 
@@ -576,6 +613,66 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
       const outside = await add(goalId, {}, await authHeader(app, stranger, clock));
       expect([outside.statusCode, outside.json()]).toEqual([404, { error: 'ledger_not_found' }]);
       expect(await entryCount()).toBe(0);
+    });
+  });
+
+  describe('DELETE /api/ledgers/:id/savings/entries/:entryId', () => {
+    it('lets a member delete an entry the owner added, and keeps its row', async () => {
+      const goalId = await storeGoal('Vacation');
+      const entryId = await storeEntry(goalId, '2026-11-02', '100.00');
+      const other = await storeEntry(goalId, '2026-11-03', '7.00');
+
+      expect((await removeEntry(entryId, await authHeader(app, member, clock))).statusCode).toBe(204);
+      expect(await listed()).toMatchObject([{ balanceEur: '7.00', addedEur: '7.00' }]);
+      const goal = (await read(goalId)).json();
+      expect(goal.balanceEur).toBe('7.00');
+      expect(goal.entries.map((entry: { entryId: number }) => entry.entryId)).toEqual([other]);
+      expect(await storedEntries()).toMatchObject([
+        { entry_id: entryId, amount_eur: '100.00', deleted_at: clock },
+        { entry_id: other, deleted_at: null },
+      ]);
+    });
+
+    it("answers 404 for an unknown, a deleted, a deleted goal's and another ledger's entry", async () => {
+      // All but the unknown one are in an ended month, so a 409 here would tell an outsider the entry exists.
+      const deleted = await storeEntry(await storeGoal('Vacation'), '2026-10-01', '5.00', true);
+      const orphan = await storeEntry(await storeGoal('Old', { deleted: true }), '2026-10-01', '0.00');
+      const theirs = await storeEntry(await storeGoal('Theirs', { user: stranger }), '2026-10-01', '5.00');
+      const before = await storedEntries();
+      for (const entryId of [999_999, deleted, orphan, theirs]) {
+        const res = await removeEntry(entryId);
+        expect([res.statusCode, res.json()]).toEqual([404, { error: 'not_found' }]);
+      }
+      expect(await storedEntries()).toEqual(before);
+      expect((await removeEntry('abc')).statusCode).toBe(400);
+    });
+
+    it('refuses an entry in an ended month', async () => {
+      const entryId = await storeEntry(await storeGoal('Vacation'), '2026-10-31', '5.00');
+      const before = await storedEntries();
+      const res = await removeEntry(entryId);
+      expect([res.statusCode, res.json()]).toEqual([409, { error: 'month_ended' }]);
+      expect(await storedEntries()).toEqual(before);
+    });
+
+    it('waits for the deletion of its goal, and is then refused', async () => {
+      // Worth €0.00, so the goal could be deleted with it.
+      const goalId = await storeGoal('Vacation');
+      const entryId = await storeEntry(goalId, '2026-11-02', '0.00');
+      const before = await storedEntries();
+      const res = await whileGoalIsDeleted(goalId, () => removeEntry(entryId));
+      expect([res.statusCode, res.json()]).toEqual([404, { error: 'not_found' }]);
+      expect(await storedEntries()).toEqual(before);
+    });
+
+    it('answers 401 without a session and 404 to someone outside the ledger', async () => {
+      const entryId = await storeEntry(await storeGoal('Vacation'), '2026-11-02', '5.00');
+      const before = await storedEntries();
+      expect((await removeEntry(entryId, {})).statusCode).toBe(401);
+
+      const outside = await removeEntry(entryId, await authHeader(app, stranger, clock));
+      expect([outside.statusCode, outside.json()]).toEqual([404, { error: 'ledger_not_found' }]);
+      expect(await storedEntries()).toEqual(before);
     });
   });
 });

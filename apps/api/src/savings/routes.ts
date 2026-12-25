@@ -8,7 +8,7 @@ import { withTransaction } from '../db.js';
 import { lockLedger } from '../ledgers/lock.js';
 import { AMOUNT_RE, centsToString, toCents } from '../money.js';
 import { MonthParams } from '../monthChecks.js';
-import { toEntryDto } from './entryRoutes.js';
+import { ENTRY_COLUMNS, toEntryDto } from './entryRoutes.js';
 import { GoalParams, loadGoal, type SavingsGoalBalanceDto, type SavingsGoalDto, toBalanceDto } from './goals.js';
 
 /** A goal's figures for one month. */
@@ -71,8 +71,7 @@ export async function savingsRoutes(app: FastifyInstance, { db, now }: AppDeps):
     const goal = await loadGoal(db, req.ledger!.ledgerId, goalId);
     if (!goal) return reply.code(404).send({ error: 'not_found' });
     const [rows] = await db.query<RowDataPacket[]>(
-      `SELECT entry_id, entry_date, note, amount_eur, amount_uah, entered_currency
-         FROM savings_entries
+      `SELECT ${ENTRY_COLUMNS} FROM savings_entries
         WHERE goal_id = ? AND deleted_at IS NULL
         ORDER BY entry_date DESC, entry_id DESC`,
       [goalId],

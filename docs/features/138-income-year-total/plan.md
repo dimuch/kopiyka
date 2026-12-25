@@ -51,7 +51,7 @@ Why: "a new capability, and everything that exists keeps working": people can re
 - [x] 0. Bump version to 1.32.0
   - Files: package.json, apps/mobile/app.json
   - Change: set both to 1.32.0
-- [ ] 1. Add up a year's income through a month (~55 lines)
+- [x] 1. Add up a year's income through a month (~55 lines)
   - Files: apps/mobile/src/data/monthSummary.ts, apps/mobile/test/monthSummary.test.ts
   - Change: `incomeYearTotal` as in Contracts. Cents = `yearMonths` with `month` before this one + `incomeCents(items)`;
     null when that is 0.

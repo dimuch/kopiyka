@@ -4,6 +4,7 @@ import {
   expenseCount,
   groupByDay,
   incomeCents,
+  incomeYearTotal,
   plannedCents,
   spendingFigures,
   spentByCategory,
@@ -108,6 +109,46 @@ describe('incomeCents', () => {
     expect(incomeCents([])).toBe(0);
     // In floats 0.1 + 0.2 isn't 0.3; in cents it's exactly 30.
     expect(incomeCents([item('0.10', 1), item('0.20', 2)])).toBe(30);
+  });
+});
+
+describe('incomeYearTotal', () => {
+  const item = (amountEur: string, incomeId = 1): IncomeItem => ({
+    incomeId,
+    title: 'Salary',
+    amountEur,
+    addedBy: 'dimuch',
+  });
+
+  it('adds the earlier months to the items on screen, not to their month’s own, older figure', () => {
+    const months = [
+      { month: '2026-09', incomeEur: '1000.00' },
+      { month: '2026-10', incomeEur: '500.50' },
+      { month: '2026-11', incomeEur: '999.00' },
+    ];
+    expect(incomeYearTotal('2026-11', months, [item('300.00', 1), item('0.25', 2)])).toEqual({
+      title: 'Total 2026',
+      amount: '€1,800.75',
+      label: 'Total 2026, January to November, €1,800.75',
+    });
+  });
+
+  it('starts again in January, which is named alone', () => {
+    const months = [{ month: '2027-01', incomeEur: '10.00' }];
+    expect(incomeYearTotal('2027-01', months, [item('2500.00')])).toEqual({
+      title: 'Total 2027',
+      amount: '€2,500',
+      label: 'Total 2027, January, €2,500',
+    });
+  });
+
+  it('counts the earlier months when this one has no income, and is null when none has', () => {
+    const months = (october: string) => [
+      { month: '2026-10', incomeEur: october },
+      { month: '2026-11', incomeEur: '0.00' },
+    ];
+    expect(incomeYearTotal('2026-11', months('500.50'), [])?.amount).toBe('€500.50');
+    expect(incomeYearTotal('2026-11', months('0.00'), [])).toBeNull();
   });
 });
 

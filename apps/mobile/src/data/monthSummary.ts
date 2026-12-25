@@ -1,5 +1,5 @@
-import type { Category, Expense, IncomeItem } from '@/api/types';
-import { eur, toCents } from '@/format';
+import type { Category, Expense, IncomeItem, SummaryMonth } from '@/api/types';
+import { eur, monthName, toCents } from '@/format';
 
 /** Sum of one amount column over `expenses`, in integer cents. */
 export function sumCents(expenses: Expense[], field: 'amountEur' | 'amountUah'): number {
@@ -40,6 +40,27 @@ export function spendingFigures(
 /** The month's income over `items`, in integer cents. */
 export function incomeCents(items: IncomeItem[]): number {
   return items.reduce((sum, item) => sum + toCents(item.amountEur), 0);
+}
+
+/**
+ * The Income tab's year row (brief 138): the ledger's income from January through `month`, or null when nothing came
+ * in. `items` are the month's own as the screen shows them, so its figure in `yearMonths` is ignored: that way the row
+ * and the month's total always agree.
+ */
+export function incomeYearTotal(
+  month: string,
+  yearMonths: Pick<SummaryMonth, 'month' | 'incomeEur'>[],
+  items: IncomeItem[],
+): { title: string; amount: string; label: string } | null {
+  const earlierCents = yearMonths
+    .filter((earlier) => earlier.month < month)
+    .reduce((sum, earlier) => sum + toCents(earlier.incomeEur), 0);
+  const totalCents = earlierCents + incomeCents(items);
+  if (totalCents === 0) return null;
+  const title = `Total ${month.slice(0, 4)}`;
+  const amount = eur(totalCents);
+  const months = month.endsWith('-01') ? 'January' : `January to ${monthName(month)}`;
+  return { title, amount, label: `${title}, ${months}, ${amount}` };
 }
 
 /** '0 expenses', '1 expense', '23 expenses'. */

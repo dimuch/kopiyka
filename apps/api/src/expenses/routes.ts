@@ -5,9 +5,10 @@ import type { AppDeps } from '../app.js';
 import { monthOf, monthStart, nextMonthStart, previousMonthStart } from '../dates.js';
 import { withTransaction } from '../db.js';
 import { inMonthList } from '../categories/monthLists.js';
-import { AMOUNT_RE, centsToString, convert, e4ToString, rateToE4, toCents } from '../money.js';
+import { AMOUNT_RE, toCents } from '../money.js';
 import { checkMonthOpen, MonthString } from '../monthChecks.js';
-import { getEurUahRate, isAfterRateHorizon, RateDate, rateUnavailableReason } from '../rates/service.js';
+import { type PricedAmount, priceAtDate } from '../rates/pricing.js';
+import { RateDate } from '../rates/service.js';
 import { rankNames } from './nameSuggestions.js';
 import { findRepeat } from './repeatCall.js';
 
@@ -67,7 +68,7 @@ const ExpenseParams = z.object({ expenseId: z.coerce.number().int().positive() }
 async function insertExpense(
   conn: PoolConnection,
   input: ExpenseInput,
-  priced: { amountEur: string; amountUah: string; rate: string },
+  priced: PricedAmount,
   userId: number,
   at: Date,
 ): Promise<number> {
@@ -102,7 +103,7 @@ const NamesQuery = z.object({
 });
 
 export async function expenseRoutes(app: FastifyInstance, deps: AppDeps): Promise<void> {
-  const { db, fetchRate, now } = deps;
+  const { db, now } = deps;
   const guards = { preHandler: [app.requireAuth, app.requireLedger] };
 
   /**
@@ -125,24 +126,8 @@ export async function expenseRoutes(app: FastifyInstance, deps: AppDeps): Promis
     return false;
   }
 
-  /** The stored amounts for an input, at the NBU rate of its date. Replies 400/503 and returns null when it can't; other errors (DB) propagate as a 500. */
-  async function price(req: FastifyRequest, reply: FastifyReply, input: ExpenseInput) {
-    if (isAfterRateHorizon(input.expenseDate, now())) {
-      reply.code(400).send({ error: 'date_in_future' });
-      return null;
-    }
-    let rateE4: bigint;
-    try {
-      rateE4 = rateToE4((await getEurUahRate(db, fetchRate, input.expenseDate)).eurUah);
-    } catch (err) {
-      if (!rateUnavailableReason(err)) throw err;
-      req.log.warn({ err, date: input.expenseDate }, 'EUR rate unavailable for expense');
-      reply.code(503).send({ error: 'rate_unavailable' });
-      return null;
-    }
-    const { eurCents, uahCents } = convert(toCents(input.amount), input.currency, rateE4);
-    return { amountEur: centsToString(eurCents), amountUah: centsToString(uahCents), rate: e4ToString(rateE4) };
-  }
+  const price = (req: FastifyRequest, reply: FastifyReply, { expenseDate, amount, currency }: ExpenseInput) =>
+    priceAtDate(deps, req, reply, { date: expenseDate, amount, currency }, 'expense');
 
   /** An expense of this ledger: a live one, or with `deleted` a soft-deleted one (for its restore). */
   async function loadExpense(ledgerId: number, expenseId: number, deleted = false): Promise<ExpenseDto | null> {

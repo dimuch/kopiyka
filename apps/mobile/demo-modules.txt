@@ -121,6 +121,7 @@ src/data/useMonth.ts
 src/data/useMonthBalance.ts
 src/data/useMonthCategories.ts
 src/data/useRate.ts
+src/data/useSummary.ts
 src/demo-app
 src/demo-app/(tabs)/_layout.tsx
 src/demo-app/(tabs)/budget.tsx

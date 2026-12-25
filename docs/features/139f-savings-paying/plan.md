@@ -199,7 +199,7 @@ leave money in a deleted goal. Routes' tests are in savings.int.test.ts unless s
   - Change: `deletedGoals`.
   - Tests: €300 added in August and used in October: nothing in July, listed August to October with each month's figures, nothing
     in November; a goal with only a €0.00 expense is listed in its month; `goals` never has either.
-- [ ] 8. List the expenses paid from a goal on its page (78 lines)
+- [x] 8. List the expenses paid from a goal on its page (78 lines)
   - Files: apps/api/src/savings/routes.ts, apps/api/src/categories/monthLists.ts, apps/api/test/savings.int.test.ts
   - Change: `GoalExpenseDto` and its query.
   - Tests: newest first, each with its category's name in its own month (renamed in November only); a deleted expense and another

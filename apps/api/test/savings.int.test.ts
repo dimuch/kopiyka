@@ -370,6 +370,7 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
           { ...entry, entryId: early, entryDate: '2026-11-02', amountEur: '50.00' },
           { ...entry, entryId: first, entryDate: '2026-10-01', amountEur: '100.00' },
         ],
+        expenses: [],
       });
     });
 
@@ -1214,6 +1215,39 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
         addedEur: '0.00',
         usedEur: '300.00',
       });
+    });
+
+    it("are listed on the goal's page, newest first, with the category's name in their month", async () => {
+      const goalId = await storeGoal('Tyres');
+      const october = await storeExpense(goalId, '2026-10-05', '10.00');
+      await storeExpense(goalId, '2026-11-03', '900.00', true);
+      await storeExpense(await storeGoal('Cushion'), '2026-11-04', '800.00');
+      await db.query(
+        "UPDATE category_months SET display_name = 'Garage' WHERE category_id = ? AND list_month = '2026-11-01'",
+        [car],
+      );
+      const november = (await expense('POST', '', tyres({ savingsGoalId: goalId }))).json().expenseId;
+
+      expect((await read(goalId)).json()).toMatchObject({ balanceEur: '-310.00', entries: [] });
+      const common = { name: 'Tyres', categoryId: car, enteredCurrency: 'EUR' };
+      expect((await read(goalId)).json().expenses).toEqual([
+        {
+          ...common,
+          expenseId: november,
+          expenseDate: '2026-11-20',
+          categoryName: 'Garage',
+          amountEur: '300.00',
+          amountUah: '15144.90',
+        },
+        {
+          ...common,
+          expenseId: october,
+          expenseDate: '2026-10-05',
+          categoryName: 'car',
+          amountEur: '10.00',
+          amountUah: '0.00',
+        },
+      ]);
     });
   });
 });

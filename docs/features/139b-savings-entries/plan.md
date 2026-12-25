@@ -121,7 +121,7 @@ Line counts are added + removed, from the draft.
 - [x] 0. Bump version to 1.34.0
   - Files: package.json, apps/mobile/app.json
   - Change: set both to 1.34.0
-- [ ] 1. Move pricing at a date's rate out of the expense routes (69 lines)
+- [x] 1. Move pricing at a date's rate out of the expense routes (69 lines)
   - Files: apps/api/src/rates/pricing.ts, apps/api/src/expenses/routes.ts
   - Change: `priceAtDate` as above. Expenses keep a two-line `price` that maps `expenseDate` and passes `'expense'`, so
     both call sites and the order of refusals stay. `insertExpense` takes `PricedAmount`.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SavingsEntry, SavingsGoal } from '@/api/types';
-import { addedText, entriesByDay, goalTileKey, savingsTotals } from '@/data/savingsFigures';
+import { addedText, entriesByDay, goalTileKey, savingsCard, savingsTotals } from '@/data/savingsFigures';
 import { categoryTile } from '@/theme';
 
 const goal = (balanceEur: string, addedEur: string): SavingsGoal => ({
@@ -67,5 +67,24 @@ describe('entriesByDay', () => {
       { date: '2025-11-06', entries: [lastYear] },
     ]);
     expect(entriesByDay([])).toEqual([]);
+  });
+});
+
+describe('savingsCard', () => {
+  it.each([
+    ['loading', null, false, null],
+    ['failed', null, true, null],
+    ['no goals', [], false, 'Not set'],
+    ['goals at €0', [goal('0.00', '0.00')], false, '€0'],
+    ['goals', [goal('150.10', '0.10'), goal('20.20', '0.20')], false, '€170.30'],
+    ['a failed refresh', [goal('150.00', '0.00')], true, '€150'],
+  ])('%s', (_case, goals, error, figure) => {
+    expect(savingsCard({ goals, error })).toEqual({
+      title: 'Savings',
+      href: '/savings',
+      icon: 'savings',
+      figure,
+      failed: error,
+    });
   });
 });

@@ -142,7 +142,7 @@ Line counts (added + removed) are the draft's, divided between slices by hand.
   - Tests: savingsFigures.test.ts → `entriesByDay`: two entries on one date and one a year earlier keep their order; none
     give none. Verify: entries with and without a note added through the API, plus one dated last year inserted with SQL into
     the QA database (the API refuses an ended month).
-- [ ] 4. Show the total saved on Home (≈ 75)
+- [x] 4. Show the total saved on Home (≈ 75)
   - Files: apps/mobile/src/app/(tabs)/index.tsx, apps/mobile/src/data/savingsFigures.ts,
     apps/mobile/test/savingsFigures.test.ts
   - Change: the card after Expenses, from the current month's list. The invites and cards sit in a `ScrollView` that ends

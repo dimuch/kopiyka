@@ -7,6 +7,7 @@ describe('tabTitle', () => {
     ['budget', 'Budget'],
     ['income', 'Income'],
     ['expenses', 'Expenses'],
+    ['savings', 'Savings'],
     ['statistics', 'Statistics'],
   ] as const)('%s → %s', (name, title) => {
     expect(tabTitle(name)).toBe(title);
@@ -43,6 +44,7 @@ const ALL = [
   { name: 'budget' },
   { name: 'income' },
   { name: 'expenses' },
+  { name: 'savings' },
   { name: 'statistics' },
   { name: 'settings' },
 ];

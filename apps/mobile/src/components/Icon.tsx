@@ -30,6 +30,12 @@ const PATHS = {
   // An arrow into a tray: money coming in.
   income: ['M12 3v12', 'M7 10l5 5 5-5', 'M5 21h14'],
   expenses: ['M6 3h12v18l-3-2-3 2-3-2-3 2z', 'M9 8h6', 'M9 12h6', 'M9 16h3'],
+  // A piggy bank: Lucide's, as in categoryIcons.ts.
+  savings: [
+    'M11 17h3v2a1 1 0 0 0 1 1h2a1 1 0 0 0 1 -1v-3a3.16 3.16 0 0 0 2 -2h1a1 1 0 0 0 1 -1v-2a1 1 0 0 0 -1 -1h-1a5 5 0 0 0 -2 -4V3a4 4 0 0 0 -3.2 1.6l-.3 .4H11a6 6 0 0 0 -6 6v1a5 5 0 0 0 2 4v3a1 1 0 0 0 1 1h2a1 1 0 0 0 1 -1z',
+    'M16 10h.01',
+    'M2 8v1a2 2 0 0 0 2 2h1',
+  ],
   stats: ['M4 20h16', 'M7 16v-5', 'M12 16V6', 'M17 16V9'],
   // A grid: Statistics' Table view (brief 134).
   table: ['M4 5h16v14H4z', 'M4 10h16', 'M4 15h16', 'M10 5v14'],

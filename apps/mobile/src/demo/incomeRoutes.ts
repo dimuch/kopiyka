@@ -1,7 +1,15 @@
-import type { IncomeItem } from '@/api/types';
+import type { IncomeItem, SummaryMonth } from '@/api/types';
 import { centsToInput, shiftMonth, toCents } from '@/format';
 import { refuseOverIncome } from './incomeLimit';
-import { DEMO_USER, type DemoIncome, refuse, refuseIfEnded, type Route, type StoreData } from './state';
+import {
+  DEMO_USER,
+  type DemoIncome,
+  monthIncomeCents,
+  refuse,
+  refuseIfEnded,
+  type Route,
+  type StoreData,
+} from './state';
 
 const MONTH_INCOME = /^\/api\/ledgers\/\d+\/months\/(\d{4}-\d{2})\/income$/;
 const INCOME_ITEM = /^\/api\/ledgers\/\d+\/income\/(\d+)$/;
@@ -24,6 +32,20 @@ function changeable(data: StoreData, incomeId: string, now: Date): DemoIncome {
 }
 
 export const incomeRoutes: Route[] = [
+  {
+    // Only what the Income tab's year total reads: the rest of the API's summary is for Statistics, which the demo
+    // doesn't have.
+    method: 'GET',
+    pattern: /^\/api\/ledgers\/\d+\/summary$/,
+    answer: (data, { query }) => {
+      const to = query.get('to') ?? '';
+      const months: Pick<SummaryMonth, 'month' | 'incomeEur'>[] = [];
+      for (let month = query.get('from') ?? ''; month <= to; month = shiftMonth(month, 1)) {
+        months.push({ month, incomeEur: centsToInput(monthIncomeCents(data, month)) });
+      }
+      return { months };
+    },
+  },
   {
     method: 'GET',
     pattern: MONTH_INCOME,

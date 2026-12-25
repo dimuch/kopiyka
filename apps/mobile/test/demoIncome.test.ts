@@ -80,6 +80,28 @@ describe('demo income', () => {
   });
 });
 
+describe('demo income summary', () => {
+  it('answers each month of the period with its income, counting a new item', async () => {
+    const data = fixtureData();
+    data.income.push(
+      { incomeId: 21, month: '2026-10', title: 'Old pay', amountEur: '10.00', addedBy: 'anna' },
+      { incomeId: 22, month: '2025-12', title: 'Last year', amountEur: '99.00', addedBy: 'you' },
+    );
+    const api = createStore(data, () => NOW);
+    const months = () =>
+      api<{ months: unknown }>('/api/ledgers/1/summary?from=2026-09&to=2026-11').then((reply) => reply.months);
+
+    expect(await months()).toEqual([
+      { month: '2026-09', incomeEur: '0.00' },
+      { month: '2026-10', incomeEur: '10.00' },
+      { month: '2026-11', incomeEur: '200.00' },
+    ]);
+
+    await api('/api/ledgers/1/months/2026-11/income', { method: 'POST', body: { title: 'Gift', amount: '35.5' } });
+    expect(await months()).toContainEqual({ month: '2026-11', incomeEur: '235.50' });
+  });
+});
+
 describe('demo income limit', () => {
   // November plans €150 (rent €100, food €50) against €200 income.
   it('refuses a cut that leaves planned above income, by exactly how much', async () => {

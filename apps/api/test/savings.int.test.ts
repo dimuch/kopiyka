@@ -4,12 +4,14 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
 import { createDb, type Db } from '../src/db.js';
 import { addMember } from '../src/ledgers/members.js';
+import type { RateFetcher } from '../src/rates/nbu.js';
 import {
   authHeader,
   badMonthReply,
   clearData,
   makeUser,
   resetSchema,
+  storeMonthList,
   TEST_DB_URL,
   testConfig,
   testDbReachable,
@@ -25,6 +27,8 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
   let member: TestUser;
   let stranger: TestUser;
   let auth: { authorization: string };
+  /** The NBU's answer; a test may swap it. */
+  let fetchRate: RateFetcher;
 
   async function storeGoal(name: string, { starting = '0.00', deleted = false, user = owner } = {}): Promise<number> {
     const [res] = await db.query<ResultSetHeader>(
@@ -69,6 +73,21 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
   const read = (goalId: number | string, headers: Record<string, string> = auth) =>
     app.inject({ method: 'GET', url: `/api/ledgers/${owner.ledgerId}/savings/goals/${goalId}`, headers });
 
+  const ENTRY = { entryDate: '2026-11-21', amount: '5', currency: 'EUR' };
+
+  const add = (goalId: number | string, wanted: Record<string, unknown> = {}, headers: Record<string, string> = auth) =>
+    app.inject({
+      method: 'POST',
+      url: `/api/ledgers/${owner.ledgerId}/savings/goals/${goalId}/entries`,
+      headers,
+      payload: { ...ENTRY, ...wanted },
+    });
+
+  const entryCount = async (): Promise<number> => {
+    const [rows] = await db.query<RowDataPacket[]>('SELECT COUNT(*) AS entries FROM savings_entries');
+    return rows[0]!.entries;
+  };
+
   /** The owner's goals as November lists them. */
   const listed = async () => (await list('?month=2026-11')).json().goals;
 
@@ -85,11 +104,12 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
   beforeAll(async () => {
     await resetSchema();
     db = createDb(TEST_DB_URL!);
-    app = await buildApp({ config, db, now: () => clock, fetchRate: async () => 50.483 });
+    app = await buildApp({ config, db, now: () => clock, fetchRate: (date) => fetchRate(date) });
   });
 
   beforeEach(async () => {
     await clearData(db);
+    fetchRate = async () => 50.483;
     owner = await makeUser(db, config, 'owner');
     member = await makeUser(db, config, 'member');
     stranger = await makeUser(db, config, 'stranger');
@@ -401,6 +421,160 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
       expect(outside.statusCode).toBe(404);
       expect(outside.json()).toEqual({ error: 'ledger_not_found' });
       expect(await listed()).toHaveLength(1);
+    });
+  });
+
+  describe('POST /api/ledgers/:id/savings/goals/:goalId/entries', () => {
+    it('adds €100 and then €50, which the month, the next month and the goal itself count', async () => {
+      const goalId = await storeGoal('Vacation');
+      const res = await add(goalId, { amount: '100', note: '  bonus ' });
+      expect(res.statusCode).toBe(201);
+      const bonus = {
+        entryId: expect.any(Number),
+        entryDate: '2026-11-21',
+        note: 'bonus',
+        amountEur: '100.00',
+        amountUah: '5048.30',
+        enteredCurrency: 'EUR',
+      };
+      expect(res.json()).toEqual(bonus);
+      expect((await add(goalId, { amount: '50.00' }, await authHeader(app, member, clock))).statusCode).toBe(201);
+
+      expect(await listed()).toMatchObject([{ balanceEur: '150.00', addedEur: '150.00' }]);
+      expect((await list('?month=2026-12')).json().goals).toMatchObject([{ balanceEur: '150.00', addedEur: '0.00' }]);
+      expect((await read(goalId)).json()).toMatchObject({
+        balanceEur: '150.00',
+        entries: [{ note: '', amountEur: '50.00' }, bonus],
+      });
+      const [rows] = await db.query<RowDataPacket[]>('SELECT created_by FROM savings_entries ORDER BY entry_id');
+      expect(rows.map((row) => row.created_by)).toEqual([owner.userId, member.userId]);
+
+      const removed = await remove(goalId);
+      expect([removed.statusCode, removed.json()]).toEqual([409, { error: 'goal_not_empty' }]);
+    });
+
+    it("saves a UAH amount with its EUR value at the entry date's rate", async () => {
+      fetchRate = async (date) => (date === '2026-11-20' ? 50.6 : 40);
+      const goalId = await storeGoal('Vacation');
+      const res = await add(goalId, { entryDate: '2026-11-20', amount: '1000', currency: 'UAH' });
+      expect(res.json()).toMatchObject({ amountEur: '19.76', amountUah: '1000.00', enteredCurrency: 'UAH' });
+      expect(await listed()).toMatchObject([{ balanceEur: '19.76' }]);
+      const [rows] = await db.query<RowDataPacket[]>('SELECT eur_uah_rate FROM savings_entries');
+      expect(rows).toEqual([{ eur_uah_rate: '50.6000' }]);
+    });
+
+    it('takes a date up to tomorrow in Kyiv, but none in an ended month', async () => {
+      const goalId = await storeGoal('Vacation');
+      const ended = await add(goalId, { entryDate: '2026-10-31' });
+      expect([ended.statusCode, ended.json()]).toEqual([409, { error: 'month_ended' }]);
+      const future = await add(goalId, { entryDate: '2026-11-23' });
+      expect([future.statusCode, future.json()]).toEqual([400, { error: 'date_in_future' }]);
+      expect(await entryCount()).toBe(0);
+
+      expect((await add(goalId, { entryDate: '2026-11-22' })).statusCode).toBe(201);
+    });
+
+    it.each([
+      ['an amount of 0', { amount: '0' }],
+      ['a negative amount', { amount: '-1' }],
+      ['three decimals', { amount: '1.005' }],
+      ['an amount that is no number', { amount: 'abc' }],
+      ['an unknown currency', { currency: 'USD' }],
+      ['a date that does not exist', { entryDate: '2026-11-31' }],
+      ['a note of 201 characters', { note: 'x'.repeat(201) }],
+    ])('answers 400 for %s and saves nothing', async (_, wrong) => {
+      const res = await add(await storeGoal('Vacation'), wrong);
+      expect(res.statusCode).toBe(400);
+      expect(res.json().error).toBe('invalid_request');
+      expect(await entryCount()).toBe(0);
+    });
+
+    it('answers 503 and saves nothing when the rate cannot be had', async () => {
+      fetchRate = async () => {
+        throw new Error('NBU is down');
+      };
+      const res = await add(await storeGoal('Vacation'));
+      expect([res.statusCode, res.json()]).toEqual([503, { error: 'rate_unavailable' }]);
+      expect(await entryCount()).toBe(0);
+    });
+
+    it("answers 404 for an unknown, a deleted and another ledger's goal without asking for a rate", async () => {
+      fetchRate = async () => {
+        throw new Error('no rate should be asked for');
+      };
+      const deleted = await storeGoal('Old', { deleted: true });
+      const theirs = await storeGoal('Theirs', { user: stranger });
+      for (const goalId of [999_999, deleted, theirs]) {
+        const res = await add(goalId);
+        expect([res.statusCode, res.json()]).toEqual([404, { error: 'not_found' }]);
+      }
+      expect(await entryCount()).toBe(0);
+      expect((await add('abc')).statusCode).toBe(400);
+    });
+
+    it('answers 404 when the goal is deleted while its rate is being fetched', async () => {
+      const goalId = await storeGoal('Vacation');
+      fetchRate = async () => {
+        expect((await remove(goalId)).statusCode).toBe(204);
+        return 50.483;
+      };
+      const res = await add(goalId);
+      expect([res.statusCode, res.json()]).toEqual([404, { error: 'not_found' }]);
+      expect(await entryCount()).toBe(0);
+    });
+
+    it('never loses money added while the goal is being deleted', async () => {
+      for (let round = 0; round < 10; round++) {
+        const goalId = await storeGoal(`Goal ${round}`);
+        const [added, removed] = await Promise.all([add(goalId), remove(goalId)]);
+        // Whichever takes the lock first wins, and the other one sees it.
+        expect([
+          [201, 409],
+          [404, 204],
+        ]).toContainEqual([added.statusCode, removed.statusCode]);
+      }
+    });
+
+    it('changes no figure of income, budgets, expenses, the summary or the month balances', async () => {
+      await storeMonthList(db, owner.ledgerId, '2026-11', []);
+      await db.query(
+        'INSERT INTO income_items (ledger_id, income_month, title, amount_eur, created_by) VALUES (?, ?, ?, ?, ?)',
+        [owner.ledgerId, '2026-11-01', 'Salary', '2000.00', owner.userId],
+      );
+      await db.query(
+        `INSERT INTO expenses (category_id, expense_date, name, amount_eur, created_by)
+         SELECT category_id, '2026-11-20', 'Shop', '30.00', ? FROM categories WHERE ledger_id = ? AND tech_name = 'rent'`,
+        [owner.userId, owner.ledgerId],
+      );
+      const figures = () =>
+        Promise.all(
+          [
+            'months/2026-11/income',
+            'categories?month=2026-11',
+            'expenses?month=2026-11',
+            'summary?from=2026-11&to=2026-11',
+            'months/2026-11/balance',
+          ].map(async (path) => {
+            const url = `/api/ledgers/${owner.ledgerId}/${path}`;
+            const res = await app.inject({ method: 'GET', url, headers: auth });
+            expect(res.statusCode).toBe(200);
+            return res.json();
+          }),
+        );
+      const before = await figures();
+      expect(before[4]).toMatchObject({ balance: { closingEur: '1970.00' } });
+
+      expect((await add(await storeGoal('Vacation'), { amount: '100' })).statusCode).toBe(201);
+      expect(await figures()).toEqual(before);
+    });
+
+    it('answers 401 without a session and 404 to someone outside the ledger', async () => {
+      const goalId = await storeGoal('Vacation');
+      expect((await add(goalId, {}, {})).statusCode).toBe(401);
+
+      const outside = await add(goalId, {}, await authHeader(app, stranger, clock));
+      expect([outside.statusCode, outside.json()]).toEqual([404, { error: 'ledger_not_found' }]);
+      expect(await entryCount()).toBe(0);
     });
   });
 });

@@ -139,7 +139,7 @@ Line counts are added + removed, from the draft.
   - Tests, entries stored with SQL: a member reads €20 + 100 + 50 + 7 + 5 = `'182.00'`, one entry dated next month,
     newest first with two on one day, without a deleted entry or another goal's; a goal with no entries; unknown, deleted
     and other ledger's goal 404; malformed id 400; 401; non-member 404. 139's list and deletion tests pass unmodified.
-- [ ] 4. Add money to a savings goal (211 lines: 50 of code, 161 of tests)
+- [x] 4. Add money to a savings goal (211 lines: 50 of code, 161 of tests)
   - Files: apps/api/src/savings/routes.ts, apps/api/test/savings.int.test.ts
   - Change: `EntryBody` and the `POST` route; the comment above `savingsRoutes` says an ended month locks entries. In the
     tests, `fetchRate` can be swapped per test, and `beforeEach` resets it. `created_at` is left to the column's default,

@@ -92,5 +92,6 @@ const makeStyles = (colors: Palette) =>
     header: { gap: space.xxs },
     // Out to the screen's edges, with the gutter inside, so the scroll view doesn't clip the cards' shadows.
     scroll: { marginHorizontal: -space.xl },
-    content: { gap: space.lg, paddingBottom: space.sm, paddingHorizontal: space.xl },
+    // The room above and below keeps the shadows from being cut at the scroll view's edges.
+    content: { gap: space.lg, paddingTop: space.xs, paddingBottom: space.sm, paddingHorizontal: space.xl },
   });

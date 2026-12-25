@@ -128,10 +128,12 @@ None.
 
 ## Deviations
 
+- None. The divider risk: `hairline` shows in both themes on web, faintly in dark, so it stays.
+
 ## Consolidate
 
 - `incomeYearTotal`: LEAVE. It already calls `incomeCents` for the month's items; the earlier months are another type
   (`SummaryMonth`), so folding both sums into one helper belongs to the existing 059/061 backlog item.
-- Demo summary route: LEAVE. It reuses `monthIncomeCents`, `shiftMonth` and `centsToInput`; no other demo route walks a
-  period.
+- Demo summary route: LEAVE. It reuses `monthIncomeCents`, `shiftMonth` and `centsToInput`; `balanceRoutes`
+  also steps months, but carries a balance rather than building a list.
 - `yearTotal` style: LEAVE. The one total row under a divider in the app.

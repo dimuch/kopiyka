@@ -240,6 +240,7 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
             usedEur: '0.00',
           },
         ],
+        deletedGoals: [],
       });
       expect(await figures('2026-09')).toEqual(goals('0.00', '0.00'));
       expect(await figures('2026-10')).toEqual(goals('150.00', '150.00'));
@@ -279,7 +280,7 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
     });
 
     it('answers an empty list for a ledger without goals', async () => {
-      expect((await list('?month=2026-11')).json()).toEqual({ goals: [] });
+      expect((await list('?month=2026-11')).json()).toEqual({ goals: [], deletedGoals: [] });
     });
 
     it('answers 400 for a missing or malformed month', async () => {
@@ -311,6 +312,7 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
       const seenByMember = await list('?month=2026-11', await authHeader(app, member, clock));
       expect(seenByMember.json()).toEqual({
         goals: [{ ...goal, goalId: res.json().goalId, balanceEur: '500.50', addedEur: '0.00', usedEur: '0.00' }],
+        deletedGoals: [],
       });
     });
 
@@ -329,7 +331,7 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
       const res = await create({ name: 'Vacation', icon: null, starting: '0', ...wrong });
       expect(res.statusCode).toBe(400);
       expect(res.json().error).toBe('invalid_request');
-      expect((await list('?month=2026-11')).json()).toEqual({ goals: [] });
+      expect((await list('?month=2026-11')).json()).toEqual({ goals: [], deletedGoals: [] });
     });
 
     it('answers 401 without a session and 404 to someone outside the ledger', async () => {
@@ -1181,6 +1183,37 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
       };
       const res = await expense('PUT', `/${expenseId}`, tyres({ expenseDate: '2026-11-19' }));
       expect([res.statusCode, res.json().savingsGoalId]).toEqual([200, goalId]);
+    });
+
+    it('lists a deleted goal apart, only in the months it held or moved money', async () => {
+      const goalId = await storeGoal('Tyres', { deleted: true });
+      await storeEntry(goalId, '2026-08-10', '300.00');
+      await storeExpense(goalId, '2026-10-02', '300.00');
+      // Worth €0.00, but the expense form still has to name its goal.
+      await storeExpense(await storeGoal('Pantry', { deleted: true }), '2026-10-03', '0.00');
+      const live = await storeGoal('Cushion');
+      const figures = async (month: string) => {
+        const { goals: shown, deletedGoals } = (await list(`?month=${month}`)).json();
+        expect(shown.map((goal: { goalId: number }) => goal.goalId)).toEqual([live]);
+        return deletedGoals.map((goal: Record<string, string>) => [goal.balanceEur, goal.addedEur, goal.usedEur]);
+      };
+      expect(await figures('2026-07')).toEqual([]);
+      expect(await figures('2026-08')).toEqual([['300.00', '300.00', '0.00']]);
+      expect(await figures('2026-09')).toEqual([['300.00', '0.00', '0.00']]);
+      expect(await figures('2026-10')).toEqual([
+        ['0.00', '0.00', '300.00'],
+        ['0.00', '0.00', '0.00'],
+      ]);
+      expect(await figures('2026-11')).toEqual([]);
+      expect((await list('?month=2026-10')).json().deletedGoals[0]).toEqual({
+        goalId,
+        name: 'Tyres',
+        icon: null,
+        startingEur: '0.00',
+        balanceEur: '0.00',
+        addedEur: '0.00',
+        usedEur: '300.00',
+      });
     });
   });
 });

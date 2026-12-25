@@ -48,25 +48,27 @@ const GoalEditBody = GoalBody.partial().refine(
 export async function savingsRoutes(app: FastifyInstance, { db, now }: AppDeps): Promise<void> {
   const guards = { preHandler: [app.requireAuth, app.requireLedger] };
 
+  // Deleted goals come apart from the others, and only in a month they held money at the end of or moved any in: an app
+  // that doesn't know of them (1.37.0 and earlier) would show one as a goal to edit.
   app.get('/api/ledgers/:id/savings', guards, async (req) => {
     const { month } = MonthParams.parse(req.query);
     const first = monthStart(month);
     const [rows] = await db.query<RowDataPacket[]>(
-      `SELECT g.goal_id, g.name, g.icon, g.starting_eur, ${GOAL_BALANCE} AS balance_eur,
+      `SELECT g.goal_id, g.name, g.icon, g.starting_eur, g.deleted_at, ${GOAL_BALANCE} AS balance_eur,
               COALESCE(SUM(CASE WHEN m.moved_on >= ? THEN m.added_eur END), 0) AS added_eur,
               COALESCE(SUM(CASE WHEN m.moved_on >= ? THEN m.used_eur END), 0) AS used_eur
          FROM savings_goals g LEFT JOIN ${GOAL_MOVES} m ON m.goal_id = g.goal_id AND m.moved_on < ?
-        WHERE g.ledger_id = ? AND g.deleted_at IS NULL
+        WHERE g.ledger_id = ?
         GROUP BY g.goal_id
+       HAVING g.deleted_at IS NULL OR balance_eur <> 0 OR MAX(m.moved_on) >= ?
         ORDER BY g.goal_id`,
-      [first, first, nextMonthStart(month), req.ledger!.ledgerId],
+      [first, first, nextMonthStart(month), req.ledger!.ledgerId, first],
     );
-    const goals: SavingsGoalMonthDto[] = rows.map((row) => ({
-      ...toBalanceDto(row),
-      addedEur: row.added_eur,
-      usedEur: row.used_eur,
-    }));
-    return { goals };
+    const inList = (deleted: boolean): SavingsGoalMonthDto[] =>
+      rows
+        .filter((row) => (row.deleted_at !== null) === deleted)
+        .map((row) => ({ ...toBalanceDto(row), addedEur: row.added_eur, usedEur: row.used_eur }));
+    return { goals: inList(false), deletedGoals: inList(true) };
   });
 
   app.post('/api/ledgers/:id/savings/goals', guards, async (req, reply) => {

@@ -34,13 +34,14 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
     return res.insertId;
   }
 
-  async function storeEntry(goalId: number, date: string, amount: string, deleted = false): Promise<void> {
-    await db.query(
+  async function storeEntry(goalId: number, date: string, amount: string, deleted = false): Promise<number> {
+    const [res] = await db.query<ResultSetHeader>(
       `INSERT INTO savings_entries (goal_id, entry_date, amount_eur, amount_uah, eur_uah_rate, entered_currency,
                                     created_by, deleted_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       [goalId, date, amount, '0.00', '50.0000', 'EUR', owner.userId, deleted ? clock : null],
     );
+    return res.insertId;
   }
 
   const list = (query: string, headers: Record<string, string> = auth, ledgerId = owner.ledgerId) =>
@@ -64,6 +65,9 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
 
   const remove = (goalId: number | string, headers: Record<string, string> = auth) =>
     app.inject({ method: 'DELETE', url: `/api/ledgers/${owner.ledgerId}/savings/goals/${goalId}`, headers });
+
+  const read = (goalId: number | string, headers: Record<string, string> = auth) =>
+    app.inject({ method: 'GET', url: `/api/ledgers/${owner.ledgerId}/savings/goals/${goalId}`, headers });
 
   /** The owner's goals as November lists them. */
   const listed = async () => (await list('?month=2026-11')).json().goals;
@@ -207,6 +211,61 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
       expect((await create(body, {})).statusCode).toBe(401);
 
       const outside = await create(body, await authHeader(app, stranger, clock));
+      expect(outside.statusCode).toBe(404);
+      expect(outside.json()).toEqual({ error: 'ledger_not_found' });
+    });
+  });
+
+  describe('GET /api/ledgers/:id/savings/goals/:goalId', () => {
+    it('gives a member the balance over all time and the live entries, newest first', async () => {
+      const goalId = await storeGoal('Vacation', { starting: '20.00' });
+      const other = await storeGoal('Cushion');
+      const first = await storeEntry(goalId, '2026-10-01', '100.00');
+      const next = await storeEntry(goalId, '2026-12-01', '5.00');
+      const early = await storeEntry(goalId, '2026-11-02', '50.00');
+      const late = await storeEntry(goalId, '2026-11-02', '7.00');
+      await storeEntry(goalId, '2026-11-03', '900.00', true);
+      await storeEntry(other, '2026-11-04', '800.00');
+
+      const res = await read(goalId, await authHeader(app, member, clock));
+      expect(res.statusCode).toBe(200);
+      const entry = { note: '', amountUah: '0.00', enteredCurrency: 'EUR' };
+      expect(res.json()).toEqual({
+        goalId,
+        name: 'Vacation',
+        icon: null,
+        startingEur: '20.00',
+        balanceEur: '182.00',
+        entries: [
+          { ...entry, entryId: next, entryDate: '2026-12-01', amountEur: '5.00' },
+          { ...entry, entryId: late, entryDate: '2026-11-02', amountEur: '7.00' },
+          { ...entry, entryId: early, entryDate: '2026-11-02', amountEur: '50.00' },
+          { ...entry, entryId: first, entryDate: '2026-10-01', amountEur: '100.00' },
+        ],
+      });
+    });
+
+    it('gives a goal without entries its starting amount', async () => {
+      const goalId = await storeGoal('Cushion', { starting: '20.00' });
+      expect((await read(goalId)).json()).toMatchObject({ balanceEur: '20.00', entries: [] });
+    });
+
+    it("answers 404 for an unknown, a deleted and another ledger's goal, and 400 for a malformed id", async () => {
+      const deleted = await storeGoal('Old', { deleted: true });
+      const theirs = await storeGoal('Theirs', { user: stranger });
+      for (const goalId of [999_999, deleted, theirs]) {
+        const res = await read(goalId);
+        expect(res.statusCode).toBe(404);
+        expect(res.json()).toEqual({ error: 'not_found' });
+      }
+      expect((await read('abc')).statusCode).toBe(400);
+    });
+
+    it('answers 401 without a session and 404 to someone outside the ledger', async () => {
+      const goalId = await storeGoal('Vacation');
+      expect((await read(goalId, {})).statusCode).toBe(401);
+
+      const outside = await read(goalId, await authHeader(app, stranger, clock));
       expect(outside.statusCode).toBe(404);
       expect(outside.json()).toEqual({ error: 'ledger_not_found' });
     });

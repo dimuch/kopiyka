@@ -10,3 +10,8 @@ export async function addGoal(ledgerId: number, fields: GoalFields): Promise<voi
 export async function editGoal(ledgerId: number, goalId: number, changes: Partial<GoalFields>): Promise<void> {
   await api(`/api/ledgers/${ledgerId}/savings/goals/${goalId}`, { method: 'PUT', body: changes });
 }
+
+/** Deletes a goal that holds no money (else 409 goal_not_empty); there's no Undo. */
+export async function deleteGoal(ledgerId: number, goalId: number): Promise<void> {
+  await api(`/api/ledgers/${ledgerId}/savings/goals/${goalId}`, { method: 'DELETE' });
+}

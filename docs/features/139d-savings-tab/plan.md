@@ -145,7 +145,7 @@ Line counts (added + removed) come from the draft; those of slices 4–8 are div
   - Verify: at `/goal-form` on web, a blank name and "abc" as the amount are refused with no request sent; a save sends
     `{ name, starting, icon }`; offline, the error shows and the fields keep their text; `/income-item` still says
     "Amount in EUR".
-- [ ] 6. Edit and delete a savings goal from its form (≈ 80)
+- [x] 6. Edit and delete a savings goal from its form (≈ 80)
   - Files: apps/mobile/src/app/goal-form.tsx, apps/mobile/src/data/savings.ts, apps/mobile/src/data/goalForm.ts,
     apps/mobile/test/goalForm.test.ts
   - Change: `EditLoader` (it reads the current month's list), the prefilled form, "Delete goal", `deleteGoal` and

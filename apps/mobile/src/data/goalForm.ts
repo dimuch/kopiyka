@@ -36,3 +36,14 @@ export function changedGoalFields(
     ...(fields.icon !== current.icon && { icon: fields.icon }),
   };
 }
+
+/** What the form says for a goal that was deleted meanwhile, or never was in this ledger. */
+export const GOAL_GONE = 'This goal isn’t there any more.';
+
+/** The text for a refused change to a goal; null for a failure that trying again may fix. */
+export function goalRefusedText(code: string | null): string | null {
+  if (code === 'not_found') return GOAL_GONE;
+  if (code === 'goal_not_empty')
+    return 'This goal holds money, so it can’t be deleted. Its balance has to be €0 first.';
+  return null;
+}

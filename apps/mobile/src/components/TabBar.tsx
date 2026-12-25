@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { PlatformPressable, useNavigationState } from 'expo-router/react-navigation';
-import { Platform, StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppearance, useColors, useThemedStyles } from '@/appearance/AppearanceContext';
 import { Icon } from '@/components/Icon';
@@ -17,6 +17,14 @@ const BADGE_SIZE = ICON_SIZE * 0.75;
 /** The floating bar's distance from the screen's bottom: 20, or the home indicator's inset where that's more. */
 function barBottom(inset: number): number {
   return Math.max(inset, space.xl);
+}
+
+/**
+ * The bar's distance from each side: 20, or less on a screen too narrow to give each tab 44pt (seven tabs at 320pt, which
+ * an iPhone with Display Zoom has).
+ */
+function barSide(screenWidth: number, tabCount: number): number {
+  return Math.min(space.xl, (screenWidth - tabCount * size.iconButton) / 2);
 }
 
 /** The room a page leaves under its scroll view, so the view ends 16pt above the floating tab bar. */
@@ -42,12 +50,14 @@ export function TabBar({
   const styles = useThemedStyles(makeStyles);
   const { scheme } = useAppearance();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const { tabs } = useTabItems();
+  const side = barSide(width, tabs.length);
   const float = { boxShadow: shadow[scheme].float };
 
   return (
     // A floating pill over the page (the design system's TabBar); the pages' scroll views end above it (`useTabBarRoom`).
-    <View style={[styles.dock, { bottom: barBottom(insets.bottom) }]}>
+    <View style={[styles.dock, { bottom: barBottom(insets.bottom), left: side, right: side }]}>
       <View role="tablist" style={[styles.pill, float]}>
         {tabs.map((tab, position) => {
           const focused = tab.name === active;
@@ -109,8 +119,6 @@ function makeStyles(colors: Palette) {
   return StyleSheet.create({
     dock: {
       position: 'absolute',
-      left: space.xl,
-      right: space.xl,
       pointerEvents: 'box-none',
     },
     pill: {

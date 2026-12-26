@@ -114,7 +114,7 @@ check the number again before merging.
 
 Changed lines are added plus removed, as measured in the draft.
 
-- [ ] 0. Bump version to 1.40.0
+- [x] 0. Bump version to 1.40.0
   - Files: package.json, apps/mobile/app.json
   - Change: set both to 1.40.0
 - [ ] 1. Say in words how far a savings goal is below €0 (53 lines)

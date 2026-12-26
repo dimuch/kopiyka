@@ -71,7 +71,7 @@ opens. Nothing installed depends on the removed package. If 139i merges first, t
   - Files: package.json, apps/mobile/app.json
   - Change: set both to 1.41.1, or one patch above `main` after a rebase
 - 1\. Dropped: `BottomSheet` is on `main` since #237.
-- [ ] 2. Lay a month out in weeks from Monday (~60 lines)
+- [x] 2. Lay a month out in weeks from Monday (~60 lines)
   - Files: src/format.ts, test/format.test.ts
   - Change: add `monthWeeks`. Blanks before the 1st are `(getUTCDay() + 6) % 7` of its UTC midnight; the last day is
     `addDays` −1 from the next month's 1st.

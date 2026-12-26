@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   addDays,
   centsToInput,
@@ -10,6 +10,7 @@ import {
   monthCaption,
   monthLabel,
   monthName,
+  monthWeeks,
   normalizeAmount,
   normalizeBalance,
   normalizePlanned,
@@ -218,5 +219,49 @@ describe('normalizeBalance', () => {
 
   it.each(['', '-', '12.345', '123456789', '1e3', '--5'])('refuses %j', (typed) => {
     expect(normalizeBalance(typed)).toBeNull();
+  });
+});
+
+describe('monthWeeks', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  const shape = (month: string) => {
+    const weeks = monthWeeks(month);
+    return {
+      blanks: weeks[0]!.findIndex((date) => date !== null),
+      days: weeks.flat().filter((date) => date !== null).length,
+      weeks: weeks.length,
+    };
+  };
+
+  it.each([
+    ['2026-06', 0, 30, 5], // starts on Monday
+    ['2026-11', 6, 30, 6], // starts on Sunday
+    ['2027-02', 0, 28, 4], // 28 days from a Monday: no blanks at all
+    ['2028-02', 1, 29, 5], // leap year
+    ['2026-12', 1, 31, 5], // the next month is in another year
+    ['2026-03', 6, 31, 6], // the clocks change on the 29th
+  ])('%s has %i blanks, %i days and %i weeks', (month, blanks, days, weeks) => {
+    expect(shape(month)).toEqual({ blanks, days, weeks });
+  });
+
+  it('puts each date under its weekday, from Monday, with null outside the month', () => {
+    const weeks = monthWeeks('2026-11');
+    expect(weeks[0]).toEqual([null, null, null, null, null, null, '2026-11-01']);
+    expect(weeks[1]).toEqual([
+      '2026-11-02',
+      '2026-11-03',
+      '2026-11-04',
+      '2026-11-05',
+      '2026-11-06',
+      '2026-11-07',
+      '2026-11-08',
+    ]);
+    expect(weeks[5]).toEqual(['2026-11-30', null, null, null, null, null, null]);
+  });
+
+  it.each(['Pacific/Kiritimati', 'America/Los_Angeles'])('is the same on a device in %s', (timeZone) => {
+    vi.stubEnv('TZ', timeZone);
+    expect(shape('2026-06')).toEqual({ blanks: 0, days: 30, weeks: 5 });
   });
 });

@@ -5,7 +5,7 @@ import { useFocusLoad } from '@/data/useFocusLoad';
 import type { Period } from './period';
 
 /**
- * A period's totals, months and categories for the ledger (brief 089), reloaded whenever the screen comes into focus.
+ * A period's totals, months, categories and savings goals for the ledger (brief 089), reloaded whenever the screen comes into focus.
  * `summary` is null until this ledger and period have loaded; a failed refetch keeps it and sets `error`.
  */
 export function useSummary(ledgerId: number, { from, to }: Period) {

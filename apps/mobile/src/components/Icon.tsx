@@ -27,8 +27,15 @@ const PATHS = {
     'M3 7v11a2 2 0 0 0 2 2h14a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1H5a2 2 0 0 1-2-2',
     'M16 14h.01',
   ],
-  // An arrow into a tray: money coming in.
-  income: ['M12 3v12', 'M7 10l5 5 5-5', 'M5 21h14'],
+  // A banknote with an arrow in: Lucide's banknote-arrow-down.
+  income: [
+    'M12 18H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5',
+    'M16 19l3 3 3-3',
+    'M18 12h.01',
+    'M19 16v6',
+    'M6 12h.01',
+    'M10 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0',
+  ],
   expenses: ['M6 3h12v18l-3-2-3 2-3-2-3 2z', 'M9 8h6', 'M9 12h6', 'M9 16h3'],
   // A piggy bank: Lucide's, as in categoryIcons.ts.
   savings: [

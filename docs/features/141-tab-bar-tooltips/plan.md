@@ -99,7 +99,7 @@ before opening it. The order and the icon alone would be `patch`.
   - Change: move the `savings` row to after `income`. The demo's list has no Savings and already matches.
   - Tests: `tabList.test.ts` "lists the seven tabs in bar order…" and `tabItems.test.ts` "keeps the seven tabs…" expect
     the new order; change them first and see them fail.
-- [ ] 2. Draw Income as a banknote with an arrow (~12 lines)
+- [x] 2. Draw Income as a banknote with an arrow (~12 lines)
   - Files: src/components/Icon.tsx
   - Change: the paths above, with a comment naming Lucide's icon, as `savings` has.
   - Verify: web at 402, light and dark: the bar (active and not) and Home's Income card; the same in the demo.

@@ -160,7 +160,7 @@ export function shortDate(date: string): string {
   return `${day.getDate()} ${day.toLocaleString('en-US', { month: 'short' })} ${day.getFullYear()}`;
 }
 
-/** '13/10/2026' for '2026-10-13': the field text a browser date input shows in a day-first locale. */
+/** '13/10/2026' for '2026-10-13': day first, the same on every device. */
 export function numericDate(date: string): string {
   const [year, monthNumber, day] = date.split('-');
   return `${day}/${monthNumber}/${year}`;

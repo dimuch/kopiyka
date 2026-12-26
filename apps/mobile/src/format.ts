@@ -66,6 +66,21 @@ export function shiftMonth(month: string, by: number): string {
   return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, '0')}`;
 }
 
+/**
+ * A 'YYYY-MM' month as calendar weeks from Monday, each 7 long: 'YYYY-MM-DD', or null outside the month. UTC like
+ * addDays, so the device's time zone can't move a date to another weekday.
+ */
+export function monthWeeks(month: string): (string | null)[][] {
+  const blanks = (new Date(`${month}-01T00:00:00Z`).getUTCDay() + 6) % 7;
+  const dayCount = Number(addDays(`${shiftMonth(month, 1)}-01`, -1).slice(8));
+  return Array.from({ length: Math.ceil((blanks + dayCount) / 7) }, (_week, weekIndex) =>
+    Array.from({ length: 7 }, (_day, weekdayIndex) => {
+      const day = weekIndex * 7 + weekdayIndex - blanks + 1;
+      return day >= 1 && day <= dayCount ? `${month}-${String(day).padStart(2, '0')}` : null;
+    }),
+  );
+}
+
 export function monthName(month: string): string {
   const [year, monthNumber] = month.split('-').map(Number) as [number, number];
   return new Date(year, monthNumber - 1, 1).toLocaleString('en-US', { month: 'long' });

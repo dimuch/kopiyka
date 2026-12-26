@@ -106,7 +106,7 @@ opens. Nothing installed depends on the removed package. If 139i merges first, t
     calendar", and the doc's Components table gains a Calendar row. In demo-modules.txt `src/components/CalendarSheet.tsx`
     comes in and the package goes out (regenerate with `check-builds --accept`).
   - Verify: the manual checks in the AC table; `yarn mobile export:web && yarn mobile check-builds`.
-- [ ] 5. Remove the unused date picker package (~25 lines)
+- [x] 5. Remove the unused date picker package (~25 lines)
   - Files: apps/mobile/package.json, yarn.lock, apps/mobile/app.json, test/buildCheck.test.ts
   - Change: `yarn workspace @kopiyka/mobile remove @react-native-community/datetimepicker`, and delete its line in
     `plugins`. yarn.lock loses the workspace line and the package's own block, nothing else: its only dependency,

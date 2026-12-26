@@ -1979,7 +1979,6 @@ __metadata:
   dependencies:
     "@expo-google-fonts/inter": "npm:^0.4.2"
     "@react-native-async-storage/async-storage": "npm:2.2.0"
-    "@react-native-community/datetimepicker": "npm:9.2.1"
     "@simplewebauthn/browser": "npm:^14.0.0"
     "@types/react": "npm:~19.3.0"
     "@types/react-dom": "npm:~19.3.0"
@@ -2589,25 +2588,6 @@ __metadata:
   peerDependencies:
     react-native: ^0.0.0-0 || >=0.65 <1.0
   checksum: 10c0/84900eba46a40225c4ac9bf5eb58885200dc1e789d873ecda46a2a213870cc7110536ed1fd7a74b873071f3603c093958fbd84c635d6f6d4f94bfbb616ffa0ef
-  languageName: node
-  linkType: hard
-
-"@react-native-community/datetimepicker@npm:9.2.1":
-  version: 9.2.1
-  resolution: "@react-native-community/datetimepicker@npm:9.2.1"
-  dependencies:
-    invariant: "npm:^2.2.4"
-  peerDependencies:
-    expo: ">=52.0.0"
-    react: "*"
-    react-native: "*"
-    react-native-windows: "*"
-  peerDependenciesMeta:
-    expo:
-      optional: true
-    react-native-windows:
-      optional: true
-  checksum: 10c0/6d6c4703506d6c3e8f933461094fcb23227a88481af2de13179004aa54537fd7d74ae4566860f90a784b5636516bbd463b8af844543fb85db5dc9cdfc4c0381e
   languageName: node
   linkType: hard
 

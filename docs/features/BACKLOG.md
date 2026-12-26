@@ -3,26 +3,27 @@
 A snapshot so work can pick up in any tool (Claude Code or Copilot) without the chat history.
 Update it when a brief ships, is planned or is dropped.
 
-Snapshot: 2026-12-26, `main` at v1.39.0 (`5156e370`, after PR #235: brief 139h is done). Last deploy:
+Snapshot: 2026-12-26, `main` at v1.40.0 (`c7660eae`, after PR #237: brief 139g is done). Last deploy:
 v1.32.2 (`748d4450`), 2026-12-25.
 
 ## In progress
 
-### 139g, 139i · Savings, the parts still to come
+### 139i · Savings, the last part
 
 Brief: `docs/features/139-savings/brief.md`, for all nine parts. Outlines: `git show d9837432:docs/features/139-savings/plan.md`,
-under "Later parts"; each part gets its own brief once the previous one merges. In order: 139g paying
-from savings in the app, then 139i Statistics; 139h shipped first. The whole feature is deployed once, after 139i.
-
-For 139g: the total saved, Home's "Not set", the tab's rows and "No money added yet." on a goal's page have to take deleted
-goals and paid expenses into account, and the goal form's refusal must not say a goal below €0 "holds money".
+under "Later parts". Only 139i, savings in Statistics, is left. The whole feature is deployed once, after it.
 
 For 139i: a period had savings when a goal in `goals` or `deletedGoals` has something added or used; the period's `savedEur` alone
 can be `0.00`.
 
-Left for the user: the iPhone checks in the test plans of #229, #231 and the later app parts.
+Left for the user: the iPhone checks in the test plans of #229, #231, #237 and 139i's PR.
 
 ## Recently finished
+
+### 139g · Pay an expense from savings, in the app (done: #237, v1.40.0)
+
+Brief and outcome: `docs/features/139g-savings-from/`. Part 7 of 9: "From savings" on the expense form, what was used on the
+Savings tab, paid expenses on a goal's page, "€20 short" below €0, and deleted goals in the months they held money.
 
 ### 139h · Savings in the period summary, in the API (done: #235, v1.39.0)
 

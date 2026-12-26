@@ -130,7 +130,7 @@ Changed lines are added plus removed, as measured in the draft.
   - Change: options and label become props; Light / Dark / Auto move to Settings. Its group is now named "Appearance" for screen
     readers; nothing else changes.
   - Tests: buildCheck.test.ts with the new name | Verify: Settings looks the same, and each choice applies at once
-- [ ] 5. Chart what was added to each savings goal (104 lines)
+- [x] 5. Chart what was added to each savings goal (104 lines)
   - Files: data/periodSummary.ts, components/BarChart.tsx, app/(tabs)/statistics.tsx, test/periodSummary.test.ts
   - Change: `savedBars`, `SavedChart`, the bars' `note`, and the switch, starting on Spent. The choice stays while the period
     changes, as Chart / Table does; a period without savings shows Spent, without the switch.

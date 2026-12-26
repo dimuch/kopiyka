@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { GoalExpense, SavingsEntry, SavingsGoal } from '@/api/types';
 import {
   balanceText,
+  changedGoal,
   goalChoices,
   goalTileKey,
   movedText,
@@ -142,5 +143,18 @@ describe('savingsCard', () => {
       figure,
       failed: error,
     });
+  });
+});
+
+describe('changedGoal', () => {
+  it('sends nothing for a choice that is the stored one', () => {
+    expect(changedGoal(null, null)).toEqual({});
+    expect(changedGoal(3, 3)).toEqual({});
+  });
+
+  it('sends a goal that was chosen or changed, and null for one taken off', () => {
+    expect(changedGoal(3, null)).toEqual({ savingsGoalId: 3 });
+    expect(changedGoal(4, 3)).toEqual({ savingsGoalId: 4 });
+    expect(changedGoal(null, 3)).toEqual({ savingsGoalId: null });
   });
 });

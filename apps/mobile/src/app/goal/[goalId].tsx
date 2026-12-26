@@ -17,7 +17,7 @@ import { PageTabBar, useTabBarRoom } from '@/components/TabBar';
 import { Text } from '@/components/Text';
 import { UndoToast, useToastRoom } from '@/components/UndoToast';
 import { expenseLocked } from '@/data/expenseLock';
-import { entriesByDay, goalTileKey } from '@/data/savingsFigures';
+import { balanceText, entriesByDay, goalTileKey } from '@/data/savingsFigures';
 import { setPendingUndo, useUndoOffer } from '@/data/undo';
 import { useGoal } from '@/data/useGoal';
 import { eur, kyivToday, shortDate, toCents, uah } from '@/format';
@@ -123,12 +123,15 @@ function GoalPage({ goalId, month }: { goalId: number; month: string | null }) {
 function BalanceCard({ goal }: { goal: SavingsGoalEntries }) {
   const styles = useThemedStyles(makeStyles);
   const startingCents = toCents(goal.startingEur);
+  const balanceCents = toCents(goal.balanceEur);
   return (
     <Card padding="padded" accessible style={styles.card}>
       <Text variant="labelRegular" color="muted">
         Balance
       </Text>
-      <Text variant="amountLg">{eur(toCents(goal.balanceEur))}</Text>
+      <Text variant="amountLg" color={balanceCents < 0 ? 'danger' : 'text'}>
+        {balanceText(balanceCents)}
+      </Text>
       {startingCents > 0 && (
         <Text variant="labelRegular" color="muted" tabular>
           Starting amount {eur(startingCents)}

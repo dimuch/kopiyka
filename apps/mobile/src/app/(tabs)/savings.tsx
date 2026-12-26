@@ -15,11 +15,11 @@ import { useTabBarRoom } from '@/components/TabBar';
 import { Text } from '@/components/Text';
 import { TileRow } from '@/components/TileRow';
 import { UndoToast, useToastRoom } from '@/components/UndoToast';
-import { addedText, goalTileKey, savingsTotals } from '@/data/savingsFigures';
+import { addedText, balanceText, goalTileKey, savingsTotals } from '@/data/savingsFigures';
 import { tabTitle } from '@/data/tabItems';
 import { useUndoOffer } from '@/data/undo';
 import { useSavings } from '@/data/useSavings';
-import { eur, kyivMonth, monthName, toCents } from '@/format';
+import { kyivMonth, monthName, toCents } from '@/format';
 import { parseMonthParam } from '@/linkParams';
 import { usePushOnce } from '@/pushOnce';
 import { type Palette, space } from '@/theme';
@@ -76,7 +76,8 @@ export default function Savings() {
                 <TotalCard goals={goals} month={month} />
                 <View style={styles.list}>
                   {goals.map((goal) => {
-                    const balance = eur(toCents(goal.balanceEur));
+                    const balanceCents = toCents(goal.balanceEur);
+                    const balance = balanceText(balanceCents);
                     const addedCents = toCents(goal.addedEur);
                     const added = addedCents === 0 ? null : addedText(addedCents, month);
                     return (
@@ -86,6 +87,7 @@ export default function Savings() {
                         name={goal.name}
                         icon={goal.icon}
                         amount={balance}
+                        amountColor={balanceCents < 0 ? 'danger' : undefined}
                         label={`${goal.name}, ${balance}` + (added ? `, ${added}` : '')}
                         onPress={() => pushOnce({ pathname: '/goal/[goalId]', params: { goalId: goal.goalId, month } })}
                         // In an ended month too: it adds to today.
@@ -124,14 +126,16 @@ function TotalCard({ goals, month }: { goals: SavingsGoal[]; month: string }) {
   const styles = useThemedStyles(makeStyles);
   const { savedCents, addedCents } = savingsTotals(goals);
   const title = `Saved by the end of ${monthName(month)}`;
-  const saved = eur(savedCents);
+  const saved = balanceText(savedCents);
   return (
     <Card padding="padded" style={styles.card}>
       <View accessible accessibilityLabel={`${title}, ${saved}`} style={styles.card}>
         <Text variant="labelRegular" color="muted">
           {title}
         </Text>
-        <Text variant="amountLg">{saved}</Text>
+        <Text variant="amountLg" color={savedCents < 0 ? 'danger' : 'text'}>
+          {saved}
+        </Text>
       </View>
       <Text variant="labelRegular" color="muted" tabular>
         {addedText(addedCents, month)}

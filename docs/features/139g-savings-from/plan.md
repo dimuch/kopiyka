@@ -138,7 +138,7 @@ Changed lines are added plus removed, as measured in the draft.
   - Change: `movesByDay` puts entries and expenses into one list of days, newest first; within a day expenses come first.
     `MoveRow` draws both. An expense opens `/expense?expenseId=`. "No money added yet." only when both lists are empty.
   - Tests: savingsFigures.test.ts → `movesByDay` with days of one kind, a shared day, two years, and nothing
-- [ ] 5. Move the category sheet's frame into its own component (165 lines, no change in behaviour)
+- [x] 5. Move the category sheet's frame into its own component (165 lines, no change in behaviour)
   - Files: components/BottomSheet.tsx (new), components/CategorySheet.tsx, demo-modules.txt
   - Change: the modal, backdrop, handle, title and Close move as they are. `DateField`'s iOS sheet has no title or Close, so
     it stays separate.

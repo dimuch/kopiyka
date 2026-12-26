@@ -6,7 +6,7 @@ import { NAME_IN_MONTH } from '../categories/monthLists.js';
 import { monthStart } from '../dates.js';
 import { centsToString } from '../money.js';
 import { MonthString } from '../monthChecks.js';
-import { savedRows } from '../savings/goals.js';
+import { goalsInPeriod, savedRows } from '../savings/goals.js';
 import { addRows, incomeRows, spentRows } from './periodRows.js';
 
 /**
@@ -135,7 +135,8 @@ function categoryFigures(
 /**
  * A period's totals for the open ledger, all members together (brief 089), read-only. Each figure uses the same rows
  * as its month endpoint: planned as `GET /categories` (a plan counts while its category is in the month's list),
- * spent as `GET /expenses`, income as `GET /months/:month/income`. Deleted categories and expenses never count.
+ * spent as `GET /expenses`, income as `GET /months/:month/income`, savings goals as `GET /savings`. Deleted categories
+ * and expenses never count.
  */
 export async function summaryRoutes(app: FastifyInstance, { db }: AppDeps): Promise<void> {
   const guards = { preHandler: [app.requireAuth, app.requireLedger] };
@@ -174,6 +175,7 @@ export async function summaryRoutes(app: FastifyInstance, { db }: AppDeps): Prom
       [last, ledgerId],
     );
     const categories = categoryFigures(named, planned, spent);
-    return { totals, months, categories };
+    const { goals, deletedGoals } = await goalsInPeriod(db, ledgerId, first, last);
+    return { totals, months, categories, goals, deletedGoals };
   });
 }

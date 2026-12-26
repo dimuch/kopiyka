@@ -674,7 +674,8 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
          SELECT category_id, '2026-11-20', 'Shop', '30.00', ? FROM categories WHERE ledger_id = ? AND tech_name = 'rent'`,
         [owner.userId, owner.ledgerId],
       );
-      // What the summary says was saved does change (summary.int.test.ts), so it's left out here.
+      // The summary's own savings figures do change (summary.int.test.ts), so they are left out here.
+      const savingsFields = ['savedEur', 'goals', 'deletedGoals'];
       const figures = () =>
         Promise.all(
           [
@@ -687,7 +688,7 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
             const url = `/api/ledgers/${owner.ledgerId}/${path}`;
             const res = await app.inject({ method: 'GET', url, headers: auth });
             expect(res.statusCode).toBe(200);
-            return JSON.parse(res.body, (key, value) => (key === 'savedEur' ? undefined : value));
+            return JSON.parse(res.body, (key, value) => (savingsFields.includes(key) ? undefined : value));
           }),
         );
       const before = await figures();

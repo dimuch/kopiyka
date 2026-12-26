@@ -8,6 +8,8 @@ export interface ExpenseInput {
   name: string;
   amount: string;
   currency: Currency;
+  /** The savings goal that pays, or null for none. Left out, a new expense has none and an old one keeps its own. */
+  savingsGoalId?: number | null;
 }
 
 /** Adds an expense, or replaces expense `expenseId` when given; resolves to the saved, re-priced expense. */

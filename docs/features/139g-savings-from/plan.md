@@ -143,7 +143,7 @@ Changed lines are added plus removed, as measured in the draft.
   - Change: the modal, backdrop, handle, title and Close move as they are. `DateField`'s iOS sheet has no title or Close, so
     it stays separate.
   - Verify: "More categories" on the form looks and closes as before (Close, a press above, a press beside it on web)
-- [ ] 6. Read and send the savings goal of an expense (74 lines)
+- [x] 6. Read and send the savings goal of an expense (74 lines)
   - Files: api/types.ts, data/expenses.ts, data/savingsFigures.ts, demo/expenseRoutes.ts, demo/sampleData.ts, and the test
     fixtures that build an `Expense` (demoFixture.ts, monthSummary.test.ts)
   - Change: `savingsGoalId` on `Expense` and `ExpenseInput`; `goalChoices`; the demo's answer to `GET /savings`

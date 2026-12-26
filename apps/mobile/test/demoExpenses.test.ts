@@ -21,6 +21,15 @@ describe('demo store', () => {
   });
 });
 
+describe('demo savings', () => {
+  it('has no goals, so the expense form offers none', async () => {
+    await expect(fixtureStore()('/api/ledgers/1/savings?month=2026-11')).resolves.toEqual({
+      goals: [],
+      deletedGoals: [],
+    });
+  });
+});
+
 describe('demo rate', () => {
   it('answers the sample rate for a date', async () => {
     await expect(fixtureStore()('/api/rates/eur-uah?date=2026-11-10')).resolves.toEqual({

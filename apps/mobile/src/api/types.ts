@@ -96,6 +96,8 @@ export interface Expense {
   amountUah: string;
   eurUahRate: string;
   enteredCurrency: 'EUR' | 'UAH';
+  /** The savings goal it was paid from (brief 139f), also when that was deleted since; null for none. */
+  savingsGoalId: number | null;
   createdBy: number;
   createdAt: string;
   updatedAt: string;

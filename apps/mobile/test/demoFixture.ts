@@ -14,6 +14,7 @@ function expense(
     amountUah: '504.83',
     eurUahRate: '50.4830',
     enteredCurrency: 'EUR',
+    savingsGoalId: null,
     createdBy: 1,
     createdAt: `${fields.expenseDate}T09:00:00.000Z`,
     updatedAt: `${fields.expenseDate}T09:00:00.000Z`,

@@ -137,6 +137,7 @@ takes no layout room.
 | `Chip`         | pill, height 32; `fill` background, or `accentTint` with `accentText` when selected                                                                        |
 | `ScreenHeader` | back or home button, `title`, one trailing action                                                                                                          |
 | `ProgressBar`  | 4pt track, rounded, with an 8pt dot at the end of the fill                                                                                                 |
+| `BarChart`     | a `padded` card with a `heading`; 8pt bars on `track`, each in its tile's icon colour and measured against the largest                                     |
 | `TabBar`       | floating pill, 56 high, `surface` on `shadow.float`, beside a round 56pt "+" in `accent` with an `onAccent` icon                                           |
 
 Text buttons have no fill: the label in `danger`, `muted` or `accent`, 44pt high. Every button dims to 0.4 while busy

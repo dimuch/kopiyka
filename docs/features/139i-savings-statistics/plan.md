@@ -105,7 +105,7 @@ Changed lines are added plus removed, as measured in the draft.
 - [x] 0. Bump version to 1.41.0
   - Files: package.json, apps/mobile/app.json
   - Change: set both to 1.41.0
-- [ ] 1. Move the chart's bars into their own component (115 lines, no change in behaviour)
+- [x] 1. Move the chart's bars into their own component (115 lines, no change in behaviour)
   - Files: components/BarChart.tsx (new), app/(tabs)/statistics.tsx, docs/design/design-system.md
   - Change: the card, bars and their styles move; `SpentChart` keeps the empty text and turns categories into bars. The design
     system's component table gets a `BarChart` row.

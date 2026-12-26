@@ -1,11 +1,10 @@
 import { useState } from 'react';
-import { Keyboard, StyleSheet, View } from 'react-native';
+import { Keyboard, type StyleProp, View, type ViewStyle } from 'react-native';
 import { useColors } from '@/appearance/AppearanceContext';
 import { CalendarSheet } from '@/components/CalendarSheet';
 import { Chip } from '@/components/Chip';
 import { Icon } from '@/components/Icon';
 import { numericDate } from '@/format';
-import { space } from '@/theme';
 
 interface Props {
   value: string; // 'YYYY-MM-DD'
@@ -17,21 +16,19 @@ interface Props {
   label: string;
   /** Shown but not changeable (an ended month's expense, brief 041). */
   disabled?: boolean;
+  /** Its width in the row. */
+  style?: StyleProp<ViewStyle>;
 }
 
-/** A chip with a calendar icon and '13/10/2026' on every platform; tapping it opens the app's calendar. */
-export function DateField({ value, onChange, min, today, label, disabled = false }: Props) {
+/** A chip with '13/10/2026' and a calendar icon at its end on every platform; tapping it opens the app's calendar. */
+export function DateField({ value, onChange, min, today, label, disabled = false, style }: Props) {
   const colors = useColors();
   const [open, setOpen] = useState(false);
   return (
-    <View style={styles.wrap}>
+    <View style={style}>
       <Chip
         label={numericDate(value)}
-        leading={
-          <View style={styles.icon}>
-            <Icon name="calendar" size={18} color={colors.text} />
-          </View>
-        }
+        trailing={<Icon name="calendar" size={18} color={colors.text} />}
         accessibilityLabel={`${label}, ${numericDate(value)}`}
         disabled={disabled}
         onPress={() => {
@@ -54,9 +51,3 @@ export function DateField({ value, onChange, min, today, label, disabled = false
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  wrap: { flex: 1, minWidth: 0 },
-  // Centres the icon where a category chip has its tile.
-  icon: { paddingLeft: space.xs },
-});

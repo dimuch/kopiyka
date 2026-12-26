@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PeriodSummary, SavingsGoal, SummaryCategory } from '@/api/types';
-import { isEmptySummary, periodSavings, planGap, savedFigure, spentBars } from '@/data/periodSummary';
+import { isEmptySummary, periodGoals, periodSavings, planGap, savedFigure, spentBars } from '@/data/periodSummary';
 
 const category = (plannedEur: string, spentEur: string): SummaryCategory => ({
   categoryId: 1,
@@ -84,6 +84,18 @@ describe('periodSavings', () => {
     ],
   ])('is null with %s', (_case, savings) => {
     expect(periodSavings(summary({ incomeEur: '2000.00', leftEur: '500.00' }, savings))).toBeNull();
+  });
+});
+
+describe('periodGoals', () => {
+  it('lists every goal in cents, the ones deleted since after the others', () => {
+    const goals = [goal('200.00', '50.05', '649.95'), { ...goal('0.00', '0.00', '-20.00'), goalId: 3, name: 'Tyres' }];
+    const deletedGoals = [{ ...goal('0.00', '300.00'), goalId: 2, name: 'Old bike' }];
+    expect(periodGoals(summary({}, { goals, deletedGoals }))).toEqual([
+      { goalId: 1, name: 'Vacation', deleted: false, addedCents: 20000, usedCents: 5005, balanceCents: 64995 },
+      { goalId: 3, name: 'Tyres', deleted: false, addedCents: 0, usedCents: 0, balanceCents: -2000 },
+      { goalId: 2, name: 'Old bike', deleted: true, addedCents: 0, usedCents: 30000, balanceCents: 0 },
+    ]);
   });
 });
 

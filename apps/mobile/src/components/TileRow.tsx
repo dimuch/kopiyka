@@ -7,7 +7,10 @@ import type { DragHandlers } from '@/components/ReorderList';
 import { Text } from '@/components/Text';
 import { space } from '@/theme';
 
-/** A card with a tile, a name and an amount: a category on the Expenses tab, a goal on the Savings tab (brief 139d). */
+/**
+ * A card with a tile, a name and an amount: a category on the Expenses tab, a goal on the Savings tab (brief 139d).
+ * Without `onPress` it's only read: a goal deleted since has no page to open.
+ */
 export function TileRow({
   tileKey,
   name,
@@ -32,7 +35,7 @@ export function TileRow({
   amountColor?: 'danger';
   /** What a screen reader says for the whole row, its amounts included. */
   label: string;
-  onPress: () => void;
+  onPress?: () => void;
   /** From ReorderList, for a row that can be dragged. */
   drag?: DragHandlers;
   /** A button at the row's end, such as "+". */
@@ -41,25 +44,36 @@ export function TileRow({
   children?: ReactNode;
 }) {
   const rowCard = useCardStyle('none');
+  const content = (
+    <>
+      <CategoryTile techName={tileKey} label={name} icon={icon} />
+      <View style={styles.body}>
+        <View style={styles.top}>
+          <Text variant="bodyMedium" numberOfLines={1} style={styles.name}>
+            {name}
+          </Text>
+          <Text variant="amount" color={amountColor} style={styles.amount}>
+            {amount}
+            {amountNote ? <Text variant="body" color="muted">{` ${amountNote}`}</Text> : null}
+          </Text>
+        </View>
+        {children}
+      </View>
+    </>
+  );
   return (
     // Two sibling buttons, not one inside the other: VoiceOver couldn't reach a nested one, and web would nest
     // role="button" (as on Budget). Only the row drags.
     <View style={[rowCard, styles.card, action ? styles.withAction : null]}>
-      <Pressable {...drag} accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.row}>
-        <CategoryTile techName={tileKey} label={name} icon={icon} />
-        <View style={styles.body}>
-          <View style={styles.top}>
-            <Text variant="bodyMedium" numberOfLines={1} style={styles.name}>
-              {name}
-            </Text>
-            <Text variant="amount" color={amountColor} style={styles.amount}>
-              {amount}
-              {amountNote ? <Text variant="body" color="muted">{` ${amountNote}`}</Text> : null}
-            </Text>
-          </View>
-          {children}
+      {onPress ? (
+        <Pressable {...drag} accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.row}>
+          {content}
+        </Pressable>
+      ) : (
+        <View accessible accessibilityLabel={label} style={styles.row}>
+          {content}
         </View>
-      </Pressable>
+      )}
       {action}
     </View>
   );

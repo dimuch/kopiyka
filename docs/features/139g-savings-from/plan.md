@@ -128,7 +128,7 @@ Changed lines are added plus removed, as measured in the draft.
   - Change: `usedEur`; `movedText` replaces `addedText`. A row has a caption when either figure isn't €0. With nothing used,
     all texts stay as they are.
   - Tests: savingsFigures.test.ts → `movedText` added only, neither, used only, both; `savingsTotals` with used
-- [ ] 3. Show deleted savings goals in the months they held money (214 lines)
+- [x] 3. Show deleted savings goals in the months they held money (214 lines)
   - Files: api/types.ts, data/useSavings.ts, data/savingsFigures.ts, components/TileRow.tsx, app/(tabs)/savings.tsx
   - Change: `SavingsMonth`; `GoalRow` draws both lists, deleted goals after the others, without link or "+". The totals
     count both. "No savings goals yet" needs both lists empty. Home stays "Not set" when only deleted goals are left.

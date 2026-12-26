@@ -12,19 +12,19 @@ const goal = (balanceEur: string, addedEur: string, usedEur = '0.00'): SavingsGo
   addedEur,
   usedEur,
 });
+/** A month's goals, with none deleted unless given. */
+const month = (goals: SavingsGoal[], deletedGoals: SavingsGoal[] = []) => ({ goals, deletedGoals });
 
 describe('savingsTotals', () => {
-  it('adds up balances, and what was added and used, to the cent', () => {
+  it('adds up balances, added and used to the cent, with the goals deleted since', () => {
     // 0.10 + 0.20 is 0.30 in cents; floats would give 0.30000000000000004.
-    expect(savingsTotals([goal('150.10', '0.10', '40.55'), goal('-20.20', '0.20', '0.05')])).toEqual({
-      savedCents: 12990,
-      addedCents: 30,
-      usedCents: 4060,
-    });
+    expect(
+      savingsTotals(month([goal('150.10', '0.10', '40.55'), goal('-20.20', '0.00', '0.05')], [goal('30.00', '0.20')])),
+    ).toEqual({ savedCents: 15990, addedCents: 30, usedCents: 4060 });
   });
 
   it('is €0 without goals', () => {
-    expect(savingsTotals([])).toEqual({ savedCents: 0, addedCents: 0, usedCents: 0 });
+    expect(savingsTotals(month([]))).toEqual({ savedCents: 0, addedCents: 0, usedCents: 0 });
   });
 });
 
@@ -88,13 +88,14 @@ describe('savingsCard', () => {
   it.each([
     ['loading', null, false, null],
     ['failed', null, true, null],
-    ['no goals', [], false, 'Not set'],
-    ['goals at €0', [goal('0.00', '0.00')], false, '€0'],
-    ['goals', [goal('150.10', '0.10'), goal('20.20', '0.20')], false, '€170.30'],
-    ['goals short together', [goal('50.00', '0.00'), goal('-70.00', '0.00')], false, '€20 short'],
-    ['a failed refresh', [goal('150.00', '0.00')], true, '€150'],
-  ])('%s', (_case, goals, error, figure) => {
-    expect(savingsCard({ goals, error })).toEqual({
+    ['no goals', month([]), false, 'Not set'],
+    ['only a goal deleted this month', month([], [goal('0.00', '0.00', '300.00')]), false, 'Not set'],
+    ['goals at €0', month([goal('0.00', '0.00')]), false, '€0'],
+    ['goals', month([goal('150.10', '0.10'), goal('20.20', '0.20')]), false, '€170.30'],
+    ['goals short together', month([goal('50.00', '0.00'), goal('-70.00', '0.00')]), false, '€20 short'],
+    ['a failed refresh', month([goal('150.00', '0.00')]), true, '€150'],
+  ])('%s', (_case, value, error, figure) => {
+    expect(savingsCard({ value, error })).toEqual({
       title: 'Savings',
       href: '/savings',
       icon: 'savings',

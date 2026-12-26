@@ -168,6 +168,13 @@ export interface SavingsGoal {
   usedEur: string;
 }
 
+/** A ledger's savings in one month, oldest goal first. */
+export interface SavingsMonth {
+  goals: SavingsGoal[];
+  /** Goals deleted since, in a month they held or moved money in. They have no page: opening one is a 404. */
+  deletedGoals: SavingsGoal[];
+}
+
 /** Money added to a savings goal (brief 139b), as decimal strings, priced at the NBU rate of its date. */
 export interface SavingsEntry {
   entryId: number;

@@ -1,4 +1,4 @@
-import type { SavingsEntry, SavingsGoal } from '@/api/types';
+import type { SavingsEntry, SavingsMonth } from '@/api/types';
 import type { HomeCard } from '@/components/HomeCards';
 import { eur, monthName, toCents } from '@/format';
 
@@ -10,10 +10,10 @@ export function goalTileKey(goalId: number): string {
   return `${goalId}-goal`;
 }
 
-/** The goals' balances, and what was added and used in the month, in integer cents. */
-export function savingsTotals(goals: SavingsGoal[]) {
+/** The month's balances, and what was added and used in it, in integer cents. Goals deleted since count too. */
+export function savingsTotals({ goals, deletedGoals }: SavingsMonth) {
   const sum = (field: 'balanceEur' | 'addedEur' | 'usedEur') =>
-    goals.reduce((total, goal) => total + toCents(goal[field]), 0);
+    [...goals, ...deletedGoals].reduce((total, goal) => total + toCents(goal[field]), 0);
   return { savedCents: sum('balanceEur'), addedCents: sum('addedEur'), usedCents: sum('usedEur') };
 }
 
@@ -42,12 +42,12 @@ export function entriesByDay(entries: SavingsEntry[]): { date: string; entries: 
 }
 
 /** Home's Savings card: the total saved now. Not one of `moneyCards`, which the demo shows too. */
-export function savingsCard({ goals, error }: { goals: SavingsGoal[] | null; error: boolean }): HomeCard {
+export function savingsCard({ value, error }: { value: SavingsMonth | null; error: boolean }): HomeCard {
   return {
     title: 'Savings',
     href: '/savings',
     icon: 'savings',
-    figure: !goals ? null : goals.length === 0 ? 'Not set' : balanceText(savingsTotals(goals).savedCents),
+    figure: !value ? null : value.goals.length === 0 ? 'Not set' : balanceText(savingsTotals(value).savedCents),
     failed: error,
   };
 }

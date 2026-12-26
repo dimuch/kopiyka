@@ -3,7 +3,7 @@
 Status: approved <!-- draft → skeptic-approved → approved (by the user) -->
 Brief: ./brief.md
 Branch: feat/date-picker
-Base: origin/main (`c7660eae`, v1.40.0)
+Base: origin/main (`c9624adb`, v1.41.0)
 
 ## Approach
 
@@ -60,16 +60,16 @@ say it twice. The letters are `aria-hidden`: the names say them.
 
 ## Version
 
-Bump: patch — 1.40.0 → 1.40.1
+Bump: patch — 1.41.0 → 1.41.1
 Why: §8b "production changes, with no new capability": people can already pick a date; this changes how it looks and
 opens. Nothing installed depends on the removed package. If 139i merges first, this becomes one patch above its number
 (rebase, take `main`'s, bump once).
 
 ## Slices
 
-- [ ] 0. Bump version to 1.40.1
+- [x] 0. Bump version to 1.41.1
   - Files: package.json, apps/mobile/app.json
-  - Change: set both to 1.40.1, or one patch above `main` after a rebase
+  - Change: set both to 1.41.1, or one patch above `main` after a rebase
 - 1\. Dropped: `BottomSheet` is on `main` since #237.
 - [ ] 2. Lay a month out in weeks from Monday (~60 lines)
   - Files: src/format.ts, test/format.test.ts

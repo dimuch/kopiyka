@@ -242,4 +242,16 @@ None is blocking.
 
 ## Deviations
 
+- slice 7: `changedGoal` and its test, added to the measured draft at the skeptic's suggestion.
+
 ## Consolidate
+
+`reused 0 · extracted 1 · left 3`:
+
+- `BottomSheet` — EXTRACTED in slice 5, from `CategorySheet`; `GoalField` is its second caller. `DateField`'s iOS sheet has no title
+  or Close, so it stays apart.
+- `movesByDay` — LEFT beside `groupByDay` (`data/monthSummary.ts`): that one takes one sorted list and totals each day; this one
+  merges two lists that have different dates and has to sort the days.
+- The sheet's rows — LEFT beside Statistics' period menu, the other list with a check mark: a menu row is a label alone, a goal's
+  has a tile and a balance.
+- `changedGoal` — LEFT beside `changedGoalFields`: one value that may be null, not a goal's three fields.

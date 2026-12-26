@@ -136,7 +136,7 @@ function categoryFigures(
  * A period's totals for the open ledger, all members together (brief 089), read-only. Each figure uses the same rows
  * as its month endpoint: planned as `GET /categories` (a plan counts while its category is in the month's list),
  * spent as `GET /expenses`, income as `GET /months/:month/income`, savings goals as `GET /savings`. Deleted categories
- * and expenses never count.
+ * and expenses never count; a deleted goal does, for what it moved or held.
  */
 export async function summaryRoutes(app: FastifyInstance, { db }: AppDeps): Promise<void> {
   const guards = { preHandler: [app.requireAuth, app.requireLedger] };

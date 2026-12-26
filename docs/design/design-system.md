@@ -49,7 +49,7 @@ is the only place raw colours, font names and sizes may appear (conventions §2)
 | `accent`                | `#6D4AFF`             | main button, selection                                | 5.2:1 on white                                      |
 | `onAccent`              | `#FFFFFF`             | text on `accent`                                      | 5.2:1                                               |
 | `accentTint`            | `#EEE9FF`             | chips, selected rows                                  | —                                                   |
-| `accentText`            | `#4C2FC9`             | text on `accentTint`                                  | 6.9:1                                               |
+| `accentText`            | `#4C2FC9`             | text on `accentTint`, today in the calendar           | 6.9:1, 8.2:1 on white                               |
 | `positive`              | `#178B3F`             | bar under 90% of plan                                 | 3.7:1 on `track`                                    |
 | `caution`               | `#F2C94C`             | bar from 90% of plan up to plan (same yellow as dark) | 1.3:1 on `track`: **accepted exception**, see below |
 | `cautionText`           | `#8A6600`             | the "€15 left" label on near-plan rows                | 5.3:1 on white                                      |
@@ -128,17 +128,18 @@ takes no layout room.
 
 ## Components
 
-| Component      | Shape                                                                                                                                                      |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Text`         | `variant` prop from the type roles, plus four pairs: `bodyMedium` 500, `labelRegular` 400, `labelSemi` 600, `captionMedium` 500; colour defaults to `text` |
-| `Card`         | `surface`, `radius.lg`, `shadow.card`, padding `md`; no border                                                                                             |
-| `Button`       | pill, height 48; variants `primary` (accent), `secondary` (`fill` and `text`), `danger` (`fill` and `danger` text)                                         |
-| `IconButton`   | 44×44 round; `plain` or `raised` (white and `shadow.card`)                                                                                                 |
-| `Chip`         | pill, height 32; `fill` background, or `accentTint` with `accentText` when selected                                                                        |
-| `ScreenHeader` | back or home button, `title`, one trailing action                                                                                                          |
-| `ProgressBar`  | 4pt track, rounded, with an 8pt dot at the end of the fill                                                                                                 |
-| `BarChart`     | a `padded` card with a `heading`; 8pt bars on `track`, each in its tile's icon colour and measured against the largest                                     |
-| `TabBar`       | floating pill, 56 high, `surface` on `shadow.float`, beside a round 56pt "+" in `accent` with an `onAccent` icon                                           |
+| Component       | Shape                                                                                                                                                              |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Text`          | `variant` prop from the type roles, plus four pairs: `bodyMedium` 500, `labelRegular` 400, `labelSemi` 600, `captionMedium` 500; colour defaults to `text`         |
+| `Card`          | `surface`, `radius.lg`, `shadow.card`, padding `md`; no border                                                                                                     |
+| `Button`        | pill, height 48; variants `primary` (accent), `secondary` (`fill` and `text`), `danger` (`fill` and `danger` text)                                                 |
+| `IconButton`    | 44×44 round; `plain` or `raised` (white and `shadow.card`)                                                                                                         |
+| `Chip`          | pill, height 32; `fill` background, or `accentTint` with `accentText` when selected                                                                                |
+| `CalendarSheet` | the month's days in a `BottomSheet`, weeks from Monday; the picked day `onAccent` on a 32pt `accent` circle, today `accentText`, days that can't be picked `muted` |
+| `ScreenHeader`  | back or home button, `title`, one trailing action                                                                                                                  |
+| `ProgressBar`   | 4pt track, rounded, with an 8pt dot at the end of the fill                                                                                                         |
+| `BarChart`      | a `padded` card with a `heading`; 8pt bars on `track`, each in its tile's icon colour and measured against the largest                                             |
+| `TabBar`        | floating pill, 56 high, `surface` on `shadow.float`, beside a round 56pt "+" in `accent` with an `onAccent` icon                                                   |
 
 Text buttons have no fill: the label in `danger`, `muted` or `accent`, 44pt high. Every button dims to 0.4 while busy
 or disabled, and a busy one shows a spinner before its label. A chip's touch area is 44pt high around its 32pt pill.

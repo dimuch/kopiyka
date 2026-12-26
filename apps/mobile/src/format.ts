@@ -22,7 +22,7 @@ export const eur = (cents: number) => money('€', cents, 'auto');
 /** ₴631 (whole hryvnias, as on the canvas; halves round away from zero) */
 export const uah = (cents: number) => money('₴', cents, 'never');
 
-/** Local noon of a 'YYYY-MM-DD' date, only to display it or seed the picker; noon stays on that day across DST. */
+/** Local noon of a 'YYYY-MM-DD' date, only to display it; noon stays on that day across DST. */
 export function parseDate(date: string): Date {
   const [year, monthNumber, day] = date.split('-').map(Number) as [number, number, number];
   return new Date(year, monthNumber - 1, day, 12);

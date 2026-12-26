@@ -26,7 +26,7 @@ export function DateChips({ value, today, min, onChange, disabled = false }: Pro
   ].filter((chip) => !disabled && chip.value >= min);
   return (
     <View style={styles.row}>
-      <DateField value={value} onChange={onChange} min={min} max={today} label="Date" disabled={disabled} />
+      <DateField value={value} onChange={onChange} min={min} today={today} label="Date" disabled={disabled} />
       {chips.map((chip) => (
         <Chip
           key={chip.label}

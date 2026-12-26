@@ -363,7 +363,7 @@ describe.skipIf(!(await testDbReachable()))('GET /api/ledgers/:id/summary (MySQL
   });
 
   /** Money moved from August to December in a goal that has €20.00 from the start, and in two deleted since. */
-  async function savings(): Promise<void> {
+  async function savings(): Promise<Record<'vacation' | 'tyres' | 'old', number>> {
     const vacation = await storeGoal('Vacation', { starting: '20.00' });
     await save(vacation, '2026-08-31', '1000.00');
     await save(vacation, '2026-09-01', '100.00');
@@ -381,6 +381,7 @@ describe.skipIf(!(await testDbReachable()))('GET /api/ledgers/:id/summary (MySQL
     const theirs = await storeGoal('Theirs', { user: stranger });
     await save(theirs, '2026-10-10', '444.00');
     await spend('car', '2026-10-10', '111.00', stranger, { goalId: theirs });
+    return { vacation, tyres, old };
   }
 
   it("adds up each month's saved, €0 in a month without any, and never a starting amount", async () => {
@@ -392,6 +393,51 @@ describe.skipIf(!(await testDbReachable()))('GET /api/ledgers/:id/summary (MySQL
       ['2026-11', '-30.05'], // 50 − 80.05
     ]);
     expect(totals.savedEur).toBe('119.90');
+  });
+
+  /** [added, used, balance] of each goal in a list. */
+  const goalFigures = (list: Array<Record<string, string>>) =>
+    list.map((goal) => [goal.goalId, goal.addedEur, goal.usedEur, goal.balanceEur]);
+
+  it('gives each goal what was added and used in the period and its balance at the end, deleted ones apart', async () => {
+    const { vacation, tyres, old } = await savings();
+    const over = async (query: string) => {
+      const { totals, goals, deletedGoals } = (await summary(query)).json();
+      const moved = [...goals, ...deletedGoals].map((goal) => toCents(goal.addedEur) - toCents(goal.usedEur));
+      expect(centsToString(moved.reduce((sum, cents) => sum + cents, 0n))).toBe(totals.savedEur);
+      return [goalFigures(goals), goalFigures(deletedGoals)];
+    };
+    // Old was at €0 before September. Tyres ends at €0, but moved money; by October it only holds some.
+    expect(await over('from=2026-09&to=2026-11')).toEqual([
+      [[vacation, '150.00', '30.10', '1139.90']], // 20 + 1000 + 150 − 30.10
+      [[tyres, '80.05', '80.05', '0.00']],
+    ]);
+    expect(await over('from=2026-10&to=2026-10')).toEqual([
+      [[vacation, '0.00', '0.00', '1089.90']],
+      [[tyres, '0.00', '0.00', '80.05']],
+    ]);
+    expect(await over('from=2026-07&to=2026-08')).toEqual([
+      [[vacation, '1000.00', '0.00', '1020.00']],
+      [[old, '5.00', '5.00', '0.00']],
+    ]);
+    expect(await over('from=2026-12&to=2026-12')).toEqual([[[vacation, '0.00', '7.00', '1132.90']], []]);
+  });
+
+  it("lists the goals of one month exactly as the month's list does", async () => {
+    await savings();
+    for (const month of ['2026-06', '2026-07', '2026-08', '2026-09', '2026-10', '2026-11', '2026-12']) {
+      const listed = await app.inject({
+        method: 'GET',
+        url: `/api/ledgers/${owner.ledgerId}/savings?month=${month}`,
+        headers: auth,
+      });
+      const { goals, deletedGoals } = (await summary(`from=${month}&to=${month}`)).json();
+      expect({ goals, deletedGoals }, month).toEqual(listed.json());
+    }
+  });
+
+  it('answers no goals for a ledger without any', async () => {
+    expect((await summary('from=2026-10&to=2026-10')).json()).toMatchObject({ goals: [], deletedGoals: [] });
   });
 
   it('needs a session', async () => {

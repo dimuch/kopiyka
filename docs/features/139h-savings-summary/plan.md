@@ -119,7 +119,7 @@ Line counts are added + removed, from the draft.
     - Three existing tests with exact replies (five objects) get `savedEur: '0.00'`.
   - savings.int.test.ts's "changes no figure of income, budgets, expenses, the summary…" compares whole summaries before and after
     saving, so it now leaves `savedEur` out of the comparison (and in slice 3 the two arrays). Everything else must still match.
-- [ ] 3. List each savings goal's figures in the period summary (61 lines)
+- [x] 3. List each savings goal's figures in the period summary (61 lines)
   - Files: apps/api/src/summary/routes.ts, apps/api/test/summary.int.test.ts, apps/api/test/savings.int.test.ts
   - Change: `goals` and `deletedGoals` from `goalsInPeriod`.
   - Tests, on slice 2's data:

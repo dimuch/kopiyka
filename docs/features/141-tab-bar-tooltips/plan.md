@@ -94,7 +94,7 @@ before opening it. The order and the icon alone would be `patch`.
 - [x] 0. Bump version to 1.42.0
   - Files: package.json, apps/mobile/app.json
   - Change: set both to 1.42.0
-- [ ] 1. Put Savings third in the tab bar (~10 lines)
+- [x] 1. Put Savings third in the tab bar (~10 lines)
   - Files: src/tabs.ts, test/tabList.test.ts, test/tabItems.test.ts
   - Change: move the `savings` row to after `income`. The demo's list has no Savings and already matches.
   - Tests: `tabList.test.ts` "lists the seven tabs in bar order…" and `tabItems.test.ts` "keeps the seven tabs…" expect

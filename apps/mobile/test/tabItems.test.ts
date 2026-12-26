@@ -30,9 +30,9 @@ describe('useTabItems', () => {
     expect(tabs.map((tab) => tab.name)).toEqual([
       'index',
       'income',
+      'savings',
       'budget',
       'expenses',
-      'savings',
       'statistics',
       'settings',
     ]);

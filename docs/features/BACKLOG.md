@@ -3,22 +3,22 @@
 A snapshot so work can pick up in any tool (Claude Code or Copilot) without the chat history.
 Update it when a brief ships, is planned or is dropped.
 
-Snapshot: 2026-12-26, `main` at v1.40.0 (`c7660eae`, after PR #237: brief 139g is done). Last deploy:
-v1.32.2 (`748d4450`), 2026-12-25.
+Snapshot: 2026-12-26, `main` at v1.41.0 (`c9624adb`, after PR #239: brief 139i is done, and savings with it). Last deploy:
+v1.41.0 (`c9624adb`), 2026-12-26.
 
 ## In progress
 
-### 139i · Savings, the last part
+### 139 · Savings: checks left for the user
 
-Brief: `docs/features/139-savings/brief.md`, for all nine parts. Outlines: `git show d9837432:docs/features/139-savings/plan.md`,
-under "Later parts". Only 139i, savings in Statistics, is left. The whole feature is deployed once, after it.
-
-For 139i: a period had savings when a goal in `goals` or `deletedGoals` has something added or used; the period's `savedEur` alone
-can be `0.00`.
-
-Left for the user: the iPhone checks in the test plans of #229, #231, #237 and 139i's PR.
+All nine parts are merged and live. The deploy ran migrations 022 and 023 (the API only starts after them). Left: saving, editing and
+deleting an ordinary expense once in production, and the iPhone and VoiceOver checks in the test plans of #229, #231, #237 and #239.
 
 ## Recently finished
+
+### 139i · Savings in Statistics (done: #239, v1.41.0)
+
+Brief and outcome: `docs/features/139i-savings-statistics/`. Part 9 of 9: Saved and Free under Left, a Spent / Saved switch on the
+chart, and each goal's figures in the table. All of 139 went live with it, on 2026-12-26.
 
 ### 139g · Pay an expense from savings, in the app (done: #237, v1.40.0)
 
@@ -34,7 +34,6 @@ and each goal's added, used and end balance. No migration. Statistics shows it i
 
 Brief and outcome: `docs/features/139f-savings-paying/`. Part 6 of 9: an expense can name the savings goal it was paid from, and
 the goal's balance goes down by it. Migration 023 adds `expenses.savings_goal_id`. Every expense write takes the ledger lock.
-Left: after the deploy, check that migration 023 was applied and that ordinary expenses still save.
 
 ### 139e · A goal's page, adding money, and Home's card (done: #231, v1.37.0)
 
@@ -59,8 +58,7 @@ priced like an expense, and read a goal with its all-time balance and entries. N
 ### 139 · Savings goals in the API (done: #223, v1.33.0)
 
 Brief and outcome: `docs/features/139-savings/`. Part 1 of 9: any member can list a ledger's savings goals with their
-balances for a month, and create, edit and delete them. Migration 022 adds `savings_goals` and `savings_entries`. The app
-doesn't show savings yet. Left: after the deploy, check that migration 022 was applied.
+balances for a month, and create, edit and delete them. Migration 022 adds `savings_goals` and `savings_entries`.
 
 ### 137 · Passkey sign-in (done: #213, #215, #216, #217, v1.31.0)
 
@@ -361,9 +359,9 @@ Each row's outcome is in its brief's folder, `docs/features/<brief>-<slug>/outco
   changes the look, so it needs its own brief (128).
 - `CategoryForm` could take `& Saving` for its `busy`/`setBusy` props instead of declaring its own (128).
 - `remove()` in `expense.tsx` could call `saveErrorText` for its `month_ended` line; a refactor brief (130).
-- `statistics.tsx` is ~480 lines with `SpentChart`; move the chart sections to `components/` when a second chart type
-  lands (134).
-- `docs/design/design-system.md` has no chart bar; add one if the bar look is kept for later charts (134).
+- In a browser, the Chart / Table buttons and the `Chip`s don't tell screen readers which one is chosen; `PillRadios` does (139i).
+- Statistics' "By category", "By goal" and "By month" have no heading role, though the chart's title does (139i).
+- `statistics.tsx` is about 530 lines; its period switcher and menu (about 100) could move to `components/` (139i).
 
 ## Outside this repo
 

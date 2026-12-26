@@ -90,7 +90,7 @@ opens. Nothing installed depends on the removed package. If 139i merges first, t
     2026-06 row again with `vi.stubEnv('TZ', …)` for `Pacific/Kiritimati` and `America/Los_Angeles`. Checked in a scratch
     test: the stub does change local dates, and a local `getDay()` gives Sunday for that 1st in Los Angeles.
 
-- [ ] 3. Make the date field a pill as high as Today and Yesterday (~35 lines)
+- [x] 3. Make the date field a pill as high as Today and Yesterday (~35 lines)
   - Files: components/DateField.tsx
   - Change: replace the field's `Pressable`, `Text` and styles with `Chip` (`label={numericDate(value)}`, a leading 18pt
     calendar icon, the same accessibility label and `disabled`). It fills the row as now. The pickers stay.

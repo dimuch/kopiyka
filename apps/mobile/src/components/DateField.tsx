@@ -1,11 +1,12 @@
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { createElement, useState } from 'react';
-import { Modal, Platform, StyleSheet, Text, View } from 'react-native';
+import { Modal, Platform, StyleSheet, View } from 'react-native';
 import { useAppearance, useColors, useThemedStyles } from '@/appearance/AppearanceContext';
+import { Chip } from '@/components/Chip';
 import { Icon } from '@/components/Icon';
 import { Pressable } from '@/components/Pressable';
 import { numericDate, parseDate } from '@/format';
-import { type Palette, radius, size, space, text } from '@/theme';
+import { type Palette, radius, space, text } from '@/theme';
 
 interface Props {
   value: string; // 'YYYY-MM-DD'
@@ -30,7 +31,7 @@ interface WebInput {
 }
 
 /**
- * '13/10/2026' and a calendar icon on every platform; the format can't follow the device. Tapping it opens the
+ * A chip with a calendar icon and '13/10/2026' on every platform; the format can't follow the device. Tapping it opens the
  * native calendar in a sheet on iOS (the compact picker's own chip says '13 Oct 2026'), and the browser's calendar
  * on web (a visible date input would follow the browser locale).
  */
@@ -75,16 +76,17 @@ export function DateField({ value, onChange, min, max, label, disabled = false }
             fontSize: text.input.fontSize,
           },
         })}
-      <Pressable
-        accessibilityRole="button"
+      <Chip
+        label={numericDate(value)}
+        leading={
+          <View style={styles.icon}>
+            <Icon name="calendar" size={18} color={colors.text} />
+          </View>
+        }
         accessibilityLabel={`${label}, ${numericDate(value)}`}
         disabled={disabled}
         onPress={openPicker}
-        style={styles.field}
-      >
-        <Text style={styles.text}>{numericDate(value)}</Text>
-        <Icon name="calendar" size={18} color={colors.text} />
-      </Pressable>
+      />
       {Platform.OS !== 'web' && (
         <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
           <View style={styles.backdrop}>
@@ -120,18 +122,8 @@ export function DateField({ value, onChange, min, max, label, disabled = false }
 const makeStyles = (colors: Palette) =>
   StyleSheet.create({
     wrap: { flex: 1, minWidth: 0 },
-    field: {
-      height: size.control,
-      borderRadius: radius.md,
-      borderWidth: 1,
-      borderColor: colors.fill,
-      backgroundColor: colors.fill,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: space.lg,
-    },
-    text: { ...text.input, color: colors.text },
+    // Centres the icon where a category chip has its tile.
+    icon: { paddingLeft: space.xs },
     backdrop: { flex: 1, backgroundColor: colors.backdrop },
     sheet: {
       backgroundColor: colors.surface,

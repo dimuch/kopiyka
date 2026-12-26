@@ -91,7 +91,7 @@ before opening it. The order and the icon alone would be `patch`.
 
 ## Slices
 
-- [ ] 0. Bump version to 1.42.0
+- [x] 0. Bump version to 1.42.0
   - Files: package.json, apps/mobile/app.json
   - Change: set both to 1.42.0
 - [ ] 1. Put Savings third in the tab bar (~10 lines)

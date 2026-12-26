@@ -97,7 +97,7 @@ This part merges before 139g, which doesn't depend on it and takes 1.40.0. Befor
 
 Line counts are added + removed, from the draft.
 
-- [ ] 0. Bump version to 1.39.0
+- [x] 0. Bump version to 1.39.0
   - Files: package.json, apps/mobile/app.json
   - Change: set both to 1.39.0
 - [ ] 1. Read savings goals over any period of months (85 lines)

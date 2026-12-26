@@ -148,7 +148,8 @@ screen with the gutter inside. An input is `fill` with a 1pt `fill` border that 
 on `shadow.float` with no edge, and sheets sit on the backdrop with none.
 The tab bar floats 20pt in from each side (less on a screen too narrow to give each tab 44pt) and 20pt off the
 bottom, or the home indicator's inset where that's more, and scroll views end 16pt above the bar, or above the Undo bar
-while it shows. The Undo bar sits 16pt above the bar.
+while it shows. The Undo bar sits 16pt above the bar. On web, a tab's title shows in a small `text` bubble above
+it on hover or keyboard focus.
 
 ## Roll-out (one brief each, in order)
 

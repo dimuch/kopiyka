@@ -1,13 +1,17 @@
 import { router } from 'expo-router';
 import { PlatformPressable, useNavigationState } from 'expo-router/react-navigation';
-import { Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useState } from 'react';
+import { Platform, StyleSheet, Text as NativeText, type PressableProps, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppearance, useColors, useThemedStyles } from '@/appearance/AppearanceContext';
 import { Icon } from '@/components/Icon';
 import { pressedOpacity } from '@/components/Pressable';
+import { Text } from '@/components/Text';
 import { readTabs, type TabItem, type TabName, useTabItems } from '@/data/tabItems';
 import { tabHref } from '@/tabRoutes';
 import { fonts, type Palette, radius, shadow, size, space } from '@/theme';
+
+const isWeb = Platform.OS === 'web';
 
 // Today's icon and badge sizes, from the library bar the tab pages drew before brief 106.
 const ICON_BOX = { width: 31, height: 28 };
@@ -52,6 +56,7 @@ export function TabBar({
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const { tabs } = useTabItems();
+  const tooltip = useTooltip();
   const side = barSide(width, tabs.length);
   const float = { boxShadow: shadow[scheme].float };
 
@@ -79,20 +84,72 @@ export function TabBar({
               accessibilityShowsLargeContentViewer
               accessibilityLargeContentTitle={label}
               onPress={() => onTabPress(tab)}
+              {...tooltip.triggerProps(tab.name)}
               style={styles.item}
             >
               <View style={ICON_BOX}>
                 <View style={styles.icon}>
                   <Icon name={tab.icon} color={color} size={ICON_SIZE} />
                 </View>
-                {badge !== undefined ? <Text style={styles.badge}>{badge}</Text> : null}
+                {badge !== undefined ? <NativeText style={styles.badge}>{badge}</NativeText> : null}
               </View>
+              {tooltip.shown === tab.name ? (
+                // Hidden from screen readers, which already read the tab's name.
+                <View
+                  aria-hidden
+                  style={[
+                    styles.tooltip,
+                    // The first and last grow inwards from their tab's outer edge, so a long title stays in the window.
+                    position === 0
+                      ? styles.tooltipFirst
+                      : position === tabs.length - 1
+                        ? styles.tooltipLast
+                        : styles.tooltipMiddle,
+                  ]}
+                >
+                  <View style={styles.bubble}>
+                    <Text variant="captionMedium" color="bg">
+                      {tab.title}
+                    </Text>
+                  </View>
+                </View>
+              ) : null}
             </PlatformPressable>
           );
         })}
       </View>
     </View>
   );
+}
+
+/** Which tab's title shows above its icon, on web only: the one hovered or reached with the keyboard. */
+function useTooltip() {
+  const [shown, setShown] = useState<TabName | null>(null);
+
+  function triggerProps(
+    name: TabName,
+  ): Pick<PressableProps, 'onHoverIn' | 'onHoverOut' | 'onFocus' | 'onBlur' | 'onKeyDown'> {
+    // An iPad's trackpad sends hover too.
+    if (!isWeb) return {};
+    // Reads the state when it runs: react-native-web keeps the leave handler from when the hover began.
+    const hide = () => setShown((current) => (current === name ? null : current));
+    return {
+      onHoverIn: () => setShown(name),
+      onHoverOut: hide,
+      onFocus: (event) => {
+        // On web this is the DOM element, which React Native's type doesn't say. A tap or click focuses the tab too,
+        // but only the keyboard makes it :focus-visible.
+        const element = event.currentTarget as unknown as Element;
+        if (element.matches(':focus-visible')) setShown(name);
+      },
+      onBlur: hide,
+      onKeyDown: (event) => {
+        if (event.nativeEvent.key === 'Escape') hide();
+      },
+    };
+  }
+
+  return { shown, triggerProps };
 }
 
 /**
@@ -149,6 +206,22 @@ function makeStyles(colors: Palette) {
       lineHeight: BADGE_SIZE - 1,
       color: colors.onAccent,
       backgroundColor: colors.accent,
+    },
+    tooltip: {
+      position: 'absolute',
+      bottom: '100%',
+      paddingBottom: space.xs,
+      alignItems: 'center',
+      pointerEvents: 'none',
+    },
+    tooltipFirst: { left: 0, minWidth: '100%' },
+    tooltipMiddle: { left: 0, right: 0 },
+    tooltipLast: { right: 0, minWidth: '100%' },
+    bubble: {
+      paddingHorizontal: space.sm,
+      paddingVertical: space.xs,
+      borderRadius: radius.sm,
+      backgroundColor: colors.text,
     },
   });
 }

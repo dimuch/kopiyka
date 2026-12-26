@@ -62,7 +62,7 @@ describe('bannedInDemo', () => {
     'src/data/members.ts',
     'src/data/useMembers.ts',
     'src/components/LedgerPicker.tsx',
-    'src/components/AppearancePicker.tsx',
+    'src/components/PillRadios.tsx',
     'expo-secure-store',
   ])('refuses %s', (module) => {
     expect(bannedInDemo(demo(['src/demo/client.ts', module]))).toEqual([`banned module ${module}`]);

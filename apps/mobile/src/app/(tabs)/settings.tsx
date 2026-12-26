@@ -2,14 +2,15 @@ import { useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useAnnouncedError } from '@/announcedError';
 import { useAppearance, useColors, useThemedStyles } from '@/appearance/AppearanceContext';
+import type { ThemePreference } from '@/appearance/preference';
 import { useSession } from '@/auth/AuthContext';
-import { AppearancePicker } from '@/components/AppearancePicker';
 import { Button } from '@/components/Button';
 import { Card, useCardStyle } from '@/components/Card';
 import { ErrorLine } from '@/components/ErrorLine';
 import { Icon } from '@/components/Icon';
 import { LedgerPicker } from '@/components/LedgerPicker';
 import { PendingInvites } from '@/components/PendingInvites';
+import { PillRadios } from '@/components/PillRadios';
 import { PlaceholderPage } from '@/components/PlaceholderPage';
 import { Pressable } from '@/components/Pressable';
 import { useTabBarRoom } from '@/components/TabBar';
@@ -102,7 +103,7 @@ export default function Settings() {
           <Text variant="caption" color="muted">
             Appearance
           </Text>
-          <AppearancePicker value={preference} onChange={setPreference} />
+          <PillRadios label="Appearance" options={THEMES} value={preference} onChange={setPreference} />
         </View>
         {/* Pins Sign out to the bottom when there's room, and keeps a gap above it when the page scrolls. */}
         <View style={styles.spacer} />
@@ -111,6 +112,12 @@ export default function Settings() {
     </PlaceholderPage>
   );
 }
+
+const THEMES: { value: ThemePreference; label: string }[] = [
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+  { value: 'auto', label: 'Auto' },
+];
 
 const SWITCH_FAILED = 'Couldn’t switch. Check your connection and try again.';
 

@@ -60,7 +60,7 @@ export const BANNED_IN_DEMO = [
   'src/data/members.ts',
   'src/data/useMembers.ts',
   'src/components/LedgerPicker.tsx',
-  'src/components/AppearancePicker.tsx',
+  'src/components/PillRadios.tsx',
   'expo-secure-store',
 ];
 

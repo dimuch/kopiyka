@@ -14,6 +14,7 @@ export function TileRow({
   icon,
   amount,
   amountNote,
+  amountColor,
   label,
   onPress,
   drag,
@@ -27,6 +28,8 @@ export function TileRow({
   amount: string;
   /** Muted, after the amount: 'of €120'. */
   amountNote?: string;
+  /** For an amount that needs a warning; the row's text says the same in words. */
+  amountColor?: 'danger';
   /** What a screen reader says for the whole row, its amounts included. */
   label: string;
   onPress: () => void;
@@ -49,7 +52,7 @@ export function TileRow({
             <Text variant="bodyMedium" numberOfLines={1} style={styles.name}>
               {name}
             </Text>
-            <Text variant="amount" style={styles.amount}>
+            <Text variant="amount" color={amountColor} style={styles.amount}>
               {amount}
               {amountNote ? <Text variant="body" color="muted">{` ${amountNote}`}</Text> : null}
             </Text>

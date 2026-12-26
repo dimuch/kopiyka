@@ -117,7 +117,7 @@ Changed lines are added plus removed, as measured in the draft.
 - [x] 0. Bump version to 1.40.0
   - Files: package.json, apps/mobile/app.json
   - Change: set both to 1.40.0
-- [ ] 1. Say in words how far a savings goal is below €0 (53 lines)
+- [x] 1. Say in words how far a savings goal is below €0 (53 lines)
   - Files: data/savingsFigures.ts, data/goalForm.ts, components/TileRow.tsx, app/(tabs)/savings.tsx, app/goal/[goalId].tsx
   - Change: `balanceText` on the tab's card and rows, the goal's page and Home's card. `danger` below €0 on the tab and the
     page. The refusal to delete a goal no longer says it "holds money".

@@ -38,7 +38,7 @@ describe('changedGoalFields', () => {
 
 describe('goalRefusedText', () => {
   it.each([
-    ['goal_not_empty', 'This goal holds money, so it can’t be deleted. Its balance has to be €0 first.'],
+    ['goal_not_empty', 'This goal can’t be deleted until its balance is €0.'],
     ['not_found', 'This goal isn’t there any more.'],
     ['internal', null],
     [null, null],

@@ -18,6 +18,11 @@ export function savingsTotals(goals: SavingsGoal[]): { savedCents: number; added
   };
 }
 
+/** A balance in words: '€200', or '€20 short' below €0. Screens show the short one in `danger`. */
+export function balanceText(cents: number): string {
+  return cents < 0 ? `${eur(-cents)} short` : eur(cents);
+}
+
 /** '€50 added in October'. */
 export function addedText(addedCents: number, month: string): string {
   return `${eur(addedCents)} added in ${monthName(month)}`;
@@ -40,7 +45,7 @@ export function savingsCard({ goals, error }: { goals: SavingsGoal[] | null; err
     title: 'Savings',
     href: '/savings',
     icon: 'savings',
-    figure: !goals ? null : goals.length === 0 ? 'Not set' : eur(savingsTotals(goals).savedCents),
+    figure: !goals ? null : goals.length === 0 ? 'Not set' : balanceText(savingsTotals(goals).savedCents),
     failed: error,
   };
 }

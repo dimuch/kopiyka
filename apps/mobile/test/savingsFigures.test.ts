@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SavingsEntry, SavingsGoal } from '@/api/types';
-import { addedText, entriesByDay, goalTileKey, savingsCard, savingsTotals } from '@/data/savingsFigures';
+import { addedText, balanceText, entriesByDay, goalTileKey, savingsCard, savingsTotals } from '@/data/savingsFigures';
 import { categoryTile } from '@/theme';
 
 const goal = (balanceEur: string, addedEur: string): SavingsGoal => ({
@@ -23,6 +23,17 @@ describe('savingsTotals', () => {
 
   it('is €0 without goals', () => {
     expect(savingsTotals([])).toEqual({ savedCents: 0, addedCents: 0 });
+  });
+});
+
+describe('balanceText', () => {
+  it.each([
+    [20000, '€200'],
+    [0, '€0'],
+    [-1, '€0.01 short'],
+    [-2000, '€20 short'],
+  ])('%i cents → %s', (cents, expected) => {
+    expect(balanceText(cents)).toBe(expected);
   });
 });
 
@@ -77,6 +88,7 @@ describe('savingsCard', () => {
     ['no goals', [], false, 'Not set'],
     ['goals at €0', [goal('0.00', '0.00')], false, '€0'],
     ['goals', [goal('150.10', '0.10'), goal('20.20', '0.20')], false, '€170.30'],
+    ['goals short together', [goal('50.00', '0.00'), goal('-70.00', '0.00')], false, '€20 short'],
     ['a failed refresh', [goal('150.00', '0.00')], true, '€150'],
   ])('%s', (_case, goals, error, figure) => {
     expect(savingsCard({ goals, error })).toEqual({

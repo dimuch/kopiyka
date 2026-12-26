@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import type { SummaryCategory, SummaryMonth, SummaryTotals } from '@/api/types';
 import { useAppearance, useColors, useThemedStyles } from '@/appearance/AppearanceContext';
 import { useSession } from '@/auth/AuthContext';
+import { BarChart } from '@/components/BarChart';
 import { Card } from '@/components/Card';
 import { EmptyMonth } from '@/components/EmptyMonth';
 import { HomeButton } from '@/components/HomeButton';
@@ -26,7 +27,7 @@ import {
 import { isEmptySummary, planGap, type SpentBar, spentBars } from '@/data/periodSummary';
 import { useSummary } from '@/data/useSummary';
 import { eur, shortMonthLabel, toCents } from '@/format';
-import { categoryTile, type Palette, radius, shadow, size, space } from '@/theme';
+import { type Palette, radius, shadow, size, space } from '@/theme';
 
 /** How Statistics shows a period (brief 134): bars per category, or today's lists. */
 type StatsView = 'chart' | 'table';
@@ -260,39 +261,24 @@ function TotalsCard({ totals }: { totals: SummaryTotals }) {
 
 /** Chart view: what each category spent in the period, as bars against the largest (brief 134). */
 function SpentChart({ bars }: { bars: SpentBar[] }) {
-  const styles = useThemedStyles(makeStyles);
-  const { scheme } = useAppearance();
   if (bars.length === 0) return <EmptyMonth text="Nothing spent in this period." />;
   return (
-    <Card padding="padded" style={styles.chart}>
-      <Text variant="heading" accessibilityRole="header">
-        Spent by category
-      </Text>
-      {bars.map((bar) => {
+    <BarChart
+      title="Spent by category"
+      bars={bars.map((bar) => {
         const spent = eur(bar.spentCents);
-        return (
-          // One screen-reader stop per bar: 'groceries, spent €1,380.40'.
-          <View key={bar.categoryId} accessible accessibilityLabel={`${bar.name}, spent ${spent}`} style={styles.bar}>
-            <View style={styles.barLabel}>
-              <Text variant="bodyMedium" numberOfLines={1} style={styles.barName}>
-                {bar.name}
-              </Text>
-              <Text variant="amount">{spent}</Text>
-            </View>
-            <View style={styles.barTrack}>
-              <View
-                style={[
-                  styles.barFill,
-                  // The tile's icon colour, so a bar matches its category's tile. An app newer than its API (an
-                  // installed build before the API deploy) gets no techName; the name then gives a steady colour.
-                  { width: `${bar.fill * 100}%`, backgroundColor: categoryTile(bar.techName ?? bar.name, scheme).fg },
-                ]}
-              />
-            </View>
-          </View>
-        );
+        return {
+          id: bar.categoryId,
+          name: bar.name,
+          amount: spent,
+          fill: bar.fill,
+          // An app newer than its API (an installed build before the API deploy) gets no techName; the name then gives
+          // a steady colour.
+          tileKey: bar.techName ?? bar.name,
+          label: `${bar.name}, spent ${spent}`,
+        };
       })}
-    </Card>
+    />
   );
 }
 
@@ -434,12 +420,4 @@ const makeStyles = (colors: Palette) =>
     rowText: { flex: 1, gap: space.xxs },
     grow: { flex: 1 },
     amounts: { alignItems: 'flex-end', gap: space.xxs },
-    chart: { gap: space.md },
-    bar: { gap: space.xs },
-    barLabel: { flexDirection: 'row', alignItems: 'baseline', gap: space.sm },
-    barName: { flex: 1 },
-    // ProgressBar's track, twice as tall: here the bar is the figure, not a hint under it.
-    barTrack: { height: 8, backgroundColor: colors.track, borderRadius: radius.pill },
-    // At least a dot wide, so a small share still shows.
-    barFill: { height: 8, minWidth: 8, borderRadius: radius.pill },
   });

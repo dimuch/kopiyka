@@ -6,14 +6,19 @@ import { NAME_IN_MONTH } from '../categories/monthLists.js';
 import { monthStart } from '../dates.js';
 import { centsToString } from '../money.js';
 import { MonthString } from '../monthChecks.js';
+import { savedRows } from '../savings/goals.js';
 import { addRows, incomeRows, spentRows } from './periodRows.js';
 
-/** A period's figures in EUR, as decimal strings; `leftEur` is income − spent and may be negative ('-12.50'). */
+/**
+ * A period's figures in EUR, as decimal strings. `leftEur` is income − spent; `savedEur` is what was added to savings
+ * goals less the expenses paid from them, which `spentEur` counts too. Both may be negative ('-12.50').
+ */
 export interface SummaryTotalsDto {
   incomeEur: string;
   plannedEur: string;
   spentEur: string;
   leftEur: string;
+  savedEur: string;
 }
 
 /** One month of the period; a month with nothing in it is all '0.00'. */
@@ -23,6 +28,7 @@ export interface SummaryMonthDto {
   incomeEur: string;
   spentEur: string;
   leftEur: string;
+  savedEur: string;
 }
 
 /** A category's figures over the period. */
@@ -70,8 +76,14 @@ function periodMonths(from: string, to: string): string[] {
   });
 }
 
-/** Each month of `from…to` with its income, spent and left; `income` and `spent` are the period's rows. */
-function monthFigures(from: string, to: string, income: RowDataPacket[], spent: RowDataPacket[]): SummaryMonthDto[] {
+/** Each month of `from…to` with its income, spent, left and saved; `income`, `spent` and `saved` are the period's rows. */
+function monthFigures(
+  from: string,
+  to: string,
+  income: RowDataPacket[],
+  spent: RowDataPacket[],
+  saved: RowDataPacket[],
+): SummaryMonthDto[] {
   return periodMonths(from, to).map((month) => {
     const monthIncome = addRows(income, 'income_eur', month);
     const monthSpent = addRows(spent, 'spent_eur', month);
@@ -80,6 +92,7 @@ function monthFigures(from: string, to: string, income: RowDataPacket[], spent: 
       incomeEur: centsToString(monthIncome),
       spentEur: centsToString(monthSpent),
       leftEur: centsToString(monthIncome - monthSpent),
+      savedEur: centsToString(addRows(saved, 'saved_eur', month)),
     };
   });
 }
@@ -143,6 +156,7 @@ export async function summaryRoutes(app: FastifyInstance, { db }: AppDeps): Prom
     );
     const spent = await spentRows(db, ledgerId, first, last);
     const income = await incomeRows(db, ledgerId, first, last);
+    const saved = await savedRows(db, ledgerId, first, last);
 
     const incomeCents = addRows(income, 'income_eur');
     const spentCents = addRows(spent, 'spent_eur');
@@ -151,8 +165,9 @@ export async function summaryRoutes(app: FastifyInstance, { db }: AppDeps): Prom
       plannedEur: centsToString(addRows(planned, 'planned_eur')),
       spentEur: centsToString(spentCents),
       leftEur: centsToString(incomeCents - spentCents),
+      savedEur: centsToString(addRows(saved, 'saved_eur')),
     };
-    const months = monthFigures(from, to, income, spent);
+    const months = monthFigures(from, to, income, spent, saved);
     const [named] = await db.query<RowDataPacket[]>(
       `SELECT c.category_id, ${NAME_IN_MONTH} AS name, c.tech_name, c.sort_order FROM categories c
         WHERE c.ledger_id = ? AND c.deleted_at IS NULL`,

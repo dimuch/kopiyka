@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import type { RowDataPacket } from 'mysql2/promise';
+import type { ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
 import { createDb, type Db } from '../src/db.js';
@@ -45,10 +45,35 @@ describe.skipIf(!(await testDbReachable()))('GET /api/ledgers/:id/summary (MySQL
     ]);
   }
 
-  async function spend(techName: string, date: string, amount: string, user = owner): Promise<void> {
+  /** With `goalId`, the expense is paid from that savings goal. */
+  async function spend(
+    techName: string,
+    date: string,
+    amount: string,
+    user = owner,
+    { goalId = null as number | null, deleted = false } = {},
+  ): Promise<void> {
     await db.query(
-      'INSERT INTO expenses (category_id, expense_date, name, amount_eur, created_by) VALUES (?, ?, ?, ?, ?)',
-      [await categoryId(techName, user.ledgerId), date, 'Shop', amount, user.userId],
+      `INSERT INTO expenses (category_id, expense_date, name, amount_eur, created_by, savings_goal_id, deleted_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [await categoryId(techName, user.ledgerId), date, 'Shop', amount, user.userId, goalId, deleted ? clock : null],
+    );
+  }
+
+  async function storeGoal(name: string, { starting = '0.00', deleted = false, user = owner } = {}): Promise<number> {
+    const [res] = await db.query<ResultSetHeader>(
+      'INSERT INTO savings_goals (ledger_id, name, starting_eur, deleted_at) VALUES (?, ?, ?, ?)',
+      [user.ledgerId, name, starting, deleted ? clock : null],
+    );
+    return res.insertId;
+  }
+
+  async function save(goalId: number, date: string, amount: string, deleted = false): Promise<void> {
+    await db.query(
+      `INSERT INTO savings_entries (goal_id, entry_date, amount_eur, amount_uah, eur_uah_rate, entered_currency,
+                                    created_by, deleted_at)
+       VALUES (?, ?, ?, '0.00', '50.0000', 'EUR', ?, ?)`,
+      [goalId, date, amount, owner.userId, deleted ? clock : null],
     );
   }
 
@@ -122,12 +147,14 @@ describe.skipIf(!(await testDbReachable()))('GET /api/ledgers/:id/summary (MySQL
       plannedEur: await monthSum('/categories?month=2026-10', 'categories', 'plannedEur'),
       spentEur: await monthSum('/expenses?month=2026-10', 'expenses', 'amountEur'),
       leftEur: '1597.45',
+      savedEur: '0.00',
     });
     expect(res.json().totals).toEqual({
       incomeEur: '1750.00',
       plannedEur: '950.50',
       spentEur: '152.55',
       leftEur: '1597.45',
+      savedEur: '0.00',
     });
   });
 
@@ -184,15 +211,16 @@ describe.skipIf(!(await testDbReachable()))('GET /api/ledgers/:id/summary (MySQL
       expect(whole.totals[field], field).toBe(sum(months.map((m) => m.totals[field])));
     }
     expect(whole.months).toEqual([
-      { month: '2026-09', incomeEur: '1000.00', spentEur: '600.00', leftEur: '400.00' },
-      { month: '2026-10', incomeEur: '1200.00', spentEur: '100.00', leftEur: '1100.00' },
-      { month: '2026-11', incomeEur: '1100.50', spentEur: '1300.00', leftEur: '-199.50' },
+      { month: '2026-09', incomeEur: '1000.00', spentEur: '600.00', leftEur: '400.00', savedEur: '0.00' },
+      { month: '2026-10', incomeEur: '1200.00', spentEur: '100.00', leftEur: '1100.00', savedEur: '0.00' },
+      { month: '2026-11', incomeEur: '1100.50', spentEur: '1300.00', leftEur: '-199.50', savedEur: '0.00' },
     ]);
     expect(whole.totals).toEqual({
       incomeEur: '3300.50',
       plannedEur: '1450.25',
       spentEur: '2000.00',
       leftEur: '1300.50',
+      savedEur: '0.00',
     });
   });
 
@@ -200,9 +228,9 @@ describe.skipIf(!(await testDbReachable()))('GET /api/ledgers/:id/summary (MySQL
     await earn('2026-06', '10.00');
     await spend('groceries', '2026-08-05', '4.00');
     expect((await summary('from=2026-06&to=2026-08')).json().months).toEqual([
-      { month: '2026-06', incomeEur: '10.00', spentEur: '0.00', leftEur: '10.00' },
-      { month: '2026-07', incomeEur: '0.00', spentEur: '0.00', leftEur: '0.00' },
-      { month: '2026-08', incomeEur: '0.00', spentEur: '4.00', leftEur: '-4.00' },
+      { month: '2026-06', incomeEur: '10.00', spentEur: '0.00', leftEur: '10.00', savedEur: '0.00' },
+      { month: '2026-07', incomeEur: '0.00', spentEur: '0.00', leftEur: '0.00', savedEur: '0.00' },
+      { month: '2026-08', incomeEur: '0.00', spentEur: '4.00', leftEur: '-4.00', savedEur: '0.00' },
     ]);
   });
 
@@ -314,6 +342,56 @@ describe.skipIf(!(await testDbReachable()))('GET /api/ledgers/:id/summary (MySQL
     expect(byId.get(fun)).toMatchObject({ plannedEur: '50.00', spentEur: '20.00' });
     expect(byId.has(gym)).toBe(false);
     expect(byId.get(await categoryId('rent'))).toMatchObject({ spentEur: '600.00' });
+  });
+
+  it('says what was saved beside what is left, which stays income − spent', async () => {
+    await earn('2026-10', '2000.00');
+    await spend('groceries', '2026-10-03', '1500.00');
+    await save(await storeGoal('Vacation'), '2026-10-31', '200.00');
+    expect((await summary('from=2026-10&to=2026-10')).json().totals).toMatchObject({
+      leftEur: '500.00',
+      savedEur: '200.00',
+    });
+  });
+
+  it('gives a negative saved when more was paid from goals than added, still counting it as spent', async () => {
+    await earn('2026-10', '1000.00');
+    await spend('car', '2026-10-03', '300.00', owner, { goalId: await storeGoal('Tyres', { starting: '500.00' }) });
+    const { totals, months } = (await summary('from=2026-10&to=2026-10')).json();
+    expect(totals).toMatchObject({ spentEur: '300.00', leftEur: '700.00', savedEur: '-300.00' });
+    expect(months).toMatchObject([{ spentEur: '300.00', leftEur: '700.00', savedEur: '-300.00' }]);
+  });
+
+  /** Money moved from August to December in a goal that has €20.00 from the start, and in two deleted since. */
+  async function savings(): Promise<void> {
+    const vacation = await storeGoal('Vacation', { starting: '20.00' });
+    await save(vacation, '2026-08-31', '1000.00');
+    await save(vacation, '2026-09-01', '100.00');
+    await save(vacation, '2026-09-15', '900.00', true);
+    await spend('fun', '2026-09-30', '30.10', owner, { goalId: vacation });
+    await spend('fun', '2026-09-30', '900.00', owner, { goalId: vacation, deleted: true });
+    await save(vacation, '2026-11-30', '50.00');
+    await spend('fun', '2026-12-01', '7.00', owner, { goalId: vacation });
+    const tyres = await storeGoal('Tyres', { deleted: true });
+    await save(tyres, '2026-09-10', '80.05');
+    await spend('car', '2026-11-02', '80.05', owner, { goalId: tyres });
+    const old = await storeGoal('Old', { deleted: true });
+    await save(old, '2026-07-01', '5.00');
+    await spend('car', '2026-08-01', '5.00', owner, { goalId: old });
+    const theirs = await storeGoal('Theirs', { user: stranger });
+    await save(theirs, '2026-10-10', '444.00');
+    await spend('car', '2026-10-10', '111.00', stranger, { goalId: theirs });
+  }
+
+  it("adds up each month's saved, €0 in a month without any, and never a starting amount", async () => {
+    await savings();
+    const { totals, months } = (await summary('from=2026-09&to=2026-11')).json();
+    expect(months.map((m: Record<string, string>) => [m.month, m.savedEur])).toEqual([
+      ['2026-09', '149.95'], // 100 + 80.05 − 30.10
+      ['2026-10', '0.00'],
+      ['2026-11', '-30.05'], // 50 − 80.05
+    ]);
+    expect(totals.savedEur).toBe('119.90');
   });
 
   it('needs a session', async () => {

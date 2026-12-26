@@ -72,11 +72,15 @@ export function GoalField({
           {name}
         </Text>
         {detail ? (
-          <Text variant="body" color={detail.short ? 'danger' : 'muted'} tabular>
+          <Text variant="body" color={detail.short ? 'danger' : 'muted'} tabular style={styles.whole}>
             {detail.text}
           </Text>
         ) : null}
-        {disabled ? null : <Icon name="down" color={colors.muted} />}
+        {disabled ? null : (
+          <View style={styles.whole}>
+            <Icon name="down" color={colors.muted} />
+          </View>
+        )}
       </Pressable>
       <BottomSheet visible={open} title="From savings" closeLabel="Close goal list" onClose={() => setOpen(false)}>
         <ScrollView accessibilityRole="radiogroup" accessibilityLabel="From savings" style={styles.list}>
@@ -129,9 +133,10 @@ const makeStyles = (colors: Palette) =>
   StyleSheet.create({
     field: { ...fieldStyle(colors), flexDirection: 'row', alignItems: 'center', gap: space.sm },
     // Pushes the choice to the row's end.
-    label: { flexGrow: 1 },
-    // A long name gives way to the balance.
+    label: { flexGrow: 1, flexShrink: 0 },
+    // A long name gives way to the rest, which on web would wrap or shrink otherwise.
     shrink: { flexShrink: 1 },
+    whole: { flexShrink: 0 },
     list: { maxHeight: VISIBLE_ROWS * ROW_HEIGHT },
     option: {
       minHeight: ROW_HEIGHT,

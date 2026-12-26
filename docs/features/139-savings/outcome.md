@@ -26,8 +26,7 @@ Brief: ./brief.md · Finished 2026-12-25 (part 1 of 9: goals in the API)
 
 ## Follow-ups
 
-- Parts 139b–139i — in BACKLOG.md
-- In 139c, settle one rule for bringing back an entry whose goal was deleted meanwhile, and for a deleted goal whose
-  expense changes (139f): the outline refuses the first and brings the goal back in the second — in BACKLOG.md
+- Parts 139b–139i — done, the last one in 139i, #239
+- One rule for a deleted goal whose money comes back — done in 139c, #227, and 139f, #233: the goal comes back
 
 Full plan: `git show d9837432:docs/features/139-savings/plan.md`

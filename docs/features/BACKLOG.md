@@ -3,23 +3,31 @@
 A snapshot so work can pick up in any tool (Claude Code or Copilot) without the chat history.
 Update it when a brief ships, is planned or is dropped.
 
-Snapshot: 2026-12-25, `main` at v1.38.0 (`41112e80`, after PR #233: brief 139f is done). Last deploy:
+Snapshot: 2026-12-26, `main` at v1.39.0 (`5156e370`, after PR #235: brief 139h is done). Last deploy:
 v1.32.2 (`748d4450`), 2026-12-25.
 
 ## In progress
 
-### 139g–139i · Savings, the parts still to come
+### 139g, 139i · Savings, the parts still to come
 
 Brief: `docs/features/139-savings/brief.md`, for all nine parts. Outlines: `git show d9837432:docs/features/139-savings/plan.md`,
 under "Later parts"; each part gets its own brief once the previous one merges. In order: 139g paying
-from savings in the app, 139h and 139i Statistics. Next: 139g. The whole feature is deployed once, after 139i.
+from savings in the app, then 139i Statistics; 139h shipped first. The whole feature is deployed once, after 139i.
 
 For 139g: the total saved, Home's "Not set", the tab's rows and "No money added yet." on a goal's page have to take deleted
 goals and paid expenses into account, and the goal form's refusal must not say a goal below €0 "holds money".
 
+For 139i: a period had savings when a goal in `goals` or `deletedGoals` has something added or used; the period's `savedEur` alone
+can be `0.00`.
+
 Left for the user: the iPhone checks in the test plans of #229, #231 and the later app parts.
 
 ## Recently finished
+
+### 139h · Savings in the period summary, in the API (done: #235, v1.39.0)
+
+Brief and outcome: `docs/features/139h-savings-summary/`. Part 8 of 9: the summary says what was saved, in total and per month,
+and each goal's added, used and end balance. No migration. Statistics shows it in 139i.
 
 ### 139f · Pay an expense from savings in the API (done: #233, v1.38.0)
 

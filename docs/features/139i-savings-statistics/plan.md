@@ -208,4 +208,16 @@ None is blocking.
 
 ## Deviations
 
+- slice 2: `SavingsGoal`'s other comments and one in `periodSavings` were clarified after the skeptic's notes.
+
 ## Consolidate
+
+`reused 1 · extracted 2 · left 2`:
+
+- `periodSavings` — REUSES `savingsTotals` for added and used over live and deleted goals.
+- `BarChart` — EXTRACTED in slice 1 from the Spent chart; the Saved chart is its second caller.
+- `PillRadios` — EXTRACTED in slice 4 from the appearance picker; Settings and the Spent / Saved switch use it.
+- `savedBars` — LEFT beside `spentBars`: both scale to the largest bar, but one sorts goals by what was added, and the other keeps
+  the order the categories came in and turns their amounts into cents.
+- `GoalRows` — LEFT beside `CategoryRows` and `MonthRows`: the three share the screen's row styles, and each has its own figures and
+  sentence for a screen reader.

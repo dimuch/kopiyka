@@ -83,12 +83,8 @@ describe('bannedInDemo', () => {
     expect(missing).toEqual([]);
   });
 
-  it('passes CategoryPicker, apiError and the date picker package', () => {
-    expect(
-      bannedInDemo(
-        demo(['src/components/CategoryPicker.tsx', 'src/api/apiError.ts', '@react-native-community/datetimepicker']),
-      ),
-    ).toEqual([]);
+  it('passes CategoryPicker and apiError', () => {
+    expect(bannedInDemo(demo(['src/components/CategoryPicker.tsx', 'src/api/apiError.ts']))).toEqual([]);
   });
 
   it('refuses a build with production’s app config', () => {

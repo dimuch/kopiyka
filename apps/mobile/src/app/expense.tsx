@@ -343,10 +343,9 @@ function ExpenseForm({ draft, ledgerId }: { draft: ExpenseDraftData; ledgerId: n
             }}
             disabled={locked}
           />
-        ) : savings.error ? (
-          // An expense can still be saved without it.
-          <LoadError message="Couldn’t load your savings goals." onRetry={savings.reload} />
         ) : null}
+        {/* Also when a reload fails: the balances above are old then. An expense can still be saved. */}
+        {savings.error ? <LoadError message="Couldn’t load your savings goals." onRetry={savings.reload} /> : null}
 
         <ErrorLine text={error} />
 

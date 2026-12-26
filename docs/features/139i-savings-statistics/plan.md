@@ -110,7 +110,7 @@ Changed lines are added plus removed, as measured in the draft.
   - Change: the card, bars and their styles move; `SpentChart` keeps the empty text and turns categories into bars. The design
     system's component table gets a `BarChart` row.
   - Tests: `spentBars`' tests, untouched | Verify: the Spent chart looks as before and reads "groceries, spent €380.40"
-- [ ] 2. Show what was saved in Statistics' totals and months (228 lines)
+- [x] 2. Show what was saved in Statistics' totals and months (228 lines)
   - Files: api/types.ts, data/periodSummary.ts, app/(tabs)/statistics.tsx, test/periodSummary.test.ts
   - Change: the optional fields; `periodSavings`, `savedFigure`; `isEmptySummary` counts savings; two rows in the card, a line in
     each month. A negative Free is in `danger`, like Left. The card is drawn once above both views instead of once in each.

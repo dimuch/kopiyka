@@ -24,7 +24,15 @@ import {
   presetPeriod,
   stepPeriod,
 } from '@/data/period';
-import { isEmptySummary, planGap, type SpentBar, spentBars } from '@/data/periodSummary';
+import {
+  isEmptySummary,
+  periodSavings,
+  type PeriodSavings,
+  planGap,
+  savedFigure,
+  type SpentBar,
+  spentBars,
+} from '@/data/periodSummary';
 import { useSummary } from '@/data/useSummary';
 import { eur, shortMonthLabel, toCents } from '@/format';
 import { type Palette, radius, shadow, size, space } from '@/theme';
@@ -94,24 +102,23 @@ export default function Statistics() {
           loadMessage="Couldn’t load these figures. Check your connection and try again."
           spinnerStyle={styles.loading}
         >
-          {(summary) => (
-            <>
-              {isEmptySummary(summary) ? (
-                <EmptyMonth text="Nothing planned, spent or earned in this period." />
-              ) : view === 'chart' ? (
-                <>
-                  <TotalsCard totals={summary.totals} />
+          {(summary) => {
+            if (isEmptySummary(summary)) return <EmptyMonth text="Nothing planned, spent or earned in this period." />;
+            const savings = periodSavings(summary);
+            return (
+              <>
+                <TotalsCard totals={summary.totals} savings={savings} />
+                {view === 'chart' ? (
                   <SpentChart bars={spentBars(summary.categories)} />
-                </>
-              ) : (
-                <>
-                  <TotalsCard totals={summary.totals} />
-                  {summary.categories.length > 0 && <CategoryRows categories={summary.categories} />}
-                  {summary.months.length > 1 && <MonthRows months={summary.months} />}
-                </>
-              )}
-            </>
-          )}
+                ) : (
+                  <>
+                    {summary.categories.length > 0 && <CategoryRows categories={summary.categories} />}
+                    {summary.months.length > 1 && <MonthRows months={summary.months} withSaved={savings !== null} />}
+                  </>
+                )}
+              </>
+            );
+          }}
         </LoadState>
       </ScrollView>
       {menuOpen && anchor && (
@@ -228,33 +235,30 @@ function PeriodMenu({
   );
 }
 
-/** The period's four figures: income, planned, spent and what's left. */
-function TotalsCard({ totals }: { totals: SummaryTotals }) {
+/** The period's figures: income, planned, spent and what's left; with savings, also what was saved and what's free. */
+function TotalsCard({ totals, savings }: { totals: SummaryTotals; savings: PeriodSavings | null }) {
   const styles = useThemedStyles(makeStyles);
+  const figures = [
+    { name: 'Income', cents: toCents(totals.incomeEur) },
+    { name: 'Planned', cents: toCents(totals.plannedEur) },
+    { name: 'Spent', cents: toCents(totals.spentEur) },
+    { name: 'Left', cents: toCents(totals.leftEur) },
+    ...(savings ? [savedFigure(savings.savedCents), { name: 'Free', cents: savings.freeCents }] : []),
+  ];
   return (
     <Card padding="none" style={styles.totals}>
-      {(
-        [
-          ['Income', totals.incomeEur],
-          ['Planned', totals.plannedEur],
-          ['Spent', totals.spentEur],
-          ['Left', totals.leftEur],
-        ] as const
-      ).map(([name, amount]) => {
-        const cents = toCents(amount);
-        return (
-          // One screen-reader stop per figure.
-          <View key={name} accessible accessibilityLabel={`${name}, ${eur(cents)}`} style={styles.row}>
-            <Text variant="bodyMedium" style={styles.grow}>
-              {name}
-            </Text>
-            {/* Only Left can be negative: more spent than came in. */}
-            <Text variant="amount" color={cents < 0 ? 'danger' : 'text'}>
-              {eur(cents)}
-            </Text>
-          </View>
-        );
-      })}
+      {figures.map(({ name, cents }) => (
+        // One screen-reader stop per figure.
+        <View key={name} accessible accessibilityLabel={`${name}, ${eur(cents)}`} style={styles.row}>
+          <Text variant="bodyMedium" style={styles.grow}>
+            {name}
+          </Text>
+          {/* Only Left and Free can be negative: more spent, or set apart, than came in. */}
+          <Text variant="amount" color={cents < 0 ? 'danger' : 'text'}>
+            {eur(cents)}
+          </Text>
+        </View>
+      ))}
     </Card>
   );
 }
@@ -324,8 +328,8 @@ function CategoryRows({ categories }: { categories: SummaryCategory[] }) {
   );
 }
 
-/** Each month of a longer period, with its income, spent and what's left. */
-function MonthRows({ months }: { months: SummaryMonth[] }) {
+/** Each month of a longer period, with its income, spent and what's left; in a period with savings, also what's saved. */
+function MonthRows({ months, withSaved }: { months: SummaryMonth[]; withSaved: boolean }) {
   const styles = useThemedStyles(makeStyles);
   return (
     <>
@@ -338,12 +342,16 @@ function MonthRows({ months }: { months: SummaryMonth[] }) {
           const spent = eur(toCents(month.spentEur));
           const leftCents = toCents(month.leftEur);
           const label = shortMonthLabel(month.month);
+          const figure = withSaved && month.savedEur ? savedFigure(toCents(month.savedEur)) : null;
+          const saved = figure && `${figure.name} ${eur(figure.cents)}`;
           return (
             <Card
               key={month.month}
               padding="none"
               accessible
-              accessibilityLabel={`${label}, income ${income}, spent ${spent}, left ${eur(leftCents)}`}
+              accessibilityLabel={
+                `${label}, income ${income}, spent ${spent}, left ${eur(leftCents)}` + (saved ? `, ${saved}` : '')
+              }
               style={styles.row}
             >
               <View style={styles.rowText}>
@@ -351,6 +359,11 @@ function MonthRows({ months }: { months: SummaryMonth[] }) {
                 <Text variant="caption" color="muted" tabular>
                   Income {income} · Spent {spent}
                 </Text>
+                {saved && (
+                  <Text variant="caption" color="muted" tabular>
+                    {saved}
+                  </Text>
+                )}
               </View>
               <Text variant="amount" color={leftCents < 0 ? 'danger' : 'text'}>
                 {eur(leftCents)}

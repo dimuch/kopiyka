@@ -155,6 +155,10 @@ splitting it would leave an unused component or two calendars.
 
 ## Deviations
 
+- The user chose a new row layout after slice 5: the date, Today and Yesterday take 45, 25 and 30% of the row with 12pt
+  gaps, and the calendar icon goes back to the field's end (`Chip` gets `trailing`). Under 360pt wide or with
+  larger system text each control starts from its own width instead, so no label is cut.
+
 ## Consolidate
 
 - `monthWeeks`: LEAVE. No other code lays out days; it reuses `addDays` and `shiftMonth`.

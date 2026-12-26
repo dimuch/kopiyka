@@ -132,6 +132,8 @@ export interface SummaryMonth {
   incomeEur: string;
   spentEur: string;
   leftEur: string;
+  /** Added to savings goals less used from them (brief 139h), so it may be negative. An older API doesn't send it. */
+  savedEur?: string;
 }
 
 /** A category's planned and spent over a period, named as in the period's last month. */
@@ -149,11 +151,15 @@ export interface PeriodSummary {
   totals: SummaryTotals;
   months: SummaryMonth[];
   categories: SummaryCategory[];
+  /** Every savings goal over the period, its balance at the period's end (brief 139h). An older API sends no goals. */
+  goals?: SavingsGoal[];
+  /** Goals deleted since, if they held money at the period's end or moved any in it. */
+  deletedGoals?: SavingsGoal[];
 }
 
 /**
- * A savings goal in one month's list (brief 139). Its name, icon and starting amount are the same in every month. All
- * amounts are decimal strings in EUR.
+ * A savings goal in one month's list, or in a period's summary (brief 139). Its name, icon and starting amount are the
+ * same in every month. All amounts are decimal strings in EUR.
  */
 export interface SavingsGoal {
   goalId: number;
@@ -162,11 +168,11 @@ export interface SavingsGoal {
   icon: string | null;
   /** Saved before the goal was in the app, ≥ 0; it counts in every month's balance. */
   startingEur: string;
-  /** What the goal holds at the month's end. */
+  /** What the goal holds at the end of the month or period. */
   balanceEur: string;
-  /** What was added in the month, without the starting amount. */
+  /** What was added in the month or period, without the starting amount. */
   addedEur: string;
-  /** What the month's expenses paid from it, ≥ 0 (brief 139f). */
+  /** What the expenses of the month or period paid from it, ≥ 0 (brief 139f). */
   usedEur: string;
 }
 

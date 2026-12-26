@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { PeriodSummary, SummaryCategory } from '@/api/types';
-import { isEmptySummary, planGap, spentBars } from '@/data/periodSummary';
+import type { PeriodSummary, SavingsGoal, SummaryCategory } from '@/api/types';
+import { isEmptySummary, periodSavings, planGap, savedFigure, spentBars } from '@/data/periodSummary';
 
 const category = (plannedEur: string, spentEur: string): SummaryCategory => ({
   categoryId: 1,
@@ -8,6 +8,30 @@ const category = (plannedEur: string, spentEur: string): SummaryCategory => ({
   techName: 'rent',
   plannedEur,
   spentEur,
+});
+
+/** A period's summary; without `savings` it's what an API before 139h sends. */
+const summary = (
+  figures: { incomeEur?: string; leftEur?: string; categories?: SummaryCategory[] },
+  savings?: Pick<PeriodSummary, 'goals' | 'deletedGoals'>,
+): PeriodSummary => {
+  const { incomeEur = '0.00', leftEur = incomeEur, categories = [] } = figures;
+  return {
+    totals: { incomeEur, plannedEur: '0.00', spentEur: '0.00', leftEur },
+    months: [{ month: '2026-11', incomeEur, spentEur: '0.00', leftEur }],
+    categories,
+    ...savings,
+  };
+};
+
+const goal = (addedEur: string, usedEur: string, balanceEur = '0.00'): SavingsGoal => ({
+  goalId: 1,
+  name: 'Vacation',
+  icon: null,
+  startingEur: '0.00',
+  balanceEur,
+  addedEur,
+  usedEur,
 });
 
 describe('planGap', () => {
@@ -20,16 +44,56 @@ describe('planGap', () => {
 });
 
 describe('isEmptySummary', () => {
-  const summary = (incomeEur: string, categories: SummaryCategory[]): PeriodSummary => ({
-    totals: { incomeEur, plannedEur: '0.00', spentEur: '0.00', leftEur: incomeEur },
-    months: [{ month: '2026-11', incomeEur, spentEur: '0.00', leftEur: incomeEur }],
-    categories,
+  it('is empty only with no categories and no income', () => {
+    expect(isEmptySummary(summary({}))).toBe(true);
+    expect(isEmptySummary(summary({ incomeEur: '1750.00' }))).toBe(false);
+    expect(isEmptySummary(summary({ categories: [category('0.00', '0.00')] }))).toBe(false);
   });
 
-  it('is empty only with no categories and no income', () => {
-    expect(isEmptySummary(summary('0.00', []))).toBe(true);
-    expect(isEmptySummary(summary('1750.00', []))).toBe(false);
-    expect(isEmptySummary(summary('0.00', [category('0.00', '0.00')]))).toBe(false);
+  it('isn’t empty with only savings, though a goal that moved no money doesn’t count', () => {
+    expect(isEmptySummary(summary({}, { goals: [goal('200.00', '0.00')], deletedGoals: [] }))).toBe(false);
+    expect(isEmptySummary(summary({}, { goals: [goal('0.00', '0.00', '500.00')], deletedGoals: [] }))).toBe(true);
+  });
+});
+
+describe('periodSavings', () => {
+  it.each([
+    ['€200 added', [goal('200.00', '0.00')], [], { savedCents: 20000, freeCents: 30000 }],
+    ['€300 used', [goal('0.00', '300.00')], [], { savedCents: -30000, freeCents: 80000 }],
+    // Left €500 is all free: nothing more was set apart than before.
+    ['as much used as added', [goal('100.00', '100.00')], [], { savedCents: 0, freeCents: 50000 }],
+    // 0.10 + 150.20 − 30.05
+    [
+      'more goals, one deleted since',
+      [goal('0.10', '0.00'), goal('150.20', '0.00')],
+      [goal('0.00', '30.05')],
+      { savedCents: 12025, freeCents: 37975 },
+    ],
+  ])('%s, with €500 left', (_case, goals, deletedGoals, expected) => {
+    expect(periodSavings(summary({ incomeEur: '2000.00', leftEur: '500.00' }, { goals, deletedGoals }))).toEqual(
+      expected,
+    );
+  });
+
+  it.each([
+    ['an API that sends no goals', undefined],
+    ['no goals', { goals: [], deletedGoals: [] }],
+    [
+      'goals that moved no money',
+      { goals: [goal('0.00', '0.00', '500.00')], deletedGoals: [goal('0.00', '0.00', '20.00')] },
+    ],
+  ])('is null with %s', (_case, savings) => {
+    expect(periodSavings(summary({ incomeEur: '2000.00', leftEur: '500.00' }, savings))).toBeNull();
+  });
+});
+
+describe('savedFigure', () => {
+  it.each([
+    [20000, { name: 'Saved', cents: 20000 }],
+    [0, { name: 'Saved', cents: 0 }],
+    [-30000, { name: 'Used from savings', cents: 30000 }],
+  ])('%i cents → %o', (cents, expected) => {
+    expect(savedFigure(cents)).toEqual(expected);
   });
 });
 

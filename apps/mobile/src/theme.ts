@@ -17,7 +17,7 @@ export const darkColors = {
   onAccent: '#0E0D12',
   /** Chips and selected rows. */
   accentTint: '#241D45',
-  /** Text on `accentTint`. */
+  /** Text on `accentTint`, and today in the calendar. */
   accentText: '#C9BDFF',
   /** A category bar under 90% of plan. */
   positive: '#6FD08C',

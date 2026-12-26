@@ -96,7 +96,7 @@ opens. Nothing installed depends on the removed package. If 139i merges first, t
     calendar icon, the same accessibility label and `disabled`). It fills the row as now. The pickers stay.
   - Verify: web at 402 and 320, New expense and savings entry: the three pills are 32 high in 44 boxes, on one line, the
     date isn't cut; an ended month's expense shows its date.
-- [ ] 4. Open the app's own calendar from the date field (~185 lines, ~80 of them deleted)
+- [x] 4. Open the app's own calendar from the date field (~185 lines, ~80 of them deleted)
   - Files: components/CalendarSheet.tsx (new), components/DateField.tsx, components/DateChips.tsx, src/format.ts,
     src/theme.ts, demo-modules.txt, docs/design/design-system.md
   - Change: add `CalendarSheet` as above. `DateField` loses the hidden web input, the iOS modal, `toValue`, `WebInput` and

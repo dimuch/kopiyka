@@ -101,6 +101,21 @@ export async function goalsInPeriod(
 }
 
 /**
+ * `{ month: 'YYYY-MM', saved_eur }`, one row per month of `first…last` in which money moved: added less used, over all
+ * of the ledger's goals, deleted ones too. The rows go with summary/periodRows.ts's, and `addRows` sums them.
+ */
+export async function savedRows(db: Db, ledgerId: number, first: string, last: string): Promise<RowDataPacket[]> {
+  const [saved] = await db.query<RowDataPacket[]>(
+    `SELECT DATE_FORMAT(m.moved_on, '%Y-%m') AS month, SUM(m.added_eur - m.used_eur) AS saved_eur
+       FROM savings_goals g JOIN ${GOAL_MOVES} m ON m.goal_id = g.goal_id
+      WHERE g.ledger_id = ? AND m.moved_on BETWEEN ? AND LAST_DAY(?)
+      GROUP BY month`,
+    [ledgerId, first, last],
+  );
+  return saved;
+}
+
+/**
  * Brings back this ledger's deleted goals whose balance is no longer €0. Call it after any write that can change what
  * expenses took from a goal, in the same transaction and under the ledger's lock, so a goal's deletion can't come between.
  */

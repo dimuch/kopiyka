@@ -105,7 +105,7 @@ Line counts are added + removed, from the draft.
   - Change: the month's list query and its DTO move to `goalsInPeriod`, ending at `LAST_DAY(last)`; the route calls it with its
     month twice.
   - Tests: every existing savings test unmodified; new: an entry on 9999-12-31 is in that month's list (500 before).
-- [ ] 2. Say what was saved in the period summary (139 lines: 38 of code)
+- [x] 2. Say what was saved in the period summary (139 lines: 38 of code)
   - Files: apps/api/src/savings/goals.ts, apps/api/src/summary/routes.ts, apps/api/test/summary.int.test.ts,
     apps/api/test/savings.int.test.ts
   - Change: `savedRows`; `savedEur` in the totals and each month.

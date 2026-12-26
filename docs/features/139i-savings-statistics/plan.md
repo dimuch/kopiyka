@@ -124,7 +124,7 @@ Changed lines are added plus removed, as measured in the draft.
   - Files: data/periodSummary.ts, app/(tabs)/statistics.tsx, test/periodSummary.test.ts
   - Change: `periodGoals`, and "By goal" between "By category" and "By month"
   - Tests: `periodGoals` with two live goals, one below €0, and a deleted one
-- [ ] 4. Make the appearance picker's pills a shared radio row (43 lines)
+- [x] 4. Make the appearance picker's pills a shared radio row (43 lines)
   - Files: components/AppearancePicker.tsx → PillRadios.tsx, app/(tabs)/settings.tsx, components/CategoryIconPicker.tsx (a
     comment), scripts/buildCheck.mts, test/buildCheck.test.ts
   - Change: options and label become props; Light / Dark / Auto move to Settings. Its group is now named "Appearance" for screen

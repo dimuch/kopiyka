@@ -73,7 +73,7 @@ export function CategoryIconField({
 
 /**
  * Brief 114: a category's icon as one radio group: "Letter" (no icon), then each theme's icons in a wrap grid, the
- * chosen one on the accent tint. Radios like AppearancePicker's, so a screen reader says "Dog, radio button, selected".
+ * chosen one on the accent tint. Radios like PillRadios, so a screen reader says "Dog, radio button, selected".
  */
 function CategoryIconPicker({
   value,

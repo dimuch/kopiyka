@@ -1,32 +1,30 @@
 import { StyleSheet, View } from 'react-native';
 import { useThemedStyles } from '@/appearance/AppearanceContext';
-import type { ThemePreference } from '@/appearance/preference';
 import { Card } from '@/components/Card';
 import { Pressable } from '@/components/Pressable';
 import { Text } from '@/components/Text';
 import { type Palette, radius, size, space } from '@/theme';
 
-const OPTIONS: { value: ThemePreference; label: string }[] = [
-  { value: 'light', label: 'Light' },
-  { value: 'dark', label: 'Dark' },
-  { value: 'auto', label: 'Auto' },
-];
-
 /**
- * Light, Dark or Auto as one row of radio options; each choice applies at once. Drawn in Chip's pill and colours, but
- * not a Chip: these are radios, and Chip is a button.
+ * One row of radio options, such as Light, Dark or Auto; each choice applies at once. Drawn in Chip's pill and colours,
+ * but not a Chip: these are radios, and Chip is a button, so a browser wouldn't say which one is chosen.
  */
-export function AppearancePicker({
+export function PillRadios<Value extends string>({
+  label,
+  options,
   value,
   onChange,
 }: {
-  value: ThemePreference;
-  onChange: (next: ThemePreference) => void;
+  /** The group's accessible name. */
+  label: string;
+  options: readonly { value: Value; label: string }[];
+  value: Value;
+  onChange: (next: Value) => void;
 }) {
   const styles = useThemedStyles(makeStyles);
   return (
-    <Card padding="group" accessibilityRole="radiogroup" style={styles.group}>
-      {OPTIONS.map((option) => {
+    <Card padding="group" accessibilityRole="radiogroup" accessibilityLabel={label} style={styles.group}>
+      {options.map((option) => {
         const checked = value === option.value;
         return (
           <Pressable

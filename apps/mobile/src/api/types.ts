@@ -186,7 +186,19 @@ export interface SavingsEntry {
   enteredCurrency: Currency;
 }
 
-/** One goal with all its entries, newest first (brief 139e). Here `balanceEur` is over all time, not to a month's end. */
+/** An expense paid from a savings goal, as its page lists it (brief 139f); the category's name is its month's. */
+export interface GoalExpense extends Pick<
+  Expense,
+  'expenseId' | 'expenseDate' | 'name' | 'categoryId' | 'amountEur' | 'amountUah' | 'enteredCurrency'
+> {
+  categoryName: string;
+}
+
+/**
+ * One goal with all its entries and the expenses paid from it, each newest first (brief 139e). Here `balanceEur` is
+ * over all time, not to a month's end.
+ */
 export interface SavingsGoalEntries extends Omit<SavingsGoal, 'addedEur' | 'usedEur'> {
   entries: SavingsEntry[];
+  expenses: GoalExpense[];
 }

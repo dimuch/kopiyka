@@ -133,7 +133,7 @@ Changed lines are added plus removed, as measured in the draft.
   - Change: `SavingsMonth`; `GoalRow` draws both lists, deleted goals after the others, without link or "+". The totals
     count both. "No savings goals yet" needs both lists empty. Home stays "Not set" when only deleted goals are left.
   - Tests: savingsFigures.test.ts → totals with a deleted goal; `savingsCard` with only a deleted goal
-- [ ] 4. List the expenses paid from a goal on its page (194 lines)
+- [x] 4. List the expenses paid from a goal on its page (194 lines)
   - Files: api/types.ts, data/savingsFigures.ts, app/goal/[goalId].tsx
   - Change: `movesByDay` puts entries and expenses into one list of days, newest first; within a day expenses come first.
     `MoveRow` draws both. An expense opens `/expense?expenseId=`. "No money added yet." only when both lists are empty.

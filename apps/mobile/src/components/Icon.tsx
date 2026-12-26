@@ -27,7 +27,7 @@ const PATHS = {
     'M3 7v11a2 2 0 0 0 2 2h14a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1H5a2 2 0 0 1-2-2',
     'M16 14h.01',
   ],
-  // A banknote with an arrow in: Lucide's banknote-arrow-down.
+  // A banknote with an arrow in: Lucide's banknote-arrow-down (1.81.0, ISC: see categoryIcons.LICENSE.txt).
   income: [
     'M12 18H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5',
     'M16 19l3 3 3-3',

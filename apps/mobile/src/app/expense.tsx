@@ -21,6 +21,7 @@ import { Button } from '@/components/Button';
 import { CategoryPicker } from '@/components/CategoryPicker';
 import { DateChips } from '@/components/DateChips';
 import { ErrorLine } from '@/components/ErrorLine';
+import { GoalField } from '@/components/GoalField';
 import { Icon } from '@/components/Icon';
 import { LoadError } from '@/components/LoadError';
 import { NameCombobox } from '@/components/NameCombobox';
@@ -33,10 +34,12 @@ import { lockedText, restoreRefusedText, saveErrorText } from '@/data/monthEnded
 import { deleteExpense, restoreExpense, saveExpense } from '@/data/expenses';
 import { setPendingUndo } from '@/data/undo';
 import { monthPicker } from '@/data/quick';
+import { changedGoal } from '@/data/savingsFigures';
 import { type ExpenseDraftData, rememberLastCategory, useExpenseDraft } from '@/data/useExpenseDraft';
 import { useExpenseNames } from '@/data/useExpenseNames';
 import { type MonthCategories, useMonthCategories } from '@/data/useMonthCategories';
 import { rateLabel, useRate } from '@/data/useRate';
+import { useSavings } from '@/data/useSavings';
 import { eur, kyivToday, monthName, normalizeAmount, otherAmountText, shortDate, toCents } from '@/format';
 import { parseIdParam } from '@/linkParams';
 import { type Palette, radius, space } from '@/theme';
@@ -47,6 +50,7 @@ function errorText(err: unknown, doing: 'load' | 'save'): string {
     if (err.code === 'rate_unavailable') return 'The NBU rate for that day isn’t available. Try again later.';
     if (err.code === 'date_in_future') return 'That date is in the future.';
     if (err.code === 'unknown_category') return 'That category is no longer available.';
+    if (err.code === 'unknown_goal') return 'That savings goal was deleted. Choose another one, or None.';
     if (err.code === 'invalid_request')
       return doing === 'load' ? 'That link isn’t valid.' : 'Check the amount and date.';
     if (err.code === 'internal') return 'Something went wrong on the server. Try again.';
@@ -131,6 +135,10 @@ function ExpenseForm({ draft, ledgerId }: { draft: ExpenseDraftData; ledgerId: n
   const [storedOther, setStoredOther] = useState<string | null>(
     expense ? (expense.enteredCurrency === 'UAH' ? expense.amountEur : expense.amountUah) : null,
   );
+  // The savings goal that pays, from the month the form opened in: a deleted goal the expense names is in that list.
+  const storedGoalId = expense?.savingsGoalId ?? null;
+  const [goalId, setGoalId] = useState(storedGoalId);
+  const savings = useSavings(ledgerId, (expense?.expenseDate ?? today).slice(0, 7));
   const [busy, setBusy] = useState(false);
   // `busy` disables the button only after a re-render; two presses in one tick would both get here.
   const inFlight = useRef(false);
@@ -201,7 +209,14 @@ function ExpenseForm({ draft, ledgerId }: { draft: ExpenseDraftData; ledgerId: n
     }
     setBusy(true);
     clearError();
-    const body = { categoryId: selectedId, expenseDate: date, name: name.trim(), amount, currency: entered };
+    const body = {
+      categoryId: selectedId,
+      expenseDate: date,
+      name: name.trim(),
+      amount,
+      currency: entered,
+      ...changedGoal(goalId, storedGoalId),
+    };
     try {
       const saved = await saveExpense(ledgerId, expense?.expenseId ?? null, body);
       if (expense) {
@@ -216,8 +231,15 @@ function ExpenseForm({ draft, ledgerId }: { draft: ExpenseDraftData; ledgerId: n
       AccessibilityInfo.announceForAccessibility(note);
       setName('');
       setAmountText('');
+      // Not remembered for the next expense; the balances have changed.
+      if (goalId !== null) {
+        setGoalId(null);
+        savings.reload();
+      }
     } catch (err) {
       const code = err instanceof ApiError ? err.code : null;
+      // The list still offers a goal that's gone.
+      if (code === 'unknown_goal') savings.reload();
       showError(saveErrorText(code, body.expenseDate.slice(0, 7)) ?? errorText(err, 'save'));
     } finally {
       setBusy(false);
@@ -309,6 +331,22 @@ function ExpenseForm({ draft, ledgerId }: { draft: ExpenseDraftData; ledgerId: n
             {rateLabel(rate, date)}
           </Text>
         </View>
+
+        {savings.value ? (
+          <GoalField
+            savings={savings.value}
+            value={goalId}
+            storedId={storedGoalId}
+            onChange={(picked) => {
+              setGoalId(picked);
+              clearError();
+            }}
+            disabled={locked}
+          />
+        ) : savings.error ? (
+          // An expense can still be saved without it.
+          <LoadError message="Couldn’t load your savings goals." onRetry={savings.reload} />
+        ) : null}
 
         <ErrorLine text={error} />
 

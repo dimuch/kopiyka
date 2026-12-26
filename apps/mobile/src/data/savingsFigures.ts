@@ -73,3 +73,11 @@ export function savingsCard({ value, error }: { value: SavingsMonth | null; erro
     failed: error,
   };
 }
+
+/**
+ * The expense's savings goal as the API takes it, or nothing when the choice is the stored one: an edit then keeps a goal
+ * another member set meanwhile, or one deleted since. For a new expense the stored one is null.
+ */
+export function changedGoal(goalId: number | null, storedId: number | null): { savingsGoalId?: number | null } {
+  return goalId === storedId ? {} : { savingsGoalId: goalId };
+}

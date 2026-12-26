@@ -149,7 +149,7 @@ Changed lines are added plus removed, as measured in the draft.
   - Change: `savingsGoalId` on `Expense` and `ExpenseInput`; `goalChoices`; the demo's answer to `GET /savings`
   - Tests: savingsFigures.test.ts → `goalChoices` for a new expense, a live goal, and a deleted one next to another deleted
     one. demoExpenses.test.ts → the demo has no goals
-- [ ] 7. Pay an expense from a savings goal (187 lines, and about 25 for `changedGoal`)
+- [x] 7. Pay an expense from a savings goal (187 lines, and about 25 for `changedGoal`)
   - Files: components/GoalField.tsx (new), data/savingsFigures.ts, app/expense.tsx, demo-modules.txt
   - Change: the field and its sheet. The body gets `savingsGoalId` only when the choice differs from the stored one. After
     Add the choice goes back to None and the goals reload, if one was chosen. `unknown_goal` reloads them too, keeps

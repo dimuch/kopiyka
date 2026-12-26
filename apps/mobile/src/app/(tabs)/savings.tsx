@@ -15,7 +15,7 @@ import { useTabBarRoom } from '@/components/TabBar';
 import { Text } from '@/components/Text';
 import { TileRow } from '@/components/TileRow';
 import { UndoToast, useToastRoom } from '@/components/UndoToast';
-import { addedText, balanceText, goalTileKey, savingsTotals } from '@/data/savingsFigures';
+import { balanceText, goalTileKey, movedText, savingsTotals } from '@/data/savingsFigures';
 import { tabTitle } from '@/data/tabItems';
 import { useUndoOffer } from '@/data/undo';
 import { useSavings } from '@/data/useSavings';
@@ -78,8 +78,8 @@ export default function Savings() {
                   {goals.map((goal) => {
                     const balanceCents = toCents(goal.balanceEur);
                     const balance = balanceText(balanceCents);
-                    const addedCents = toCents(goal.addedEur);
-                    const added = addedCents === 0 ? null : addedText(addedCents, month);
+                    const [addedCents, usedCents] = [toCents(goal.addedEur), toCents(goal.usedEur)];
+                    const moved = addedCents || usedCents ? movedText(addedCents, usedCents, month) : null;
                     return (
                       <TileRow
                         key={goal.goalId}
@@ -88,7 +88,7 @@ export default function Savings() {
                         icon={goal.icon}
                         amount={balance}
                         amountColor={balanceCents < 0 ? 'danger' : undefined}
-                        label={`${goal.name}, ${balance}` + (added ? `, ${added}` : '')}
+                        label={`${goal.name}, ${balance}` + (moved ? `, ${moved}` : '')}
                         onPress={() => pushOnce({ pathname: '/goal/[goalId]', params: { goalId: goal.goalId, month } })}
                         // In an ended month too: it adds to today.
                         action={
@@ -102,9 +102,9 @@ export default function Savings() {
                           />
                         }
                       >
-                        {added && (
+                        {moved && (
                           <Text variant="caption" color="muted" tabular>
-                            {added}
+                            {moved}
                           </Text>
                         )}
                       </TileRow>
@@ -121,10 +121,10 @@ export default function Savings() {
   );
 }
 
-/** Everything saved by the month's end, and what was added in it: one screen-reader stop each. */
+/** Everything saved by the month's end, and what was added and used in it: one screen-reader stop each. */
 function TotalCard({ goals, month }: { goals: SavingsGoal[]; month: string }) {
   const styles = useThemedStyles(makeStyles);
-  const { savedCents, addedCents } = savingsTotals(goals);
+  const { savedCents, addedCents, usedCents } = savingsTotals(goals);
   const title = `Saved by the end of ${monthName(month)}`;
   const saved = balanceText(savedCents);
   return (
@@ -138,7 +138,7 @@ function TotalCard({ goals, month }: { goals: SavingsGoal[]; month: string }) {
         </Text>
       </View>
       <Text variant="labelRegular" color="muted" tabular>
-        {addedText(addedCents, month)}
+        {movedText(addedCents, usedCents, month)}
       </Text>
     </Card>
   );

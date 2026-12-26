@@ -123,7 +123,7 @@ Changed lines are added plus removed, as measured in the draft.
     page. The refusal to delete a goal no longer says it "holds money".
   - Tests: savingsFigures.test.ts → `balanceText` for €200, €0, one cent short, €20 short; `savingsCard` with goals short
     together. goalForm.test.ts → the new refusal
-- [ ] 2. Show what was used from savings in a month (69 lines)
+- [x] 2. Show what was used from savings in a month (69 lines)
   - Files: api/types.ts, data/savingsFigures.ts, app/(tabs)/savings.tsx
   - Change: `usedEur`; `movedText` replaces `addedText`. A row has a caption when either figure isn't €0. With nothing used,
     all texts stay as they are.

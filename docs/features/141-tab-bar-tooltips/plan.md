@@ -103,7 +103,7 @@ before opening it. The order and the icon alone would be `patch`.
   - Files: src/components/Icon.tsx
   - Change: the paths above, with a comment naming Lucide's icon, as `savings` has.
   - Verify: web at 402, light and dark: the bar (active and not) and Home's Income card; the same in the demo.
-- [ ] 3. Show a tab's name on hover and keyboard focus on the web (~65 lines)
+- [x] 3. Show a tab's name on hover and keyboard focus on the web (~65 lines)
   - Files: src/components/TabBar.tsx, docs/design/design-system.md
   - Change: the state, props, view and styles above. `Text` from `@/components/Text` draws the title, so the badge's
     React Native `Text` is imported as `NativeText`. The design doc's `TabBar` row gains the tooltip.
@@ -153,4 +153,11 @@ File paths are under `apps/mobile` unless they start with `docs/` or are `packag
 
 ## Deviations
 
+- slice 3: the design doc describes the tooltip in the paragraph on the tab bar, not in the table's row — a longer row
+  re-aligns the whole table.
+
 ## Consolidate
+
+- `useTooltip` in `TabBar.tsx`: LEAVE. No other hover or tooltip code in the app, and one caller.
+- `isWeb` in `TabBar.tsx`: LEAVE. The same one-line constant as `NameCombobox.tsx` and `api/client.ts`, by habit of the
+  repo.

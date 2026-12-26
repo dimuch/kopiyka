@@ -1,4 +1,4 @@
-import type { Currency, EurUahRate, Expense, ExpenseNames } from '@/api/types';
+import type { Currency, EurUahRate, Expense, ExpenseNames, SavingsMonth } from '@/api/types';
 import type { ExpenseInput } from '@/data/expenses';
 import { addDays, centsToInput, convertPreview, kyivToday, shiftMonth, toCents } from '@/format';
 import {
@@ -104,6 +104,12 @@ function rankNames(newest: Expense[]): string[] {
 
 export const expenseRoutes: Route[] = [
   {
+    // The expense form asks for the goals an expense can be paid from; the demo has no savings, so its field stays away.
+    method: 'GET',
+    pattern: /^\/api\/ledgers\/\d+\/savings$/,
+    answer: (): SavingsMonth => ({ goals: [], deletedGoals: [] }),
+  },
+  {
     method: 'GET',
     pattern: /^\/api\/rates\/eur-uah$/,
     answer: (_data, { query, now }) => {
@@ -165,6 +171,7 @@ export const expenseRoutes: Route[] = [
         name: input.name.trim(),
         ...priced,
         enteredCurrency: input.currency,
+        savingsGoalId: null,
         createdBy: DEMO_USER.userId,
         createdAt: at,
         updatedAt: at,

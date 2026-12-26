@@ -91,6 +91,7 @@ export function sampleData(now: Date): StoreData {
         name,
         ...sampleAmounts(amount, currency),
         enteredCurrency: currency,
+        savingsGoalId: null,
         createdBy: DEMO_USER.userId,
         createdAt,
         updatedAt: createdAt,

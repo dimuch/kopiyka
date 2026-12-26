@@ -1,4 +1,4 @@
-import type { GoalExpense, SavingsEntry, SavingsGoalEntries, SavingsMonth } from '@/api/types';
+import type { GoalExpense, SavingsEntry, SavingsGoal, SavingsGoalEntries, SavingsMonth } from '@/api/types';
 import type { HomeCard } from '@/components/HomeCards';
 import { eur, monthName, toCents } from '@/format';
 
@@ -8,6 +8,20 @@ import { eur, monthName, toCents } from '@/format';
  */
 export function goalTileKey(goalId: number): string {
   return `${goalId}-goal`;
+}
+
+/** A goal an expense can be paid from. */
+export interface GoalChoice {
+  goal: SavingsGoal;
+  deleted: boolean;
+}
+
+/** The goals an expense can be paid from: the live ones, then the one it already names if that was deleted since. */
+export function goalChoices({ goals, deletedGoals }: SavingsMonth, storedId: number | null): GoalChoice[] {
+  return [
+    ...goals.map((goal) => ({ goal, deleted: false })),
+    ...deletedGoals.filter((goal) => goal.goalId === storedId).map((goal) => ({ goal, deleted: true })),
+  ];
 }
 
 /** The month's balances, and what was added and used in it, in integer cents. Goals deleted since count too. */

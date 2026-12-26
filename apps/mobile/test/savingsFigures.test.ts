@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { GoalExpense, SavingsEntry, SavingsGoal } from '@/api/types';
-import { balanceText, goalTileKey, movedText, movesByDay, savingsCard, savingsTotals } from '@/data/savingsFigures';
+import {
+  balanceText,
+  goalChoices,
+  goalTileKey,
+  movedText,
+  movesByDay,
+  savingsCard,
+  savingsTotals,
+} from '@/data/savingsFigures';
 import { categoryTile } from '@/theme';
 
 const goal = (balanceEur: string, addedEur: string, usedEur = '0.00'): SavingsGoal => ({
@@ -25,6 +33,29 @@ describe('savingsTotals', () => {
 
   it('is €0 without goals', () => {
     expect(savingsTotals(month([]))).toEqual({ savedCents: 0, addedCents: 0, usedCents: 0 });
+  });
+});
+
+describe('goalChoices', () => {
+  const [live, stored, other] = [1, 2, 3].map((goalId) => ({ ...goal('0.00', '0.00'), goalId })) as [
+    SavingsGoal,
+    SavingsGoal,
+    SavingsGoal,
+  ];
+
+  it.each([
+    ['a new expense: the live goals', null, [{ goal: live, deleted: false }]],
+    ['an expense that names a live goal', 1, [{ goal: live, deleted: false }]],
+    [
+      'one that names a deleted goal: that one too',
+      2,
+      [
+        { goal: live, deleted: false },
+        { goal: stored, deleted: true },
+      ],
+    ],
+  ])('%s', (_case, storedId, expected) => {
+    expect(goalChoices(month([live], [stored, other]), storedId)).toEqual(expected);
   });
 });
 

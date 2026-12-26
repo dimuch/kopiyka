@@ -283,6 +283,12 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
       expect((await list('?month=2026-11')).json()).toEqual({ goals: [], deletedGoals: [] });
     });
 
+    it('answers for the last month there is, which has no next month', async () => {
+      const goalId = await storeGoal('Vacation');
+      await storeEntry(goalId, '9999-12-31', '5.00');
+      expect((await list('?month=9999-12')).json().goals).toMatchObject([{ balanceEur: '5.00', addedEur: '5.00' }]);
+    });
+
     it('answers 400 for a missing or malformed month', async () => {
       const missing = await list('');
       expect(missing.statusCode).toBe(400);

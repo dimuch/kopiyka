@@ -13,10 +13,18 @@ export interface SavingsGoalDto {
 
 export interface SavingsGoalBalanceDto extends SavingsGoalDto {
   /**
-   * The starting amount and every live entry, less every live expense paid from the goal: over all time, or in a month's
-   * list to its end. A decimal string, negative when more was spent than saved.
+   * The starting amount and every live entry, less every live expense paid from the goal: over all time, or to
+   * the end of the period asked for. A decimal string, negative when more was spent than saved.
    */
   balanceEur: string;
+}
+
+/** A goal's figures over a period of months; its balance is the one at the period's end. */
+export interface SavingsGoalPeriodDto extends SavingsGoalBalanceDto {
+  /** The period's own entries, without the starting amount: a decimal string. */
+  addedEur: string;
+  /** The period's own expenses paid from the goal: a decimal string >= 0. */
+  usedEur: string;
 }
 
 export const GoalParams = z.object({ goalId: z.coerce.number().int().positive() });
@@ -61,6 +69,35 @@ export async function loadGoal(
     [goalId, ledgerId],
   );
   return rows[0] ? toBalanceDto(rows[0]) : null;
+}
+
+/**
+ * A ledger's goals over months `first…last` ('YYYY-MM-01' each, both included), oldest first. Deleted goals come apart
+ * from the others, and only when they held money at the period's end or moved any in it: an app that doesn't know of
+ * them (1.37.0 and earlier) would show one as a goal to edit. The month's list and Statistics share it, so they agree.
+ */
+export async function goalsInPeriod(
+  db: Db,
+  ledgerId: number,
+  first: string,
+  last: string,
+): Promise<{ goals: SavingsGoalPeriodDto[]; deletedGoals: SavingsGoalPeriodDto[] }> {
+  const [rows] = await db.query<RowDataPacket[]>(
+    `SELECT g.goal_id, g.name, g.icon, g.starting_eur, g.deleted_at, ${GOAL_BALANCE} AS balance_eur,
+            COALESCE(SUM(CASE WHEN m.moved_on >= ? THEN m.added_eur END), 0) AS added_eur,
+            COALESCE(SUM(CASE WHEN m.moved_on >= ? THEN m.used_eur END), 0) AS used_eur
+       FROM savings_goals g LEFT JOIN ${GOAL_MOVES} m ON m.goal_id = g.goal_id AND m.moved_on <= LAST_DAY(?)
+      WHERE g.ledger_id = ?
+      GROUP BY g.goal_id
+     HAVING g.deleted_at IS NULL OR balance_eur <> 0 OR MAX(m.moved_on) >= ?
+      ORDER BY g.goal_id`,
+    [first, first, last, ledgerId, first],
+  );
+  const inList = (deleted: boolean): SavingsGoalPeriodDto[] =>
+    rows
+      .filter((row) => (row.deleted_at !== null) === deleted)
+      .map((row) => ({ ...toBalanceDto(row), addedEur: row.added_eur, usedEur: row.used_eur }));
+  return { goals: inList(false), deletedGoals: inList(true) };
 }
 
 /**

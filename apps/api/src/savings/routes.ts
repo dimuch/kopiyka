@@ -4,29 +4,13 @@ import { z } from 'zod';
 import type { AppDeps } from '../app.js';
 import { CATEGORY_ICONS } from '../categories/icons.js';
 import { ROW_NAME } from '../categories/monthLists.js';
-import { monthStart, nextMonthStart } from '../dates.js';
+import { monthStart } from '../dates.js';
 import { withTransaction } from '../db.js';
 import { lockLedger } from '../ledgers/lock.js';
 import { AMOUNT_RE, centsToString, type Currency, toCents } from '../money.js';
 import { MonthParams } from '../monthChecks.js';
 import { ENTRY_COLUMNS, toEntryDto } from './entryRoutes.js';
-import {
-  GOAL_BALANCE,
-  GOAL_MOVES,
-  GoalParams,
-  loadGoal,
-  type SavingsGoalBalanceDto,
-  type SavingsGoalDto,
-  toBalanceDto,
-} from './goals.js';
-
-/** A goal's figures for one month. */
-export interface SavingsGoalMonthDto extends SavingsGoalBalanceDto {
-  /** The month's own entries, without the starting amount: a decimal string. */
-  addedEur: string;
-  /** The month's own expenses paid from the goal: a decimal string >= 0. */
-  usedEur: string;
-}
+import { GoalParams, goalsInPeriod, loadGoal, type SavingsGoalDto } from './goals.js';
 
 /** An expense paid from a goal, as the goal's page lists it. */
 export interface GoalExpenseDto {
@@ -75,27 +59,9 @@ const GoalEditBody = GoalBody.partial().refine(
 export async function savingsRoutes(app: FastifyInstance, { db, now }: AppDeps): Promise<void> {
   const guards = { preHandler: [app.requireAuth, app.requireLedger] };
 
-  // Deleted goals come apart from the others, and only in a month they held money at the end of or moved any in: an app
-  // that doesn't know of them (1.37.0 and earlier) would show one as a goal to edit.
   app.get('/api/ledgers/:id/savings', guards, async (req) => {
-    const { month } = MonthParams.parse(req.query);
-    const first = monthStart(month);
-    const [rows] = await db.query<RowDataPacket[]>(
-      `SELECT g.goal_id, g.name, g.icon, g.starting_eur, g.deleted_at, ${GOAL_BALANCE} AS balance_eur,
-              COALESCE(SUM(CASE WHEN m.moved_on >= ? THEN m.added_eur END), 0) AS added_eur,
-              COALESCE(SUM(CASE WHEN m.moved_on >= ? THEN m.used_eur END), 0) AS used_eur
-         FROM savings_goals g LEFT JOIN ${GOAL_MOVES} m ON m.goal_id = g.goal_id AND m.moved_on < ?
-        WHERE g.ledger_id = ?
-        GROUP BY g.goal_id
-       HAVING g.deleted_at IS NULL OR balance_eur <> 0 OR MAX(m.moved_on) >= ?
-        ORDER BY g.goal_id`,
-      [first, first, nextMonthStart(month), req.ledger!.ledgerId, first],
-    );
-    const inList = (deleted: boolean): SavingsGoalMonthDto[] =>
-      rows
-        .filter((row) => (row.deleted_at !== null) === deleted)
-        .map((row) => ({ ...toBalanceDto(row), addedEur: row.added_eur, usedEur: row.used_eur }));
-    return { goals: inList(false), deletedGoals: inList(true) };
+    const month = monthStart(MonthParams.parse(req.query).month);
+    return goalsInPeriod(db, req.ledger!.ledgerId, month, month);
   });
 
   app.post('/api/ledgers/:id/savings/goals', guards, async (req, reply) => {

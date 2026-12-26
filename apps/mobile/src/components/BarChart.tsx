@@ -7,16 +7,18 @@ import { categoryTile, type Palette, radius, space } from '@/theme';
 export interface ChartBar {
   id: number;
   name: string;
+  /** Muted, under the name: 'Deleted'. */
+  note?: string;
   amount: string;
   /** 0–1 of the track; 1 for the largest. */
   fill: number;
-  /** Picks the bar's colour, the one its tile's icon has: a category's tech name. */
+  /** Picks the bar's colour, the one its tile's icon has: a category's tech name, or `goalTileKey`. */
   tileKey: string;
   /** What a screen reader says for the whole bar, its amount included. */
   label: string;
 }
 
-/** Statistics' chart: a card of bars, each measured against the largest (brief 134). */
+/** Statistics' chart: a card of bars, each measured against the largest (briefs 134, 139i). */
 export function BarChart({ title, bars }: { title: string; bars: ChartBar[] }) {
   const styles = useThemedStyles(makeStyles);
   const { scheme } = useAppearance();
@@ -33,6 +35,11 @@ export function BarChart({ title, bars }: { title: string; bars: ChartBar[] }) {
             </Text>
             <Text variant="amount">{bar.amount}</Text>
           </View>
+          {bar.note && (
+            <Text variant="caption" color="muted">
+              {bar.note}
+            </Text>
+          )}
           <View style={styles.barTrack}>
             <View
               style={[

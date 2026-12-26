@@ -11,6 +11,7 @@ import { HomeButton } from '@/components/HomeButton';
 import { LoadState } from '@/components/LoadState';
 import { Icon } from '@/components/Icon';
 import { IconButton } from '@/components/IconButton';
+import { PillRadios } from '@/components/PillRadios';
 import { Pressable } from '@/components/Pressable';
 import { useTabBarRoom } from '@/components/TabBar';
 import { Text } from '@/components/Text';
@@ -31,17 +32,25 @@ import {
   periodSavings,
   type PeriodSavings,
   planGap,
+  type SavedBar,
+  savedBars,
   savedFigure,
   type SpentBar,
   spentBars,
 } from '@/data/periodSummary';
-import { balanceText } from '@/data/savingsFigures';
+import { balanceText, goalTileKey } from '@/data/savingsFigures';
 import { useSummary } from '@/data/useSummary';
 import { eur, shortMonthLabel, toCents } from '@/format';
 import { type Palette, radius, shadow, size, space } from '@/theme';
 
 /** How Statistics shows a period (brief 134): bars per category, or today's lists. */
 type StatsView = 'chart' | 'table';
+/** What the chart's bars show in a period with savings (brief 139i). */
+type Charted = 'spent' | 'saved';
+const CHARTED: { value: Charted; label: string }[] = [
+  { value: 'spent', label: 'Spent' },
+  { value: 'saved', label: 'Saved' },
+];
 
 /**
  * The open ledger's totals for a chosen period of whole months, all members together (brief 089). Home stays on the
@@ -60,6 +69,8 @@ export default function Statistics() {
   const [anchor, setAnchor] = useState<LayoutRectangle | null>(null);
   // Chart each time the screen opens; not remembered between visits.
   const [view, setView] = useState<StatsView>('chart');
+  // Spent each time too. It keeps while the period changes, and one without savings shows Spent whatever it is.
+  const [charted, setCharted] = useState<Charted>('spent');
   const { summary, error, reload } = useSummary(ledger.ledgerId, period);
 
   return (
@@ -112,7 +123,14 @@ export default function Statistics() {
               <>
                 <TotalsCard totals={summary.totals} savings={savings} />
                 {view === 'chart' ? (
-                  <SpentChart bars={spentBars(summary.categories)} />
+                  <>
+                    {savings && <PillRadios label="Chart" options={CHARTED} value={charted} onChange={setCharted} />}
+                    {savings && charted === 'saved' ? (
+                      <SavedChart bars={savedBars(periodGoals(summary))} savedCents={savings.savedCents} />
+                    ) : (
+                      <SpentChart bars={spentBars(summary.categories)} />
+                    )}
+                  </>
                 ) : (
                   <>
                     {summary.categories.length > 0 && <CategoryRows categories={summary.categories} />}
@@ -284,6 +302,31 @@ function SpentChart({ bars }: { bars: SpentBar[] }) {
           // a steady colour.
           tileKey: bar.techName ?? bar.name,
           label: `${bar.name}, spent ${spent}`,
+        };
+      })}
+    />
+  );
+}
+
+/** Chart view: what was added to each savings goal in the period, or in words that money was only used (brief 139i). */
+function SavedChart({ bars, savedCents }: { bars: SavedBar[]; savedCents: number }) {
+  if (bars.length === 0) {
+    // Nothing added, so what was saved is all used money, below €0.
+    return <EmptyMonth text={`Nothing was added to savings in this period. ${eur(-savedCents)} was used.`} />;
+  }
+  return (
+    <BarChart
+      title="Added by goal"
+      bars={bars.map((bar) => {
+        const added = eur(bar.addedCents);
+        return {
+          id: bar.goalId,
+          name: bar.name,
+          note: bar.deleted ? 'Deleted' : undefined,
+          amount: added,
+          fill: bar.fill,
+          tileKey: goalTileKey(bar.goalId),
+          label: `${bar.name}, ${bar.deleted ? 'deleted, ' : ''}added ${added}`,
         };
       })}
     />

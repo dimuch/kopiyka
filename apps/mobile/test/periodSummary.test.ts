@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { PeriodSummary, SavingsGoal, SummaryCategory } from '@/api/types';
-import { isEmptySummary, periodGoals, periodSavings, planGap, savedFigure, spentBars } from '@/data/periodSummary';
+import {
+  isEmptySummary,
+  periodGoals,
+  periodSavings,
+  planGap,
+  savedBars,
+  savedFigure,
+  spentBars,
+} from '@/data/periodSummary';
+import { savingsTotals } from '@/data/savingsFigures';
 
 const category = (plannedEur: string, spentEur: string): SummaryCategory => ({
   categoryId: 1,
@@ -96,6 +105,29 @@ describe('periodGoals', () => {
       { goalId: 3, name: 'Tyres', deleted: false, addedCents: 0, usedCents: 0, balanceCents: -2000 },
       { goalId: 2, name: 'Old bike', deleted: true, addedCents: 0, usedCents: 30000, balanceCents: 0 },
     ]);
+  });
+});
+
+describe('savedBars', () => {
+  it('has a bar for each goal money was added to, the largest first, adding up to all that was added', () => {
+    const goals = [
+      { ...goal('50.00', '0.00'), goalId: 1 },
+      { ...goal('0.00', '90.00'), goalId: 2 },
+      { ...goal('200.00', '300.00'), goalId: 3 },
+    ];
+    const deletedGoals = [{ ...goal('150.00', '150.00'), goalId: 4 }];
+
+    const bars = savedBars(periodGoals(summary({}, { goals, deletedGoals })));
+    expect(bars.map(({ goalId, addedCents, fill }) => [goalId, addedCents, fill])).toEqual([
+      [3, 20000, 1],
+      [4, 15000, 0.75],
+      [1, 5000, 0.25],
+    ]);
+    expect(bars.reduce((sum, bar) => sum + bar.addedCents, 0)).toBe(savingsTotals({ goals, deletedGoals }).addedCents);
+  });
+
+  it('has none when money was only used', () => {
+    expect(savedBars(periodGoals(summary({}, { goals: [goal('0.00', '300.00')], deletedGoals: [] })))).toEqual([]);
   });
 });
 

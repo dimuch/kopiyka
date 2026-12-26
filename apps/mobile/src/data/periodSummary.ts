@@ -89,3 +89,15 @@ export function spentBars(categories: SummaryCategory[]): SpentBar[] {
   const largestCents = Math.max(...spending.map((category) => category.spentCents));
   return spending.map((category) => ({ ...category, fill: category.spentCents / largestCents }));
 }
+
+/** A bar of Statistics' "Added by goal" chart (brief 139i); `fill` as SpentBar's. */
+export interface SavedBar extends PeriodGoal {
+  fill: number;
+}
+
+/** The goals money was added to, largest first, each measured against the largest; together they're all that was added. */
+export function savedBars(goals: PeriodGoal[]): SavedBar[] {
+  const adding = goals.filter((goal) => goal.addedCents > 0).sort((left, right) => right.addedCents - left.addedCents);
+  const largestCents = Math.max(...adding.map((goal) => goal.addedCents));
+  return adding.map((goal) => ({ ...goal, fill: goal.addedCents / largestCents }));
+}

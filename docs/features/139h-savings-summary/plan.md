@@ -100,7 +100,7 @@ Line counts are added + removed, from the draft.
 - [x] 0. Bump version to 1.39.0
   - Files: package.json, apps/mobile/app.json
   - Change: set both to 1.39.0
-- [ ] 1. Read savings goals over any period of months (85 lines)
+- [x] 1. Read savings goals over any period of months (85 lines)
   - Files: apps/api/src/savings/goals.ts, apps/api/src/savings/routes.ts, apps/api/test/savings.int.test.ts
   - Change: the month's list query and its DTO move to `goalsInPeriod`, ending at `LAST_DAY(last)`; the route calls it with its
     month twice.

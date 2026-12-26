@@ -102,7 +102,7 @@ the push and the merge.
 
 Changed lines are added plus removed, as measured in the draft.
 
-- [ ] 0. Bump version to 1.41.0
+- [x] 0. Bump version to 1.41.0
   - Files: package.json, apps/mobile/app.json
   - Change: set both to 1.41.0
 - [ ] 1. Move the chart's bars into their own component (115 lines, no change in behaviour)

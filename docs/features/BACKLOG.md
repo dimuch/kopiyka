@@ -3,8 +3,8 @@
 A snapshot so work can pick up in any tool (Claude Code or Copilot) without the chat history.
 Update it when a brief ships, is planned or is dropped.
 
-Snapshot: 2026-12-26, `main` at v1.41.1 (`c1ce0f57`, after PR #240: brief 140 is done). Last deploy:
-v1.41.0 (`c9624adb`), 2026-12-26.
+Snapshot: 2026-12-26, `main` at v1.42.0 (`7b937fe2`, after PR #243: brief 141 is done). Last deploy:
+v1.42.0 (`7b937fe2`), 2026-12-26.
 
 ## In progress
 
@@ -15,11 +15,17 @@ deleting an ordinary expense once in production, and the iPhone and VoiceOver ch
 
 ## Recently finished
 
+### 141 · Tab names on hover, Savings third, a new Income icon (done: #243, v1.42.0)
+
+Brief and outcome: `docs/features/141-tab-bar-tooltips/`. On the web, a tab's name shows above its icon on hover and keyboard focus.
+Savings comes after Income, and Income is a banknote with an arrow in. Left: the iPhone checks in #243's test plan (Safari leaves no
+tooltip after a tap, VoiceOver).
+
 ### 140 · Date picker in the app's own style (done: #240, v1.41.1)
 
 Brief and outcome: `docs/features/140-date-picker/`. The date on the expense and savings entry forms is a pill as high as Today and
 Yesterday, and opens the app's own calendar sheet on web and iPhone. Left: the iPhone checks in #240's test plan (larger system
-text, the keyboard closing first, VoiceOver), and the deploy.
+text, the keyboard closing first, VoiceOver).
 
 ### 139i · Savings in Statistics (done: #239, v1.41.0)
 
@@ -274,6 +280,8 @@ Each row's outcome is in its brief's folder, `docs/features/<brief>-<slug>/outco
 
 ### Small follow-ups (no brief needed until one is picked)
 
+- `docs/design/design-system.md` still describes the removed "+" beside the tab bar: the `TabBar` row, the control heights,
+  `shadow.float` and the roll-out list (141).
 - In a very short window, such as a phone on its side, a tall sheet's last rows run off the bottom: `BottomSheet` doesn't scroll. It
   affects the calendar and "All categories" (140).
 - After a refused passkey sign-in, tell the device to forget a deleted passkey with the browser's Signal API, so it can't run into the 24-hour

@@ -1,28 +1,30 @@
 import { describe, expect, it } from 'vitest';
 import type { SavingsEntry, SavingsGoal } from '@/api/types';
-import { addedText, balanceText, entriesByDay, goalTileKey, savingsCard, savingsTotals } from '@/data/savingsFigures';
+import { balanceText, entriesByDay, goalTileKey, movedText, savingsCard, savingsTotals } from '@/data/savingsFigures';
 import { categoryTile } from '@/theme';
 
-const goal = (balanceEur: string, addedEur: string): SavingsGoal => ({
+const goal = (balanceEur: string, addedEur: string, usedEur = '0.00'): SavingsGoal => ({
   goalId: 1,
   name: 'Vacation',
   icon: null,
   startingEur: '0.00',
   balanceEur,
   addedEur,
+  usedEur,
 });
 
 describe('savingsTotals', () => {
-  it('adds up balances and what was added, to the cent', () => {
+  it('adds up balances, and what was added and used, to the cent', () => {
     // 0.10 + 0.20 is 0.30 in cents; floats would give 0.30000000000000004.
-    expect(savingsTotals([goal('150.10', '0.10'), goal('20.20', '0.20')])).toEqual({
-      savedCents: 17030,
+    expect(savingsTotals([goal('150.10', '0.10', '40.55'), goal('-20.20', '0.20', '0.05')])).toEqual({
+      savedCents: 12990,
       addedCents: 30,
+      usedCents: 4060,
     });
   });
 
   it('is €0 without goals', () => {
-    expect(savingsTotals([])).toEqual({ savedCents: 0, addedCents: 0 });
+    expect(savingsTotals([])).toEqual({ savedCents: 0, addedCents: 0, usedCents: 0 });
   });
 });
 
@@ -37,13 +39,14 @@ describe('balanceText', () => {
   });
 });
 
-describe('addedText', () => {
+describe('movedText', () => {
   it.each([
-    [5000, '2026-10', '€50 added in October'],
-    [1250, '2026-11', '€12.50 added in November'],
-    [0, '2026-11', '€0 added in November'],
-  ])('%i cents in %s → %s', (cents, month, expected) => {
-    expect(addedText(cents, month)).toBe(expected);
+    [1250, 0, '€12.50 added in October'],
+    [0, 0, '€0 added in October'],
+    [0, 30000, '€300 used in October'],
+    [5000, 30000, '€50 added, €300 used in October'],
+  ])('%i added and %i used → %s', (added, used, expected) => {
+    expect(movedText(added, used, '2026-10')).toBe(expected);
   });
 });
 

@@ -10,12 +10,11 @@ export function goalTileKey(goalId: number): string {
   return `${goalId}-goal`;
 }
 
-/** The goals' balances and what was added to them in the month, in integer cents. */
-export function savingsTotals(goals: SavingsGoal[]): { savedCents: number; addedCents: number } {
-  return {
-    savedCents: goals.reduce((sum, goal) => sum + toCents(goal.balanceEur), 0),
-    addedCents: goals.reduce((sum, goal) => sum + toCents(goal.addedEur), 0),
-  };
+/** The goals' balances, and what was added and used in the month, in integer cents. */
+export function savingsTotals(goals: SavingsGoal[]) {
+  const sum = (field: 'balanceEur' | 'addedEur' | 'usedEur') =>
+    goals.reduce((total, goal) => total + toCents(goal[field]), 0);
+  return { savedCents: sum('balanceEur'), addedCents: sum('addedEur'), usedCents: sum('usedEur') };
 }
 
 /** A balance in words: '€200', or '€20 short' below €0. Screens show the short one in `danger`. */
@@ -23,9 +22,12 @@ export function balanceText(cents: number): string {
   return cents < 0 ? `${eur(-cents)} short` : eur(cents);
 }
 
-/** '€50 added in October'. */
-export function addedText(addedCents: number, month: string): string {
-  return `${eur(addedCents)} added in ${monthName(month)}`;
+/** '€50 added in October', '€300 used in October' or '€50 added, €300 used in October'. */
+export function movedText(addedCents: number, usedCents: number, month: string): string {
+  const added = `${eur(addedCents)} added`;
+  const used = `${eur(usedCents)} used`;
+  const moved = usedCents === 0 ? added : addedCents === 0 ? used : `${added}, ${used}`;
+  return `${moved} in ${monthName(month)}`;
 }
 
 /** Entries grouped by date, days and entries in the order given (the API sends newest first). */

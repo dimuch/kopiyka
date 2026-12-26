@@ -164,6 +164,8 @@ export interface SavingsGoal {
   balanceEur: string;
   /** What was added in the month, without the starting amount. */
   addedEur: string;
+  /** What the month's expenses paid from it, ≥ 0 (brief 139f). */
+  usedEur: string;
 }
 
 /** Money added to a savings goal (brief 139b), as decimal strings, priced at the NBU rate of its date. */
@@ -178,6 +180,6 @@ export interface SavingsEntry {
 }
 
 /** One goal with all its entries, newest first (brief 139e). Here `balanceEur` is over all time, not to a month's end. */
-export interface SavingsGoalEntries extends Omit<SavingsGoal, 'addedEur'> {
+export interface SavingsGoalEntries extends Omit<SavingsGoal, 'addedEur' | 'usedEur'> {
   entries: SavingsEntry[];
 }

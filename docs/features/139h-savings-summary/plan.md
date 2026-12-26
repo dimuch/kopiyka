@@ -178,4 +178,12 @@ None blocking.
 
 ## Deviations
 
+- slice 1: the comment on `balanceEur` now says "the end of the period asked for" — it said "a month's list" (skeptic's note).
+
 ## Consolidate
+
+`reused 0 · extracted 0 · left 2`, over the two new functions:
+
+- `goalsInPeriod` — LEFT: it is the month's list query, moved out of the route rather than copied, with both callers on it.
+- `savedRows` — LEFT: shaped like `incomeRows` and `spentRows` on purpose, so `addRows` sums all three. The three read different
+  tables and conditions; one shared query builder would be harder to read than three short queries.

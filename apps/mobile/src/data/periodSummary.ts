@@ -1,5 +1,5 @@
 // Brief 089. How a period's figures read on screen; the server sends the facts.
-import type { PeriodSummary, SummaryCategory } from '@/api/types';
+import type { PeriodSummary, SavingsGoal, SummaryCategory } from '@/api/types';
 import { eur, toCents } from '@/format';
 import { budgetProgress } from './budgetProgress';
 import { savingsTotals } from './savingsFigures';
@@ -44,6 +44,32 @@ export function periodSavings({ totals, goals = [], deletedGoals = [] }: PeriodS
 /** Added less used, named so that the amount is never negative: 'Saved' €200, or 'Used from savings' €300. */
 export function savedFigure(savedCents: number): { name: string; cents: number } {
   return { name: savedCents < 0 ? 'Used from savings' : 'Saved', cents: Math.abs(savedCents) };
+}
+
+/** A savings goal's figures over a period, in integer cents; its balance is at the period's end, and may be negative. */
+export interface PeriodGoal {
+  goalId: number;
+  name: string;
+  /** Deleted since, so it has no page. */
+  deleted: boolean;
+  addedCents: number;
+  usedCents: number;
+  balanceCents: number;
+}
+
+/** The summary's goals, also those that moved no money: the live ones, then those deleted since, oldest first. */
+export function periodGoals({ goals = [], deletedGoals = [] }: PeriodSummary): PeriodGoal[] {
+  const figures =
+    (deleted: boolean) =>
+    ({ goalId, name, addedEur, usedEur, balanceEur }: SavingsGoal): PeriodGoal => ({
+      goalId,
+      name,
+      deleted,
+      addedCents: toCents(addedEur),
+      usedCents: toCents(usedEur),
+      balanceCents: toCents(balanceEur),
+    });
+  return [...goals.map(figures(false)), ...deletedGoals.map(figures(true))];
 }
 
 /** A bar of Statistics' "Spent by category" chart (brief 134); `fill` is 0–1 of the track, 1 for the largest. */

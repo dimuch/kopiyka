@@ -120,7 +120,7 @@ Changed lines are added plus removed, as measured in the draft.
       three goals, one deleted, to the cent. Null without goals in the reply, with none, and with goals that moved nothing.
     - `savedFigure` for €200, €0 and −€300.
     - `isEmptySummary`: not empty with only savings; still empty when a goal only holds money.
-- [ ] 3. List each savings goal in Statistics' table (90 lines)
+- [x] 3. List each savings goal in Statistics' table (90 lines)
   - Files: data/periodSummary.ts, app/(tabs)/statistics.tsx, test/periodSummary.test.ts
   - Change: `periodGoals`, and "By goal" between "By category" and "By month"
   - Tests: `periodGoals` with two live goals, one below €0, and a deleted one

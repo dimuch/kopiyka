@@ -26,6 +26,8 @@ import {
 } from '@/data/period';
 import {
   isEmptySummary,
+  type PeriodGoal,
+  periodGoals,
   periodSavings,
   type PeriodSavings,
   planGap,
@@ -33,6 +35,7 @@ import {
   type SpentBar,
   spentBars,
 } from '@/data/periodSummary';
+import { balanceText } from '@/data/savingsFigures';
 import { useSummary } from '@/data/useSummary';
 import { eur, shortMonthLabel, toCents } from '@/format';
 import { type Palette, radius, shadow, size, space } from '@/theme';
@@ -113,6 +116,7 @@ export default function Statistics() {
                 ) : (
                   <>
                     {summary.categories.length > 0 && <CategoryRows categories={summary.categories} />}
+                    {savings && <GoalRows goals={periodGoals(summary)} />}
                     {summary.months.length > 1 && <MonthRows months={summary.months} withSaved={savings !== null} />}
                   </>
                 )}
@@ -318,6 +322,50 @@ function CategoryRows({ categories }: { categories: SummaryCategory[] }) {
                 <Text variant="amount">{spent}</Text>
                 <Text variant="caption" color="muted" tabular>
                   of {planned}
+                </Text>
+              </View>
+            </Card>
+          );
+        })}
+      </View>
+    </>
+  );
+}
+
+/** The period's savings goals, each with what was added and used, and its balance at the period's end. */
+function GoalRows({ goals }: { goals: PeriodGoal[] }) {
+  const styles = useThemedStyles(makeStyles);
+  return (
+    <>
+      <Text variant="heading" style={styles.sectionTitle}>
+        By goal
+      </Text>
+      <View style={styles.list}>
+        {goals.map((goal) => {
+          const added = eur(goal.addedCents);
+          const used = eur(goal.usedCents);
+          const balance = balanceText(goal.balanceCents);
+          return (
+            // One screen-reader stop per goal: 'Vacation, added €200, used €50, balance €650'.
+            <Card
+              key={goal.goalId}
+              padding="none"
+              accessible
+              accessibilityLabel={`${goal.name}, ${goal.deleted ? 'deleted, ' : ''}added ${added}, used ${used}, balance ${balance}`}
+              style={styles.row}
+            >
+              <View style={styles.rowText}>
+                <Text variant="bodyMedium">{goal.name}</Text>
+                <Text variant="caption" color="muted" tabular>
+                  {goal.deleted && 'Deleted · '}Added {added} · Used {used}
+                </Text>
+              </View>
+              <View style={styles.amounts}>
+                <Text variant="amount" color={goal.balanceCents < 0 ? 'danger' : 'text'}>
+                  {balance}
+                </Text>
+                <Text variant="caption" color="muted">
+                  balance
                 </Text>
               </View>
             </Card>

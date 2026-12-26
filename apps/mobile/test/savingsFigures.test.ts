@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { SavingsEntry, SavingsGoal } from '@/api/types';
-import { balanceText, entriesByDay, goalTileKey, movedText, savingsCard, savingsTotals } from '@/data/savingsFigures';
+import type { GoalExpense, SavingsEntry, SavingsGoal } from '@/api/types';
+import { balanceText, goalTileKey, movedText, movesByDay, savingsCard, savingsTotals } from '@/data/savingsFigures';
 import { categoryTile } from '@/theme';
 
 const goal = (balanceEur: string, addedEur: string, usedEur = '0.00'): SavingsGoal => ({
@@ -65,22 +65,31 @@ describe('goalTileKey', () => {
   });
 });
 
-describe('entriesByDay', () => {
-  it('groups by date, days and entries in the order given', () => {
-    const entry = (entryId: number, entryDate: string): SavingsEntry => ({
-      entryId,
-      entryDate,
-      note: '',
-      amountEur: '100.00',
-      amountUah: '4900.00',
-      enteredCurrency: 'EUR',
-    });
-    const [latest, sameDay, lastYear] = [entry(3, '2026-11-06'), entry(2, '2026-11-06'), entry(1, '2025-11-06')];
-    expect(entriesByDay([latest, sameDay, lastYear])).toEqual([
-      { date: '2026-11-06', entries: [latest, sameDay] },
-      { date: '2025-11-06', entries: [lastYear] },
+describe('movesByDay', () => {
+  const amounts = { amountEur: '100.00', amountUah: '4900.00', enteredCurrency: 'EUR' } as const;
+  const entry = (entryId: number, entryDate: string): SavingsEntry => ({ entryId, entryDate, note: '', ...amounts });
+  const expense = (expenseId: number, expenseDate: string): GoalExpense => ({
+    expenseId,
+    expenseDate,
+    name: 'Fuel',
+    categoryId: 3,
+    categoryName: 'Car',
+    ...amounts,
+  });
+
+  it('puts both lists into one, newest day first, each day’s in the order given', () => {
+    const entries = [entry(3, '2026-11-06'), entry(2, '2026-11-06'), entry(1, '2025-11-06')];
+    const expenses = [expense(9, '2026-11-20'), expense(8, '2026-11-06'), expense(7, '2026-01-31')];
+    expect(movesByDay({ entries, expenses })).toEqual([
+      { date: '2026-11-20', expenses: [expenses[0]], entries: [] },
+      { date: '2026-11-06', expenses: [expenses[1]], entries: [entries[0], entries[1]] },
+      { date: '2026-01-31', expenses: [expenses[2]], entries: [] },
+      { date: '2025-11-06', expenses: [], entries: [entries[2]] },
     ]);
-    expect(entriesByDay([])).toEqual([]);
+  });
+
+  it('gives no days for a goal without either', () => {
+    expect(movesByDay({ entries: [], expenses: [] })).toEqual([]);
   });
 });
 

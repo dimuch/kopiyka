@@ -1,4 +1,4 @@
-import type { SavingsEntry, SavingsMonth } from '@/api/types';
+import type { GoalExpense, SavingsEntry, SavingsGoalEntries, SavingsMonth } from '@/api/types';
 import type { HomeCard } from '@/components/HomeCards';
 import { eur, monthName, toCents } from '@/format';
 
@@ -30,15 +30,23 @@ export function movedText(addedCents: number, usedCents: number, month: string):
   return `${moved} in ${monthName(month)}`;
 }
 
-/** Entries grouped by date, days and entries in the order given (the API sends newest first). */
-export function entriesByDay(entries: SavingsEntry[]): { date: string; entries: SavingsEntry[] }[] {
-  const byDay = new Map<string, SavingsEntry[]>();
-  for (const entry of entries) {
-    const day = byDay.get(entry.entryDate);
-    if (day) day.push(entry);
-    else byDay.set(entry.entryDate, [entry]);
-  }
-  return [...byDay].map(([date, dayEntries]) => ({ date, entries: dayEntries }));
+export interface GoalDay {
+  date: string;
+  expenses: GoalExpense[];
+  entries: SavingsEntry[];
+}
+
+/** A goal's expenses and entries by date, newest day first, each list in the order given (the API sends newest first). */
+export function movesByDay({ expenses, entries }: Pick<SavingsGoalEntries, 'expenses' | 'entries'>): GoalDay[] {
+  const days = new Map<string, GoalDay>();
+  const dayOf = (date: string) => {
+    const day = days.get(date) ?? { date, expenses: [], entries: [] };
+    days.set(date, day);
+    return day;
+  };
+  for (const expense of expenses) dayOf(expense.expenseDate).expenses.push(expense);
+  for (const entry of entries) dayOf(entry.entryDate).entries.push(entry);
+  return [...days.values()].sort((left, right) => right.date.localeCompare(left.date));
 }
 
 /** Home's Savings card: the total saved now. Not one of `moneyCards`, which the demo shows too. */

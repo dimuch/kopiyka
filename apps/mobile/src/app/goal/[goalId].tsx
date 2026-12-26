@@ -2,7 +2,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import type { SavingsEntry, SavingsGoalEntries } from '@/api/types';
+import type { SavingsGoalEntries } from '@/api/types';
 import { useThemedStyles } from '@/appearance/AppearanceContext';
 import { useSession } from '@/auth/AuthContext';
 import { backOr } from '@/closeToBudget';
@@ -17,7 +17,7 @@ import { PageTabBar, useTabBarRoom } from '@/components/TabBar';
 import { Text } from '@/components/Text';
 import { UndoToast, useToastRoom } from '@/components/UndoToast';
 import { expenseLocked } from '@/data/expenseLock';
-import { balanceText, entriesByDay, goalTileKey } from '@/data/savingsFigures';
+import { balanceText, goalTileKey, movesByDay } from '@/data/savingsFigures';
 import { setPendingUndo, useUndoOffer } from '@/data/undo';
 import { useGoal } from '@/data/useGoal';
 import { eur, kyivToday, shortDate, toCents, uah } from '@/format';
@@ -27,8 +27,8 @@ import { savingsTab } from '@/savingsTab';
 import { type Palette, space } from '@/theme';
 
 /**
- * A savings goal with all the money added to it (brief 139e), `/goal/4?month=2026-11`. The month is only where Back goes:
- * a goal isn't month data, so the page is the same from every month.
+ * A savings goal with all the money added to it and used from it (brief 139e), `/goal/4?month=2026-11`. The month is
+ * only where Back goes: a goal isn't month data, so the page is the same from every month.
  */
 export default function GoalScreen() {
   const styles = useThemedStyles(makeStyles);
@@ -106,9 +106,10 @@ function GoalPage({ goalId, month }: { goalId: number; month: string | null }) {
                 </Text>
               </View>
               <BalanceCard goal={goal} />
-              <Entries
-                entries={goal.entries}
-                onOpen={(entryId) => pushOnce({ pathname: '/savings-entry', params: { ...link, entryId } })}
+              <Moves
+                goal={goal}
+                onOpenEntry={(entryId) => pushOnce({ pathname: '/savings-entry', params: { ...link, entryId } })}
+                onOpenExpense={(expenseId) => pushOnce({ pathname: '/expense', params: { expenseId } })}
               />
             </>
           )}
@@ -141,12 +142,20 @@ function BalanceCard({ goal }: { goal: SavingsGoalEntries }) {
   );
 }
 
-/** The money added, by day: newest first. */
-function Entries({ entries, onOpen }: { entries: SavingsEntry[]; onOpen: (entryId: number) => void }) {
+/** The money added and the expenses paid from the goal, by day: newest first. */
+function Moves({
+  goal,
+  onOpenEntry,
+  onOpenExpense,
+}: {
+  goal: SavingsGoalEntries;
+  onOpenEntry: (entryId: number) => void;
+  onOpenExpense: (expenseId: number) => void;
+}) {
   const styles = useThemedStyles(makeStyles);
-  const rowCard = useCardStyle('none');
   const [today] = useState(() => kyivToday(new Date()));
-  if (entries.length === 0) {
+  const days = movesByDay(goal);
+  if (days.length === 0) {
     return (
       <Text variant="labelRegular" color="muted" style={styles.dayHead}>
         No money added yet.
@@ -155,32 +164,78 @@ function Entries({ entries, onOpen }: { entries: SavingsEntry[]; onOpen: (entryI
   }
   return (
     <View style={styles.days}>
-      {entriesByDay(entries).map((day) => (
+      {days.map((day) => (
         <View key={day.date} style={styles.day}>
           {/* With its year, unlike a category's days: these run over all time. */}
           <Text variant="caption" color="muted" style={styles.dayHead}>
             {shortDate(day.date)}
           </Text>
+          {day.expenses.map((expense) => {
+            const name = expense.name || 'Expense';
+            const cents = toCents(expense.amountEur);
+            return (
+              <MoveRow
+                key={`expense-${expense.expenseId}`}
+                title={name}
+                caption={`${expense.categoryName} · ${uah(toCents(expense.amountUah))}`}
+                amount={eur(-cents)}
+                // The minus alone may not be read out.
+                label={`${name}, ${expense.categoryName}, ${eur(cents)} used`}
+                hint={expenseLocked(day.date, today) ? 'View this expense' : 'Edit this expense'}
+                onPress={() => onOpenExpense(expense.expenseId)}
+              />
+            );
+          })}
           {day.entries.map((entry) => (
-            <Pressable
-              key={entry.entryId}
-              accessibilityRole="button"
-              accessibilityHint={expenseLocked(entry.entryDate, today) ? 'View this entry' : 'Edit this entry'}
-              onPress={() => onOpen(entry.entryId)}
-              style={[rowCard, styles.item]}
-            >
-              <View style={styles.itemText}>
-                <Text variant="bodyMedium">{entry.note || 'Money added'}</Text>
-                <Text variant="caption" color="muted" tabular>
-                  {uah(toCents(entry.amountUah))}
-                </Text>
-              </View>
-              <Text variant="amount">{eur(toCents(entry.amountEur))}</Text>
-            </Pressable>
+            <MoveRow
+              key={`entry-${entry.entryId}`}
+              title={entry.note || 'Money added'}
+              caption={uah(toCents(entry.amountUah))}
+              amount={eur(toCents(entry.amountEur))}
+              hint={expenseLocked(day.date, today) ? 'View this entry' : 'Edit this entry'}
+              onPress={() => onOpenEntry(entry.entryId)}
+            />
           ))}
         </View>
       ))}
     </View>
+  );
+}
+
+function MoveRow({
+  title,
+  caption,
+  amount,
+  label,
+  hint,
+  onPress,
+}: {
+  title: string;
+  caption: string;
+  amount: string;
+  /** What a screen reader says, when the row's own texts aren't enough. */
+  label?: string;
+  hint: string;
+  onPress: () => void;
+}) {
+  const styles = useThemedStyles(makeStyles);
+  const rowCard = useCardStyle('none');
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityHint={hint}
+      onPress={onPress}
+      style={[rowCard, styles.item]}
+    >
+      <View style={styles.itemText}>
+        <Text variant="bodyMedium">{title}</Text>
+        <Text variant="caption" color="muted" tabular>
+          {caption}
+        </Text>
+      </View>
+      <Text variant="amount">{amount}</Text>
+    </Pressable>
   );
 }
 

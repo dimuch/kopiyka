@@ -156,3 +156,8 @@ splitting it would leave an unused component or two calendars.
 ## Deviations
 
 ## Consolidate
+
+- `monthWeeks`: LEAVE. No other code lays out days; it reuses `addDays` and `shiftMonth`.
+- `CalendarSheet`: REUSE of `BottomSheet`, `Pressable` and `Text`. Its weekday names have no twin: `dayLabel` formats one
+  date's short weekday.
+- `DateField`: REUSE of `Chip`, replacing its own field styles.

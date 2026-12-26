@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import type { SavingsGoal } from '@/api/types';
+import type { SavingsGoal, SavingsMonth } from '@/api/types';
 import { useThemedStyles } from '@/appearance/AppearanceContext';
 import { useSession } from '@/auth/AuthContext';
 import { Card } from '@/components/Card';
@@ -38,7 +38,7 @@ export default function Savings() {
   const [thisMonth] = useState(() => kyivMonth(new Date()));
   // A missing or malformed month opens the current one.
   const month = parseMonthParam(params.month) ?? thisMonth;
-  const { goals, error, reload } = useSavings(ledger.ledgerId, month);
+  const { value, error, reload } = useSavings(ledger.ledgerId, month);
   // An entry's Undo comes here when its goal's page is gone, or was never open.
   const toast = useUndoOffer(reload);
   const addGoal = () => pushOnce({ pathname: '/goal-form', params: { month } });
@@ -54,7 +54,7 @@ export default function Savings() {
           />
         }
         // Like Budget's "+": nothing shows before the goals load.
-        trailing={goals ? <IconButton icon="plus" label="Add a goal" tone="accent" onPress={addGoal} /> : null}
+        trailing={value ? <IconButton icon="plus" label="Add a goal" tone="accent" onPress={addGoal} /> : null}
       />
 
       <ScrollView
@@ -62,54 +62,31 @@ export default function Savings() {
         contentContainerStyle={styles.content}
       >
         <LoadState
-          data={goals}
+          data={value}
           error={error}
           onRetry={reload}
           loadMessage="Couldn’t load your savings. Check your connection and try again."
           spinnerStyle={styles.loading}
         >
-          {(goals) =>
-            goals.length === 0 ? (
+          {(savings) =>
+            savings.goals.length + savings.deletedGoals.length === 0 ? (
               <EmptyMonth text="No savings goals yet" action={{ label: 'Add a goal', onPress: addGoal, busy: false }} />
             ) : (
               <>
-                <TotalCard goals={goals} month={month} />
+                <TotalCard savings={savings} month={month} />
                 <View style={styles.list}>
-                  {goals.map((goal) => {
-                    const balanceCents = toCents(goal.balanceEur);
-                    const balance = balanceText(balanceCents);
-                    const [addedCents, usedCents] = [toCents(goal.addedEur), toCents(goal.usedEur)];
-                    const moved = addedCents || usedCents ? movedText(addedCents, usedCents, month) : null;
-                    return (
-                      <TileRow
-                        key={goal.goalId}
-                        tileKey={goalTileKey(goal.goalId)}
-                        name={goal.name}
-                        icon={goal.icon}
-                        amount={balance}
-                        amountColor={balanceCents < 0 ? 'danger' : undefined}
-                        label={`${goal.name}, ${balance}` + (moved ? `, ${moved}` : '')}
-                        onPress={() => pushOnce({ pathname: '/goal/[goalId]', params: { goalId: goal.goalId, month } })}
-                        // In an ended month too: it adds to today.
-                        action={
-                          <IconButton
-                            icon="plus"
-                            label={`Add money to ${goal.name}`}
-                            tone="accent"
-                            onPress={() =>
-                              pushOnce({ pathname: '/savings-entry', params: { goalId: goal.goalId, month } })
-                            }
-                          />
-                        }
-                      >
-                        {moved && (
-                          <Text variant="caption" color="muted" tabular>
-                            {moved}
-                          </Text>
-                        )}
-                      </TileRow>
-                    );
-                  })}
+                  {savings.goals.map((goal) => (
+                    <GoalRow
+                      key={goal.goalId}
+                      goal={goal}
+                      month={month}
+                      onPress={() => pushOnce({ pathname: '/goal/[goalId]', params: { goalId: goal.goalId, month } })}
+                      onAdd={() => pushOnce({ pathname: '/savings-entry', params: { goalId: goal.goalId, month } })}
+                    />
+                  ))}
+                  {savings.deletedGoals.map((goal) => (
+                    <GoalRow key={goal.goalId} goal={goal} month={month} />
+                  ))}
                 </View>
               </>
             )
@@ -121,10 +98,53 @@ export default function Savings() {
   );
 }
 
+/**
+ * A goal with what it held at the month's end and what moved in the month. One deleted since says so, and has neither
+ * callback: its page is gone.
+ */
+function GoalRow({
+  goal,
+  month,
+  onPress,
+  onAdd,
+}: {
+  goal: SavingsGoal;
+  month: string;
+  onPress?: () => void;
+  onAdd?: () => void;
+}) {
+  const balanceCents = toCents(goal.balanceEur);
+  const balance = balanceText(balanceCents);
+  const [addedCents, usedCents] = [toCents(goal.addedEur), toCents(goal.usedEur)];
+  const notes = [
+    ...(onPress ? [] : ['Deleted']),
+    ...(addedCents || usedCents ? [movedText(addedCents, usedCents, month)] : []),
+  ];
+  return (
+    <TileRow
+      tileKey={goalTileKey(goal.goalId)}
+      name={goal.name}
+      icon={goal.icon}
+      amount={balance}
+      amountColor={balanceCents < 0 ? 'danger' : undefined}
+      label={[goal.name, balance, ...notes].join(', ')}
+      onPress={onPress}
+      // In an ended month too: it adds to today.
+      action={onAdd && <IconButton icon="plus" label={`Add money to ${goal.name}`} tone="accent" onPress={onAdd} />}
+    >
+      {notes.length > 0 && (
+        <Text variant="caption" color="muted" tabular>
+          {notes.join(' · ')}
+        </Text>
+      )}
+    </TileRow>
+  );
+}
+
 /** Everything saved by the month's end, and what was added and used in it: one screen-reader stop each. */
-function TotalCard({ goals, month }: { goals: SavingsGoal[]; month: string }) {
+function TotalCard({ savings, month }: { savings: SavingsMonth; month: string }) {
   const styles = useThemedStyles(makeStyles);
-  const { savedCents, addedCents, usedCents } = savingsTotals(goals);
+  const { savedCents, addedCents, usedCents } = savingsTotals(savings);
   const title = `Saved by the end of ${monthName(month)}`;
   const saved = balanceText(savedCents);
   return (

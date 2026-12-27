@@ -103,10 +103,8 @@ export function shortMonthLabel(month: string): string {
 
 /** 'TUE 29 SEP' for '2026-09-29'. */
 export function dayLabel(date: string): string {
-  const day = parseDate(date);
-  const weekday = day.toLocaleString('en-US', { weekday: 'short' });
-  const mon = day.toLocaleString('en-US', { month: 'short' });
-  return `${weekday} ${day.getDate()} ${mon}`.toUpperCase();
+  const weekday = parseDate(date).toLocaleString('en-US', { weekday: 'short' });
+  return `${weekday} ${dayMonth(date)}`.toUpperCase();
 }
 
 /**

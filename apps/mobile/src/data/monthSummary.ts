@@ -1,5 +1,5 @@
 import type { Category, Expense, IncomeItem, SummaryMonth } from '@/api/types';
-import { eur, monthName, toCents } from '@/format';
+import { dayMonth, eur, monthName, toCents } from '@/format';
 
 /** Sum of one amount column over `expenses`, in integer cents. */
 export function sumCents(expenses: Expense[], field: 'amountEur' | 'amountUah'): number {
@@ -92,4 +92,47 @@ export function groupByDay(expenses: Expense[]): Day[] {
     else byDay.set(expense.expenseDate, [expense]);
   }
   return [...byDay].map(([date, items]) => ({ date, items, totalCents: sumCents(items, 'amountEur') }));
+}
+
+/** An expense as a row of the Expenses tab's plain list (brief 143). */
+export interface ExpenseRow {
+  expenseId: number;
+  /** The category's, for the tile: its colour, icon and letter. */
+  techName: string;
+  icon: string | null;
+  category: string;
+  amountCents: number;
+  /** The expense's name, or its category's when it has none. */
+  name: string;
+  /** 'Groceries · 25 Dec', or only the day when `name` already says the category. */
+  detail: string;
+  /** What a screen reader says for the whole row. */
+  label: string;
+}
+
+/**
+ * The month's expenses as rows, in the order given (the API sends newest first). One whose category isn't in
+ * `categories` is left out: the two come from separate requests, so another member's change can land between them. The
+ * category rows skip it too, so the list still adds up to the same spent total, and the next load puts it right.
+ */
+export function expenseRows(expenses: Expense[], categories: Category[]): ExpenseRow[] {
+  const byId = new Map(categories.map((category) => [category.categoryId, category]));
+  return expenses.flatMap((expense) => {
+    const category = byId.get(expense.categoryId);
+    if (!category) return [];
+    const { techName, icon, displayName } = category;
+    const amountCents = toCents(expense.amountEur);
+    const name = expense.name || displayName;
+    const where = expense.name ? [displayName, dayMonth(expense.expenseDate)] : [dayMonth(expense.expenseDate)];
+    return {
+      expenseId: expense.expenseId,
+      techName,
+      icon,
+      category: displayName,
+      amountCents,
+      name,
+      detail: where.join(' · '),
+      label: [name, ...where, eur(amountCents)].join(', '),
+    };
+  });
 }

@@ -154,10 +154,15 @@ export function otherAmountText(text: string, entered: 'EUR' | 'UAH', rate: numb
   return amount && rate ? centsToInput(convertPreview(toCents(amount), entered, rate)) : '';
 }
 
-/** '6 Oct 2026'. Built from parts, like dayLabel: en-GB's short month is 'Sept' on some platforms. */
-export function shortDate(date: string): string {
+/** '25 Dec'. Built from parts, like dayLabel: en-GB's short month is 'Sept' on some platforms. */
+export function dayMonth(date: string): string {
   const day = parseDate(date);
-  return `${day.getDate()} ${day.toLocaleString('en-US', { month: 'short' })} ${day.getFullYear()}`;
+  return `${day.getDate()} ${day.toLocaleString('en-US', { month: 'short' })}`;
+}
+
+/** '6 Oct 2026' */
+export function shortDate(date: string): string {
+  return `${dayMonth(date)} ${parseDate(date).getFullYear()}`;
 }
 
 /** '13/10/2026' for '2026-10-13': day first, the same on every device. */

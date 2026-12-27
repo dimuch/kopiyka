@@ -67,7 +67,7 @@ Why: §8b "a new capability, and everything that exists keeps working": a new vi
 - [x] 0. Bump version to 1.43.0
   - Files: package.json, apps/mobile/app.json
   - Change: set both to 1.43.0
-- [ ] 1. Build the rows for a plain list of a month's expenses (~100 lines)
+- [x] 1. Build the rows for a plain list of a month's expenses (~100 lines)
   - Files: apps/mobile/src/format.ts, apps/mobile/src/data/monthSummary.ts, apps/mobile/test/format.test.ts,
     apps/mobile/test/monthSummary.test.ts
   - Change: `dayMonth` and `expenseRows` as in Contracts, with a comment on why a category can be missing.

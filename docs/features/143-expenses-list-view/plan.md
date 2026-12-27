@@ -83,7 +83,7 @@ Why: §8b "a new capability, and everything that exists keeps working": a new vi
     `radio` would lose that key. Statistics' Chart / Table are the only callers today and get the fix too.
   - Verify: web, Statistics: the DOM has `aria-pressed` true on one button and false on the other, and it moves on a
     click, Enter and Space; Home and the month arrows have neither attribute.
-- [ ] 3. Add a plain list of the month's expenses to the Expenses tab (~125 lines)
+- [x] 3. Add a plain list of the month's expenses to the Expenses tab (~125 lines)
   - Files: apps/mobile/src/app/(tabs)/expenses.tsx, apps/mobile/src/components/{Icon,TileRow}.tsx,
     apps/mobile/src/app/expense.tsx (comment only)
   - Change:

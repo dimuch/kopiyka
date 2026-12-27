@@ -253,7 +253,7 @@ function ExpenseForm({ draft, ledgerId }: { draft: ExpenseDraftData; ledgerId: n
     setBusy(true);
     try {
       await deleteExpense(ledgerId, expense.expenseId);
-      // The screen this returns to takes the offer: Category, or Home when opened from a link.
+      // The screen this returns to takes the offer: Category, Expenses' list, or Home when opened from a link.
       const { expenseId } = expense;
       // The stored month: the one the expense is restored into.
       const storedMonth = expense.expenseDate.slice(0, 7);

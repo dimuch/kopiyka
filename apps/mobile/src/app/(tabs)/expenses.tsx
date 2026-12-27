@@ -9,6 +9,7 @@ import { useCollapsingSummary } from '@/components/CollapsingSummary';
 import { useCardStyle } from '@/components/Card';
 import { EmptyMonth } from '@/components/EmptyMonth';
 import { FigureRow } from '@/components/FigureRow';
+import { IconButton } from '@/components/IconButton';
 import { LoadError } from '@/components/LoadError';
 import { LoadState } from '@/components/LoadState';
 import { MonthSwitcher } from '@/components/MonthSwitcher';
@@ -18,23 +19,34 @@ import { ScreenHeader } from '@/components/ScreenHeader';
 import { useTabBarRoom } from '@/components/TabBar';
 import { Text } from '@/components/Text';
 import { TileRow } from '@/components/TileRow';
+import { UndoToast, useToastRoom } from '@/components/UndoToast';
 import { barNote, budgetProgress } from '@/data/budgetProgress';
-import { spendingFigures, spentByCategory } from '@/data/monthSummary';
+import { expenseCount, type ExpenseRow, expenseRows, spendingFigures, spentByCategory } from '@/data/monthSummary';
 import { tabTitle } from '@/data/tabItems';
+import { useUndoOffer } from '@/data/undo';
 import { useCategoryOrder } from '@/data/useCategoryOrder';
 import { useMonth } from '@/data/useMonth';
 import { eur, kyivMonth, monthName, toCents } from '@/format';
+import { usePushOnce } from '@/pushOnce';
 import { type Palette, space } from '@/theme';
+
+/** How Expenses shows a month (brief 143): its categories, or every expense in one list. */
+type ExpensesView = 'categories' | 'list';
 
 export default function Expenses() {
   const styles = useThemedStyles(makeStyles);
   const barRoom = useTabBarRoom();
+  const toastRoom = useToastRoom();
   const cardStyle = useCardStyle('padded');
   const { ledger } = useSession();
   const [thisMonth] = useState(() => kyivMonth(new Date()));
   const [month, setMonth] = useState(thisMonth);
   const ended = month < thisMonth;
+  // Categories on a fresh start; the choice isn't remembered between them.
+  const [view, setView] = useState<ExpensesView>('categories');
   const { data, error, reload } = useMonth(ledger.ledgerId, month);
+  // An expense deleted from the list comes back here.
+  const toast = useUndoOffer(reload);
   // My order of the month's rows, changed by long-press and drag (brief 092).
   const order = useCategoryOrder(ledger.ledgerId, data?.categories ?? null, reload);
   const [dragging, setDragging] = useState(false);
@@ -51,24 +63,37 @@ export default function Expenses() {
       return { ...category, spent: spentCents, planned, progress, note: barNote(progress) };
     });
   }, [data, ordered]);
+  const expenses = useMemo(() => (data ? expenseRows(data.expenses, data.categories) : null), [data]);
   // Null until the month has loaded: €0 would read as "spent nothing".
   const total = rows ? rows.reduce((sum, row) => sum + row.spent, 0) : null;
   const figures = data && total !== null ? spendingFigures(total, data.categories) : null;
   const collapse = useCollapsingSummary();
 
+  function changeMonth(next: string) {
+    // The arrows work from far down the page, and during a fling iOS can keep that position when the new month is
+    // shorter.
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+    setMonth(next);
+  }
+
+  function changeView(next: ExpensesView) {
+    // A held row's list would unmount without ending the drag, which keeps the page from scrolling.
+    if (!dragging) setView(next);
+  }
+
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
       {/* Adding starts from a category's row now (brief 107), so there's no action on the right. */}
       <ScreenHeader
-        title={<MonthSwitcher title={tabTitle('expenses')} month={month} onChange={setMonth} />}
+        title={<MonthSwitcher title={tabTitle('expenses')} month={month} onChange={changeMonth} />}
         dividerStyle={collapse.dividerStyle}
       />
 
       <Animated.ScrollView
         {...collapse.scrollProps}
         ref={scrollRef}
-        // Ends 16pt above the tab bar, so no row scrolls behind it.
-        style={[styles.scroll, { marginBottom: barRoom }]}
+        // Ends 16pt above the tab bar, or above the Undo bar while it shows, so no row scrolls behind either.
+        style={[styles.scroll, { marginBottom: toast.offer ? toastRoom : barRoom }]}
         scrollEnabled={!dragging}
         contentContainerStyle={styles.content}
       >
@@ -89,10 +114,28 @@ export default function Expenses() {
         </Animated.View>
 
         <View style={styles.sectionHead}>
-          <Text variant="heading">Categories</Text>
-          <Text variant="caption" color="muted">
-            spent of planned
-          </Text>
+          <View style={styles.sectionText}>
+            <Text variant="heading">{view === 'list' ? 'All expenses' : 'Categories'}</Text>
+            <Text variant="caption" color="muted" tabular>
+              {view === 'categories' ? 'spent of planned' : expenses ? expenseCount(expenses.length) : '—'}
+            </Text>
+          </View>
+          <View style={styles.views}>
+            <IconButton
+              icon="categories"
+              label="Categories view"
+              tone={view === 'categories' ? 'accent' : 'muted'}
+              aria-selected={view === 'categories'}
+              onPress={() => changeView('categories')}
+            />
+            <IconButton
+              icon="list"
+              label="List view"
+              tone={view === 'list' ? 'accent' : 'muted'}
+              aria-selected={view === 'list'}
+              onPress={() => changeView('list')}
+            />
+          </View>
         </View>
 
         <LoadState
@@ -118,6 +161,8 @@ export default function Expenses() {
                         }
                   }
                 />
+              ) : view === 'list' ? (
+                expenses && <ExpenseList expenses={expenses} month={month} />
               ) : (
                 <>
                   {order.failed && (
@@ -169,7 +214,35 @@ export default function Expenses() {
           )}
         </LoadState>
       </Animated.ScrollView>
+      {toast.offer ? <UndoToast offer={toast.offer} onUndo={toast.restore} /> : null}
     </SafeAreaView>
+  );
+}
+
+/** Every expense of the month in one list, newest first (brief 143). */
+function ExpenseList({ expenses, month }: { expenses: ExpenseRow[]; month: string }) {
+  const styles = useThemedStyles(makeStyles);
+  const pushOnce = usePushOnce();
+  if (expenses.length === 0) return <EmptyMonth text={`No expenses in ${monthName(month)}.`} />;
+  return (
+    <View style={styles.list}>
+      {expenses.map((row) => (
+        <TileRow
+          key={row.expenseId}
+          tileKey={row.techName}
+          tileLabel={row.category}
+          name={row.name}
+          icon={row.icon}
+          amount={eur(row.amountCents)}
+          label={row.label}
+          onPress={() => pushOnce({ pathname: '/expense', params: { expenseId: row.expenseId } })}
+        >
+          <Text variant="caption" color="muted" tabular>
+            {row.detail}
+          </Text>
+        </TileRow>
+      ))}
+    </View>
   );
 }
 
@@ -185,8 +258,13 @@ const makeStyles = (colors: Palette) =>
     figures: { flexDirection: 'row', justifyContent: 'space-between', gap: space.sm },
     sectionHead: {
       flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'baseline',
+      alignItems: 'center',
+      gap: space.sm,
       paddingHorizontal: space.xs,
     },
+    // Larger text wraps in its own column instead of running under the buttons.
+    sectionText: { flex: 1, gap: space.xxs },
+    views: { flexDirection: 'row' },
+    // The 8pt under the last card keeps its shadow from being cut at the scroll view's edge; ReorderList has its own.
+    list: { gap: space.sm, paddingBottom: space.sm },
   });

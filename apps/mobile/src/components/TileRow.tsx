@@ -8,11 +8,13 @@ import { Text } from '@/components/Text';
 import { space } from '@/theme';
 
 /**
- * A card with a tile, a name and an amount: a category on the Expenses tab, a goal on the Savings tab (brief 139d).
+ * A card with a tile, a name and an amount: a category or an expense on the Expenses tab, a goal on the Savings tab
+ * (brief 139d).
  * Without `onPress` it's only read: a goal deleted since has no page to open.
  */
 export function TileRow({
   tileKey,
+  tileLabel,
   name,
   icon,
   amount,
@@ -26,6 +28,8 @@ export function TileRow({
 }: {
   /** Picks the tile's colour: a category's tech name, or `goalTileKey`. */
   tileKey: string;
+  /** Its first letter shows in a tile without an icon: `name`, unless the tile stands for something else. */
+  tileLabel?: string;
   name: string;
   icon: string | null;
   amount: string;
@@ -46,7 +50,7 @@ export function TileRow({
   const rowCard = useCardStyle('none');
   const content = (
     <>
-      <CategoryTile techName={tileKey} label={name} icon={icon} />
+      <CategoryTile techName={tileKey} label={tileLabel ?? name} icon={icon} />
       <View style={styles.body}>
         <View style={styles.top}>
           <Text variant="bodyMedium" numberOfLines={1} style={styles.name}>

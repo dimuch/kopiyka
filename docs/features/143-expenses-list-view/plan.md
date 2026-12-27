@@ -64,7 +64,7 @@ Why: §8b "a new capability, and everything that exists keeps working": a new vi
 
 ## Slices
 
-- [ ] 0. Bump version to 1.43.0
+- [x] 0. Bump version to 1.43.0
   - Files: package.json, apps/mobile/app.json
   - Change: set both to 1.43.0
 - [ ] 1. Build the rows for a plain list of a month's expenses (~100 lines)

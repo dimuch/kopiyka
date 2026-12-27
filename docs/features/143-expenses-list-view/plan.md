@@ -170,6 +170,15 @@ About 235 lines without the bump.
 
 ## Consolidate
 
+CONSOLIDATE: reused 1 · extracted 0 · left 3
+
+- REUSE: `dayLabel` built the same "25 Dec" text by hand; it now calls `dayMonth`.
+- LEAVE: the two view buttons on Statistics and Expenses. Two copies, with their own icons, labels and rules (Expenses
+  ignores a tap during a drag).
+- LEAVE: a category page's expense rows and `ExpenseList`. They show different things: UAH and day headings there, a tile
+  and the category here.
+- LEAVE: the category-by-id map in `quick.ts` and `expenseRows`: one line, two copies.
+
 ## Revision 1
 
 2026-12-27: the user put the view buttons in the section heading instead of beside the month. Dropped

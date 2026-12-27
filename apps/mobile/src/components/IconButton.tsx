@@ -1,4 +1,4 @@
-import { type StyleProp, StyleSheet, type ViewStyle } from 'react-native';
+import { Platform, type StyleProp, StyleSheet, type ViewStyle } from 'react-native';
 import { useColors } from '@/appearance/AppearanceContext';
 import { Icon, type IconName } from '@/components/Icon';
 import { Pressable } from '@/components/Pressable';
@@ -34,12 +34,15 @@ export function IconButton({
   style?: StyleProp<ViewStyle>;
 }) {
   const colors = useColors();
+  // On the web `aria-selected` isn't valid on a button, so browsers drop it; `aria-pressed` is. React Native has no
+  // such prop, hence the spread.
+  const selectedState = Platform.OS === 'web' ? { 'aria-pressed': selected } : { 'aria-selected': selected };
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
       aria-expanded={expanded}
-      aria-selected={selected}
+      {...selectedState}
       disabled={disabled}
       onPress={onPress}
       style={[styles.button, style]}

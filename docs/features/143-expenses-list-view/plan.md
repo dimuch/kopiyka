@@ -76,7 +76,7 @@ Why: §8b "a new capability, and everything that exists keeps working": a new vi
     - monthSummary.test.ts → `expenseRows`: keeps the given order, two on one day included; a named and an unnamed
       expense; the category's `techName` and `icon`; `[]` → `[]`; an expense of an unlisted category is left out, and
       the rows' sum equals `spentByCategory` over the listed categories.
-- [ ] 2. Tell browsers which view button is selected (~10 lines)
+- [x] 2. Tell browsers which view button is selected (~10 lines)
   - Files: apps/mobile/src/components/IconButton.tsx
   - Change: on web, pass `aria-pressed` instead of `aria-selected`. React Native's types lack it, so it goes in through
     a spread object, with a comment. The role stays `button`: react-native-web presses only buttons with Space, so

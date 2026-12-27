@@ -4,6 +4,7 @@ import {
   centsToInput,
   convertPreview,
   dayLabel,
+  dayMonth,
   eur,
   kyivMonth,
   kyivToday,
@@ -196,6 +197,8 @@ describe('format: dates', () => {
     expect(monthLabel('2026-10')).toBe('October 2026');
     expect(dayLabel('2026-09-29')).toBe('TUE 29 SEP');
     expect(dayLabel('2027-01-01')).toBe('FRI 1 JAN');
+    expect(dayMonth('2026-12-25')).toBe('25 Dec');
+    expect(dayMonth('2026-09-01')).toBe('1 Sep');
     expect(shortDate('2026-10-06')).toBe('6 Oct 2026');
     expect(shortDate('2026-03-29')).toBe('29 Mar 2026');
     // Three letters on every platform; ICU's en-GB says 'Sept'.

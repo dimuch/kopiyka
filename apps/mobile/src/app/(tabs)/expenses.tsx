@@ -69,7 +69,10 @@ export default function Expenses() {
   const figures = data && total !== null ? spendingFigures(total, data.categories) : null;
   const collapse = useCollapsingSummary();
 
+  // Neither changes anything while a row is held: its list would unmount without ending the drag, and the page would
+  // stay unscrollable.
   function changeMonth(next: string) {
+    if (dragging) return;
     // The arrows work from far down the page, and during a fling iOS can keep that position when the new month is
     // shorter.
     scrollRef.current?.scrollTo({ y: 0, animated: false });
@@ -77,8 +80,8 @@ export default function Expenses() {
   }
 
   function changeView(next: ExpensesView) {
-    // A held row's list would unmount without ending the drag, which keeps the page from scrolling.
-    if (!dragging) setView(next);
+    if (dragging) return;
+    setView(next);
   }
 
   return (

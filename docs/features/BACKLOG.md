@@ -3,8 +3,8 @@
 A snapshot so work can pick up in any tool (Claude Code or Copilot) without the chat history.
 Update it when a brief ships, is planned or is dropped.
 
-Snapshot: 2026-12-26, `main` at v1.42.0 (`7b937fe2`, after PR #243: brief 141 is done). Last deploy:
-v1.42.0 (`7b937fe2`), 2026-12-26.
+Snapshot: 2026-12-27, `main` at v1.43.0 (`f66829f8`, after PR #245: brief 143 is done). Last deploy:
+v1.42.0 (`4663a116`), 2026-12-27, so 143 isn't live yet.
 
 ## In progress
 
@@ -14,6 +14,12 @@ All nine parts are merged and live. The deploy ran migrations 022 and 023 (the A
 deleting an ordinary expense once in production, and the iPhone and VoiceOver checks in the test plans of #229, #231, #237 and #239.
 
 ## Recently finished
+
+### 143 · Expenses: Categories / List switch (done: #245, v1.43.0)
+
+Brief and outcome: `docs/features/143-expenses-list-view/`. Two icon buttons in the section heading switch the Expenses tab between its
+categories and one plain list of the month's expenses, newest first, with an Undo bar after a delete. Left: the deploy, and the
+iPhone checks in #245's test plan (a long month, a month change during a fast scroll, VoiceOver, larger text).
 
 ### 141 · Tab names on hover, Savings third, a new Income icon (done: #243, v1.42.0)
 
@@ -280,6 +286,9 @@ Each row's outcome is in its brief's folder, `docs/features/<brief>-<slug>/outco
 
 ### Small follow-ups (no brief needed until one is picked)
 
+- `PillRadios` can't be pressed with Space in a browser: react-native-web gives that key only to buttons (143).
+- "September" may be too wide for the month tabs' header at 320pt: the switcher needs about 209pt and has 176pt. Measured from the
+  font, not seen on a screen (143).
 - `docs/design/design-system.md` still describes the removed "+" beside the tab bar: the `TabBar` row, the control heights,
   `shadow.float` and the roll-out list (141).
 - In a very short window, such as a phone on its side, a tall sheet's last rows run off the bottom: `BottomSheet` doesn't scroll. It
@@ -375,7 +384,7 @@ Each row's outcome is in its brief's folder, `docs/features/<brief>-<slug>/outco
   changes the look, so it needs its own brief (128).
 - `CategoryForm` could take `& Saving` for its `busy`/`setBusy` props instead of declaring its own (128).
 - `remove()` in `expense.tsx` could call `saveErrorText` for its `month_ended` line; a refactor brief (130).
-- In a browser, the Chart / Table buttons and the `Chip`s don't tell screen readers which one is chosen; `PillRadios` does (139i).
+- In a browser, the `Chip`s don't tell screen readers which one is chosen (139i); the Chart / Table buttons do since 143 (#245).
 - Statistics' "By category", "By goal" and "By month" have no heading role, though the chart's title does (139i).
 - `statistics.tsx` is about 530 lines; its period switcher and menu (about 100) could move to `components/` (139i).
 

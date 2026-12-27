@@ -23,17 +23,17 @@ not the repo.
 Each row records the element's tag and box; background, top border, radius, padding and opacity; `zIndex`, colour
 and stroke; font family, size, line height, tracking, `fontVariantNumeric`, weight and alignment; and a leaf's first
 24 characters. Infinite animations (spinners) are paused at frame 0 first. The accessibility record holds `role`,
-`aria-label`, `aria-busy`, `aria-disabled`, `aria-selected` and `aria-expanded`. `cmp` also returns the width (it
-must be 390), `a11yAdded` and `a11yRemoved`.
+`aria-label`, `aria-busy`, `aria-disabled`, `aria-selected`, `aria-pressed` and `aria-expanded`. `cmp` also returns
+the width (it must be 390), `a11yAdded` and `a11yRemoved`.
 
 The keys are `snap:before:<brief>:<view>:<scheme>` and `snap:after:<brief>:<view>:<scheme>`. The script below is
-copied verbatim from brief 104h, so `104h` in its keys, also inside `__cmpSrc`, is the brief number: replace it with
+copied from brief 104h, with `aria-pressed` added in brief 143, so `104h` in its keys, also inside `__cmpSrc`, is the brief number: replace it with
 yours.
 
 ```js
 localStorage.setItem(
   '__snapSrc',
-  `(key) => { for (const a of document.getAnimations()) if (a.effect && a.effect.getTiming().iterations === Infinity) { a.pause(); a.currentTime = 0; } const rows = []; for (const el of document.body.querySelectorAll('*')) { const r = el.getBoundingClientRect(); if (!r.width && !r.height) continue; const s = getComputedStyle(el); const own = el.childElementCount === 0 ? (el.textContent || '').trim().slice(0, 24) : ''; rows.push([el.tagName, Math.round(r.x * 2) / 2, Math.round(r.y * 2) / 2, Math.round(r.width * 2) / 2, Math.round(r.height * 2) / 2, s.backgroundColor, s.borderTopWidth + ' ' + s.borderTopStyle + ' ' + s.borderTopColor, s.borderTopLeftRadius, s.padding, s.opacity, s.zIndex, s.color, el.getAttribute('stroke') || s.stroke, s.fontFamily, s.fontSize, s.lineHeight, s.letterSpacing, s.fontVariantNumeric, s.fontWeight, s.textAlign, own].join('|')); } const a11y = [...document.querySelectorAll('[role],[aria-label],[aria-busy],[aria-disabled],[aria-selected],[aria-expanded]')].map((e) => ['role', 'aria-label', 'aria-busy', 'aria-disabled', 'aria-selected', 'aria-expanded'].map((n) => e.getAttribute(n)).join('|')); localStorage.setItem(key, JSON.stringify({ rows, a11y })); return [key, rows.length, a11y.length, innerWidth, innerHeight]; }`,
+  `(key) => { for (const a of document.getAnimations()) if (a.effect && a.effect.getTiming().iterations === Infinity) { a.pause(); a.currentTime = 0; } const rows = []; for (const el of document.body.querySelectorAll('*')) { const r = el.getBoundingClientRect(); if (!r.width && !r.height) continue; const s = getComputedStyle(el); const own = el.childElementCount === 0 ? (el.textContent || '').trim().slice(0, 24) : ''; rows.push([el.tagName, Math.round(r.x * 2) / 2, Math.round(r.y * 2) / 2, Math.round(r.width * 2) / 2, Math.round(r.height * 2) / 2, s.backgroundColor, s.borderTopWidth + ' ' + s.borderTopStyle + ' ' + s.borderTopColor, s.borderTopLeftRadius, s.padding, s.opacity, s.zIndex, s.color, el.getAttribute('stroke') || s.stroke, s.fontFamily, s.fontSize, s.lineHeight, s.letterSpacing, s.fontVariantNumeric, s.fontWeight, s.textAlign, own].join('|')); } const a11y = [...document.querySelectorAll('[role],[aria-label],[aria-busy],[aria-disabled],[aria-selected],[aria-pressed],[aria-expanded]')].map((e) => ['role', 'aria-label', 'aria-busy', 'aria-disabled', 'aria-selected', 'aria-pressed', 'aria-expanded'].map((n) => e.getAttribute(n)).join('|')); localStorage.setItem(key, JSON.stringify({ rows, a11y })); return [key, rows.length, a11y.length, innerWidth, innerHeight]; }`,
 );
 localStorage.setItem(
   '__cmpSrc',

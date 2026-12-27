@@ -152,7 +152,7 @@ export function otherAmountText(text: string, entered: 'EUR' | 'UAH', rate: numb
   return amount && rate ? centsToInput(convertPreview(toCents(amount), entered, rate)) : '';
 }
 
-/** '25 Dec'. Built from parts, like dayLabel: en-GB's short month is 'Sept' on some platforms. */
+/** '25 Dec'. Built from parts: en-GB's short month is 'Sept' on some platforms. */
 export function dayMonth(date: string): string {
   const day = parseDate(date);
   return `${day.getDate()} ${day.toLocaleString('en-US', { month: 'short' })}`;

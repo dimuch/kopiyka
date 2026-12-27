@@ -168,6 +168,31 @@ About 235 lines without the bump.
 
 ## Deviations
 
+- slice 3: a month change during a drag is ignored too, not only a view tap. The same stuck scrolling, found in review;
+  it was there before this branch.
+- slice 2: `docs/design/layout-snapshots.md` records `aria-pressed` as well, so a snapshot still sees which view is
+  selected.
+
+## Checks done (2026-12-27)
+
+Web, against a throwaway API and database, at 390×844 unless said otherwise:
+
+- Fresh open and reload: Categories. List kept across a tab switch and month changes. Dragging a row, "+" on a row and
+  the progress bars work; a view or month tap while a row is held is ignored, and the page scrolls after the drop.
+- December, 18 expenses: 18 rows in the API's order, adding up to Spent (€1,440.03).
+- From the bottom of the list to the previous month: at the top, card fully visible.
+- Edit, Back and the read-only ended month; the list keeps its place. Delete, then Undo, also after switching to
+  Categories. Deleted on a category's page: the bar shows there, and no second one on Expenses.
+- Card faded (60pt down), then to a list of one expense and back: the card returns. Between two long views nothing moves.
+- "No expenses in January.", a month with no budget, and the API stopped, then Retry: in both views.
+- 320pt, both views: heading and caption on one line each, clear of the 44pt buttons, no sideways scroll. Light and dark.
+- `aria-pressed` on Statistics and Expenses; click, Enter and Space checked on Statistics.
+- 200 expenses: about 0.3 s to switch to the list in the development build on a Mac.
+- Demo build: the list, its rows and its sum. Both web builds pass `check-builds`.
+
+Not done, for the user on an iPhone: 200 rows or a long real month, a month change during a fling, VoiceOver, and larger
+text.
+
 ## Consolidate
 
 CONSOLIDATE: reused 1 · extracted 0 · left 3

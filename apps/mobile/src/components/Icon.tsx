@@ -46,6 +46,9 @@ const PATHS = {
   stats: ['M4 20h16', 'M7 16v-5', 'M12 16V6', 'M17 16V9'],
   // A grid: Statistics' Table view (brief 134).
   table: ['M4 5h16v14H4z', 'M4 10h16', 'M4 15h16', 'M10 5v14'],
+  // Four squares, and lines with dots: Expenses' Categories and List views (brief 143).
+  categories: ['M4 4h6v6H4z', 'M14 4h6v6h-6z', 'M4 14h6v6H4z', 'M14 14h6v6h-6z'],
+  list: ['M9 6h11', 'M9 12h11', 'M9 18h11', 'M4.5 6h.01', 'M4.5 12h.01', 'M4.5 18h.01'],
   settings: [
     'M4 6h9',
     'M17 6h3',

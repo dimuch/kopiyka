@@ -1,5 +1,5 @@
 import type { Category, Expense, IncomeItem, SummaryMonth } from '@/api/types';
-import { dayMonth, eur, monthName, toCents } from '@/format';
+import { eur, monthName, toCents, uah } from '@/format';
 
 /** Sum of one amount column over `expenses`, in integer cents. */
 export function sumCents(expenses: Expense[], field: 'amountEur' | 'amountUah'): number {
@@ -94,7 +94,7 @@ export function groupByDay(expenses: Expense[]): Day[] {
   return [...byDay].map(([date, items]) => ({ date, items, totalCents: sumCents(items, 'amountEur') }));
 }
 
-/** An expense as a row of the Expenses tab's plain list (brief 143). */
+/** An expense as a row of the Expenses tab's list (brief 143). */
 export interface ExpenseRow {
   expenseId: number;
   /** The category's, for the tile: its colour, icon and letter. */
@@ -104,35 +104,51 @@ export interface ExpenseRow {
   amountCents: number;
   /** The expense's name, or its category's when it has none. */
   name: string;
-  /** 'Groceries · 25 Dec', or only the day when `name` already says the category. */
+  /** 'Groceries · ₴1,450', or only the amount when `name` already says the category. */
   detail: string;
   /** What a screen reader says for the whole row. */
   label: string;
 }
 
+/** A day of the Expenses tab's list (brief 144). */
+export interface ExpenseDay {
+  date: string;
+  /** EUR cents. */
+  totalCents: number;
+  rows: ExpenseRow[];
+}
+
 /**
- * The month's expenses as rows, in the order given (the API sends newest first). One whose category isn't in
- * `categories` is left out: the two come from separate requests, so another member's change can land between them. The
- * category rows skip it too, so the list still adds up to the same spent total, and the next load puts it right.
+ * The month's expenses as rows by day, days and rows in the order given (the API sends newest first). An expense whose
+ * category isn't in `categories` is left out: the two come from separate requests, so another member's change can land
+ * between them. The category rows skip it too, so the days still add up to the same spent total, and the next load puts
+ * it right.
  */
-export function expenseRows(expenses: Expense[], categories: Category[]): ExpenseRow[] {
+export function expenseDays(expenses: Expense[], categories: Category[]): ExpenseDay[] {
   const byId = new Map(categories.map((category) => [category.categoryId, category]));
-  return expenses.flatMap((expense) => {
-    const category = byId.get(expense.categoryId);
-    if (!category) return [];
-    const { techName, icon, displayName } = category;
-    const amountCents = toCents(expense.amountEur);
-    const name = expense.name || displayName;
-    const where = expense.name ? [displayName, dayMonth(expense.expenseDate)] : [dayMonth(expense.expenseDate)];
-    return {
-      expenseId: expense.expenseId,
-      techName,
-      icon,
-      category: displayName,
-      amountCents,
-      name,
-      detail: where.join(' · '),
-      label: [name, ...where, eur(amountCents)].join(', '),
-    };
+  return groupByDay(expenses).flatMap(({ date, items }) => {
+    const rows = items.flatMap((expense) => {
+      const category = byId.get(expense.categoryId);
+      return category ? toRow(expense, category) : [];
+    });
+    if (rows.length === 0) return [];
+    return { date, totalCents: rows.reduce((sum, row) => sum + row.amountCents, 0), rows };
   });
+}
+
+function toRow(expense: Expense, { techName, icon, displayName }: Category): ExpenseRow {
+  const amountCents = toCents(expense.amountEur);
+  const amountUah = uah(toCents(expense.amountUah));
+  const name = expense.name || displayName;
+  const category = expense.name ? [displayName] : [];
+  return {
+    expenseId: expense.expenseId,
+    techName,
+    icon,
+    category: displayName,
+    amountCents,
+    name,
+    detail: [...category, amountUah].join(' · '),
+    label: [name, ...category, eur(amountCents), amountUah].join(', '),
+  };
 }

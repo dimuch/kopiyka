@@ -36,7 +36,7 @@ Why: §8b "production changes, with no new capability": the same list, laid out 
 
 ## Slices
 
-- [ ] 0. Bump version to 1.43.1
+- [x] 0. Bump version to 1.43.1
   - Files: package.json, apps/mobile/app.json
 - [ ] 1. Group the Expenses list by day (~110 lines, tests included)
   - Files: apps/mobile/src/data/monthSummary.ts, apps/mobile/src/app/(tabs)/expenses.tsx,

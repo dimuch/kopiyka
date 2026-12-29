@@ -38,7 +38,7 @@ Why: §8b "production changes, with no new capability": the same list, laid out 
 
 - [x] 0. Bump version to 1.43.1
   - Files: package.json, apps/mobile/app.json
-- [ ] 1. Group the Expenses list by day (~110 lines, tests included)
+- [x] 1. Group the Expenses list by day (~110 lines, tests included)
   - Files: apps/mobile/src/data/monthSummary.ts, apps/mobile/src/app/(tabs)/expenses.tsx,
     apps/mobile/test/monthSummary.test.ts
   - Change:
@@ -86,6 +86,28 @@ Why: §8b "production changes, with no new capability": the same list, laid out 
 
 ## Deviations
 
+## Checks done (2026-12-29)
+
+Web, against a throwaway API and database, at 390×844 unless said otherwise:
+
+- December, 18 expenses on 9 days: headings, day totals and rows match the API's answer in order; the totals add up to
+  Spent (€1,440.03).
+- Editing €28.72 to €38.72 moves the day from €55.22 to €65.22 and Spent with it. Deleting a day's only expense removes
+  its heading; Undo brings both back.
+- The headings' font, size, colour, padding and gaps equal the category page's (computed styles, dark). Light uses the same
+  text variants; seen on screen.
+- 320pt: no heading overlaps its total, no sideways scroll; a long category name wraps in its row.
+- 200 expenses on 29 days: about 0.35 s to switch to the list in the development build on a Mac. "No expenses in
+  January." still shows.
+- Demo build: the grouped list. Both web builds pass `check-builds`.
+
+Not done, for the user on an iPhone: scrolling a long month, and VoiceOver.
+
 ## Consolidate
+
+CONSOLIDATE: reused 1 · extracted 0 · left 1
+
+- REUSE: `groupByDay` does the grouping (in slice 1, no extra commit).
+- LEAVE: the day heading's few lines of layout, now on the category page and here. Two copies, not three.
 
 Skeptic: APPROVE, no blockers. Its three suggestions are in slice 1.

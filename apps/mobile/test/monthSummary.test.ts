@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Category, Expense, IncomeItem } from '@/api/types';
 import {
   expenseCount,
-  expenseRows,
+  expenseDays,
   groupByDay,
   incomeCents,
   incomeYearTotal,
@@ -224,7 +224,7 @@ describe('spendingFigures', () => {
   });
 });
 
-describe('expenseRows', () => {
+describe('expenseDays', () => {
   const groceries: Category = {
     categoryId: 1,
     techName: 'groceries',
@@ -242,62 +242,86 @@ describe('expenseRows', () => {
     icon: null,
   };
 
-  it('describes a named expense by its name, category and day', () => {
+  it('describes a named expense by its name, category and both amounts', () => {
     const market = { ...expense(7, 1, '2026-12-25', '28.72', '1449.87'), name: 'Market' };
-    expect(expenseRows([market], [groceries, eatingOut])).toEqual([
+    expect(expenseDays([market], [groceries, eatingOut])).toEqual([
       {
-        expenseId: 7,
-        techName: 'groceries',
-        icon: 'cart',
-        category: 'Groceries',
-        amountCents: 2872,
-        name: 'Market',
-        detail: 'Groceries · 25 Dec',
-        label: 'Market, Groceries, 25 Dec, €28.72',
+        date: '2026-12-25',
+        totalCents: 2872,
+        rows: [
+          {
+            expenseId: 7,
+            techName: 'groceries',
+            icon: 'cart',
+            category: 'Groceries',
+            amountCents: 2872,
+            name: 'Market',
+            detail: 'Groceries · ₴1,450',
+            label: 'Market, Groceries, €28.72, ₴1,450',
+          },
+        ],
       },
     ]);
   });
 
   it('says the category once for an expense without a name', () => {
     const unnamed = { ...expense(8, 2, '2026-12-01', '12.00', '605.80'), name: '' };
-    expect(expenseRows([unnamed], [groceries, eatingOut])).toEqual([
+    expect(expenseDays([unnamed], [groceries, eatingOut])).toEqual([
       {
-        expenseId: 8,
-        techName: 'eating_out',
-        icon: null,
-        category: 'Eating out',
-        amountCents: 1200,
-        name: 'Eating out',
-        detail: '1 Dec',
-        label: 'Eating out, 1 Dec, €12',
+        date: '2026-12-01',
+        totalCents: 1200,
+        rows: [
+          {
+            expenseId: 8,
+            techName: 'eating_out',
+            icon: null,
+            category: 'Eating out',
+            amountCents: 1200,
+            name: 'Eating out',
+            detail: '₴606',
+            label: 'Eating out, €12, ₴606',
+          },
+        ],
       },
     ]);
   });
 
-  it('keeps the order given, also within a day', () => {
-    const rows = expenseRows(
-      [
-        expense(5, 2, '2026-12-25', '1', '50'),
-        expense(9, 1, '2026-12-25', '2', '100'),
-        expense(3, 2, '2026-12-24', '3', '150'),
-      ],
-      [groceries, eatingOut],
-    );
-    expect(rows.map((row) => row.expenseId)).toEqual([5, 9, 3]);
-    expect(expenseRows([], [groceries])).toEqual([]);
+  /** Each day as [date, total in cents, expense ids]. */
+  const outline = (expenses: Expense[]) =>
+    expenseDays(expenses, [groceries, eatingOut]).map((day) => [
+      day.date,
+      day.totalCents,
+      day.rows.map((row) => row.expenseId),
+    ]);
+
+  it('keeps the order given, across days and within one, and totals each day', () => {
+    expect(
+      outline([
+        expense(5, 2, '2026-12-25', '1.10', '55'),
+        expense(9, 1, '2026-12-25', '2.20', '111'),
+        expense(3, 2, '2026-12-24', '3', '151'),
+      ]),
+    ).toEqual([
+      ['2026-12-25', 330, [5, 9]],
+      ['2026-12-24', 300, [3]],
+    ]);
+    expect(outline([])).toEqual([]);
   });
 
-  it('leaves out an expense of a category the month lacks, so the rows add up to the spent total', () => {
+  it('leaves out an expense of a category the month lacks, so the days add up to the spent total', () => {
     const expenses = [
       expense(1, 1, '2026-12-25', '10.50', '530'),
       expense(2, 99, '2026-12-25', '7', '353'),
-      expense(3, 2, '2026-12-24', '4.25', '214'),
+      // The only one of its day, so the day goes too.
+      expense(4, 99, '2026-12-24', '8', '404'),
+      expense(3, 2, '2026-12-23', '4.25', '214'),
     ];
-    const rows = expenseRows(expenses, [groceries, eatingOut]);
-    expect(rows.map((row) => row.expenseId)).toEqual([1, 3]);
+    expect(outline(expenses)).toEqual([
+      ['2026-12-25', 1050, [1]],
+      ['2026-12-23', 425, [3]],
+    ]);
     const spent = spentByCategory(expenses);
     // 10.50 + 4.25 = 14.75
-    expect(rows.reduce((sum, row) => sum + row.amountCents, 0)).toBe(1475);
     expect(spent.get(1)! + spent.get(2)!).toBe(1475);
   });
 });

@@ -3,8 +3,8 @@
 A snapshot so work can pick up in any tool (Claude Code or Copilot) without the chat history.
 Update it when a brief ships, is planned or is dropped.
 
-Snapshot: 2026-12-27, `main` at v1.43.0 (`f66829f8`, after PR #245: brief 143 is done). Last deploy:
-v1.42.0 (`4663a116`), 2026-12-27, so 143 isn't live yet.
+Snapshot: 2026-12-29, `main` at v1.43.1 (`135d9394`, after PR #247: brief 144 is done). Last deploy:
+v1.43.1 (`135d9394`), 2026-12-29.
 
 ## In progress
 
@@ -15,10 +15,15 @@ deleting an ordinary expense once in production, and the iPhone and VoiceOver ch
 
 ## Recently finished
 
+### 144 · Expenses list by day (done: #247, v1.43.1)
+
+Brief and outcome: `docs/features/144-expenses-by-day/`. The List view on Expenses groups the month by day, each with its total, and the
+rows show the ₴ amount instead of the date. Left: the iPhone checks in #247's test plan (a long month scrolls smoothly, VoiceOver).
+
 ### 143 · Expenses: Categories / List switch (done: #245, v1.43.0)
 
 Brief and outcome: `docs/features/143-expenses-list-view/`. Two icon buttons in the section heading switch the Expenses tab between its
-categories and one plain list of the month's expenses, newest first, with an Undo bar after a delete. Left: the deploy, and the
+categories and one plain list of the month's expenses, newest first, with an Undo bar after a delete; 144 groups that list by day. Left: the
 iPhone checks in #245's test plan (a long month, a month change during a fast scroll, VoiceOver, larger text).
 
 ### 141 · Tab names on hover, Savings third, a new Income icon (done: #243, v1.42.0)

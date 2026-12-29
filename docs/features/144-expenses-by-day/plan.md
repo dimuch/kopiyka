@@ -86,6 +86,9 @@ Why: §8b "production changes, with no new capability": the same list, laid out 
 
 ## Deviations
 
+- slice 1: `expenseDays` groups first, then drops the expenses of unlisted categories and any day left empty, instead of
+  dropping first. That way each category is looked up once; the result is the same, and tested.
+
 ## Checks done (2026-12-29)
 
 Web, against a throwaway API and database, at 390×844 unless said otherwise:
@@ -108,6 +111,7 @@ Not done, for the user on an iPhone: scrolling a long month, and VoiceOver.
 CONSOLIDATE: reused 1 · extracted 0 · left 1
 
 - REUSE: `groupByDay` does the grouping (in slice 1, no extra commit).
-- LEAVE: the day heading's few lines of layout, now on the category page and here. Two copies, not three.
+- LEAVE: the day heading's few lines of layout, now on the category page and here. Two copies, not three:
+  the goal page's heading has the year and no total.
 
 Skeptic: APPROVE, no blockers. Its three suggestions are in slice 1.

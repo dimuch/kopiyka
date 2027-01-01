@@ -16,9 +16,9 @@ import { LoadError } from '@/components/LoadError';
 import { ModalFormScreen, type Saving } from '@/components/ModalFormScreen';
 import { Text } from '@/components/Text';
 import { fieldStyle, TextField } from '@/components/TextField';
-import { ENTRY_GONE, entryRefusedText } from '@/data/entryForm';
+import { endedEntryText, ENTRY_GONE, entryRefusedText } from '@/data/entryForm';
 import { expenseLocked, firstOpenDate } from '@/data/expenseLock';
-import { monthEndedText, restoreRefusedText } from '@/data/monthEnded';
+import { restoreRefusedText } from '@/data/monthEnded';
 import { deleteEntry, restoreEntry, saveEntry } from '@/data/savings';
 import { setPendingUndo } from '@/data/undo';
 import { useGoal } from '@/data/useGoal';
@@ -87,7 +87,7 @@ function EntryForm({
   const { ledger } = useSession();
   // Kyiv dates, like the NBU rates they're priced at; read the clock once, when the form opens.
   const [today] = useState(() => kyivToday(new Date()));
-  // An ended month's entry opens read-only, as an expense does.
+  // An ended month's entry opens read-only, as an expense does, but can be deleted.
   const ended = !!entry && expenseLocked(entry.entryDate, today);
 
   const [date, setDate] = useState(entry?.entryDate ?? today);
@@ -145,7 +145,7 @@ function EntryForm({
 
   // At once, with no question first, as for an expense: Undo covers a slip.
   async function remove({ entryId, entryDate, amountEur }: SavingsEntry) {
-    if (inFlight.current || locked) return;
+    if (inFlight.current || gone) return;
     await run(
       async () => {
         await deleteEntry(ledger.ledgerId, entryId);
@@ -171,7 +171,7 @@ function EntryForm({
       <Text variant="labelRegular" color="muted">
         For {goal.name}
       </Text>
-      {entry && ended ? <Text variant="bodyMedium">{monthEndedText(entry.entryDate.slice(0, 7))}</Text> : null}
+      {entry && ended ? <Text variant="bodyMedium">{endedEntryText(entry.entryDate.slice(0, 7))}</Text> : null}
 
       <View style={styles.group}>
         <AmountFields
@@ -230,9 +230,9 @@ function EntryForm({
 
       <ErrorLine text={error} />
 
-      {gone || ended ? null : (
+      {gone ? null : (
         <>
-          <Button variant="primary" label="Save" busy={busy} onPress={save} />
+          {ended ? null : <Button variant="primary" label="Save" busy={busy} onPress={save} />}
           {entry ? (
             <Button variant="dangerText" label="Delete entry" disabled={busy} onPress={() => remove(entry)} />
           ) : null}

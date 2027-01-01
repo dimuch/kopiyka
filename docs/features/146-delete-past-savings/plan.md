@@ -92,7 +92,7 @@ About 230 changed lines without the brief and plan, a third of them tests.
       one goal's balance;
     - the 404 test (unknown, deleted, deleted goal's, another ledger's entry) stays; drop its comment about the 409. The `POST`
       and `PUT` ended-month tests stay unchanged.
-- [ ] 2. Delete savings entries of ended months (~30 lines)
+- [x] 2. Delete savings entries of ended months (~30 lines)
   - Files: apps/mobile/src/app/savings-entry.tsx, apps/mobile/src/data/entryForm.ts, apps/mobile/test/entryForm.test.ts
   - Change: show `endedEntryText` instead of `monthEndedText`, which would now contradict the button. Save hides when `gone` or
     `ended`, Delete entry only when `gone`. `remove` checks `inFlight` and `gone` instead of `locked`, which includes `ended`; the

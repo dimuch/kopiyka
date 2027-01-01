@@ -74,7 +74,7 @@ function GoalPage({ goalId, month }: { goalId: number; month: string | null }) {
   const link = month ? { goalId, month } : { goalId };
   const { error: deleteError, showError, clearError } = useAnnouncedError();
   const [deleting, setDeleting] = useState(false);
-  // `deleting` disables the button only after a re-render; two presses in one tick would both get here.
+  // `deleting` disables the header only after a re-render; two presses in one tick would both get here.
   const inFlight = useRef(false);
   // Unlike a form, this page can be left during a delete: by the tab bar, a swipe or the browser's Back.
   const focused = useRef(false);
@@ -125,12 +125,14 @@ function GoalPage({ goalId, month }: { goalId: number; month: string | null }) {
                 icon="plus"
                 label={`Add money to ${goal.name}`}
                 tone="accent"
+                disabled={deleting}
                 onPress={() => pushOnce({ pathname: '/savings-entry', params: link })}
               />
               <IconButton
                 icon="edit"
                 label="Edit goal"
                 tone="muted"
+                disabled={deleting}
                 onPress={() => pushOnce({ pathname: '/goal-form', params: link })}
               />
               <IconButton

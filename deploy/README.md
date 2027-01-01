@@ -239,8 +239,8 @@ be run again. Do steps 1–9 first; skip step 10.
    (in that order) and run it again.
 
 3. **November.** Log in at `https://kopiyka.englishplus.com.ua` with your usual authenticator code. Income tab →
-   November → add the household's income. Then Budget tab → November → **Copy October's categories**, and set the
-   planned amounts: from November 2026 they can't add up to more than the month's income (brief 060).
+   November → add the household's income. Then Budget tab → November → **Copy October's categories and amounts**, and
+   change the amounts that differ: from November 2026 raising one can't take the total above the month's income (brief 060).
 
 ## After changing the vhost
 

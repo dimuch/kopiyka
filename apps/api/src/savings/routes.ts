@@ -52,9 +52,13 @@ const GoalEditBody = GoalBody.partial().refine(
   'expected a name, an icon or a starting amount',
 );
 
+// Apps that don't send it (1.43.1 and earlier) have no warning to show first, so they are refused.
+const GoalDeleteQuery = z.object({ withMoney: z.stringbool().default(false) });
+
 /**
  * A ledger's savings goals (brief 139). Any member reads and writes any goal. A balance is worked out when read, never
- * stored. A goal isn't tied to a month, so an ended month locks only the entries dated in it (entryRoutes.ts).
+ * stored. A goal isn't tied to a month, so an ended month locks only the entries dated in it (entryRoutes.ts). Deleting a
+ * goal with its money is the exception: it changes what ended months show as saved (brief 145).
  */
 export async function savingsRoutes(app: FastifyInstance, { db, now }: AppDeps): Promise<void> {
   const guards = { preHandler: [app.requireAuth, app.requireLedger] };
@@ -119,19 +123,42 @@ export async function savingsRoutes(app: FastifyInstance, { db, now }: AppDeps):
     return found ? reply.code(204).send() : reply.code(404).send({ error: 'not_found' });
   });
 
-  // Only at exactly €0. The row, its entries and its expenses stay, for past figures.
+  // At exactly €0 the past figures stay. With money in it, or short of it, the call has to say `withMoney`, and the goal
+  // then leaves every month. The row, its entries and its expenses' links stay either way.
   app.delete('/api/ledgers/:id/savings/goals/:goalId', guards, async (req, reply) => {
     const { goalId } = GoalParams.parse(req.params);
+    const { withMoney } = GoalDeleteQuery.parse(req.query);
     const ledgerId = req.ledger!.ledgerId;
     const refused = await withTransaction(db, async (conn) => {
       await lockLedger(conn, ledgerId);
       const goal = await loadGoal(conn, ledgerId, goalId);
       if (!goal) return 'not_found';
-      if (toCents(goal.balanceEur) !== 0n) return 'goal_not_empty';
-      await conn.query('UPDATE savings_goals SET deleted_at = ? WHERE goal_id = ?', [now(), goalId]);
+      const hasMoney = toCents(goal.balanceEur) !== 0n;
+      if (hasMoney && !withMoney) return 'goal_not_empty';
+      await conn.query('UPDATE savings_goals SET deleted_at = ?, deleted_with_money = ? WHERE goal_id = ?', [
+        now(),
+        hasMoney,
+        goalId,
+      ]);
       return null;
     });
     if (refused) return reply.code(refused === 'not_found' ? 404 : 409).send({ error: refused });
     return reply.code(204).send();
+  });
+
+  // The app's Undo. Everything that was live in the goal counts again, as it is by now.
+  app.post('/api/ledgers/:id/savings/goals/:goalId/restore', guards, async (req, reply) => {
+    const { goalId } = GoalParams.parse(req.params);
+    const ledgerId = req.ledger!.ledgerId;
+    const found = await withTransaction(db, async (conn) => {
+      await lockLedger(conn, ledgerId);
+      const [res] = await conn.query<ResultSetHeader>(
+        `UPDATE savings_goals SET deleted_at = NULL, deleted_with_money = 0
+          WHERE goal_id = ? AND ledger_id = ? AND deleted_at IS NOT NULL`,
+        [goalId, ledgerId],
+      );
+      return res.affectedRows === 1;
+    });
+    return found ? reply.code(204).send() : reply.code(404).send({ error: 'not_found' });
   });
 }

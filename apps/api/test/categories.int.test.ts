@@ -727,6 +727,25 @@ describe.skipIf(!(await testDbReachable()))('categories API (MySQL)', () => {
       expect((await plannedIn('2026-10')).find((c) => c.techName === 'rent')?.plannedEur).toBe('120.00');
     });
 
+    it("leaves another ledger's amounts alone", async () => {
+      const stranger = await makeUser(db, config, 'stranger');
+      await storeMonthList(db, stranger.ledgerId, '2026-11', []);
+      await db.query(
+        `INSERT INTO category_budgets (category_id, budget_month, planned_eur)
+         SELECT category_id, '2026-10-01', 70 FROM categories WHERE ledger_id = ? AND tech_name = 'rent'`,
+        [stranger.ledgerId],
+      );
+
+      expect((await copy('2026-11')).statusCode).toBe(204);
+      const [budgets] = await db.query<RowDataPacket[]>(
+        `SELECT DATE_FORMAT(b.budget_month, '%Y-%m') AS month, b.planned_eur
+           FROM category_budgets b JOIN categories c ON c.category_id = b.category_id
+          WHERE c.ledger_id = ?`,
+        [stranger.ledgerId],
+      );
+      expect(budgets).toEqual([{ month: '2026-10', planned_eur: '70.00' }]);
+    });
+
     // Brief 149: the copy is the one way past the income rule (brief 060), which holds again right after it.
     it.each([
       { income: null, over: '200.01' },

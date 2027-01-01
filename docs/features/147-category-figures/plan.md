@@ -46,7 +46,7 @@ Why: "a new capability, and everything that exists keeps working": the page show
 - [x] 0. Bump version to 1.46.0
   - Files: package.json, apps/mobile/app.json
   - Change: set both to 1.46.0
-- [ ] 1. Move the Expenses card's figures into SpendingFigures
+- [x] 1. Move the Expenses card's figures into SpendingFigures
   - Files: apps/mobile/src/components/SpendingFigures.tsx (new), apps/mobile/src/app/(tabs)/expenses.tsx,
     apps/mobile/demo-modules.txt
   - Change: move the `accessible` View, its `FigureRow` and the `figures` style (with its comment) as they are. Expenses

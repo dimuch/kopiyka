@@ -87,6 +87,7 @@ src/components/Pressable.tsx
 src/components/ProgressBar.tsx
 src/components/ReorderList.tsx
 src/components/ScreenHeader.tsx
+src/components/SpendingFigures.tsx
 src/components/TabBar.tsx
 src/components/Text.tsx
 src/components/TextField.tsx

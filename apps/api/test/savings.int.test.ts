@@ -831,6 +831,7 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
         );
       const before = await figures();
       expect(before[4]).toMatchObject({ balance: { closingEur: '1970.00' } });
+      expect(before[6]).toMatchObject({ balance: { closingEur: '0.00' } });
 
       const added = await add(await storeGoal('Vacation'), { amount: '100' });
       expect(added.statusCode).toBe(201);

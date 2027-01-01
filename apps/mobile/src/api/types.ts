@@ -96,7 +96,7 @@ export interface Expense {
   amountUah: string;
   eurUahRate: string;
   enteredCurrency: 'EUR' | 'UAH';
-  /** The savings goal it was paid from (brief 139f), also when that was deleted since; null for none. */
+  /** The savings goal it was paid from (brief 139f), also when that was deleted at €0 since; null for none. */
   savingsGoalId: number | null;
   createdBy: number;
   createdAt: string;
@@ -153,7 +153,7 @@ export interface PeriodSummary {
   categories: SummaryCategory[];
   /** Every savings goal over the period, its balance at the period's end (brief 139h). An older API sends no goals. */
   goals?: SavingsGoal[];
-  /** Goals deleted since, if they held money at the period's end or moved any in it. */
+  /** Goals deleted at €0 since, if they held money at the period's end or moved any in it. */
   deletedGoals?: SavingsGoal[];
 }
 
@@ -179,7 +179,7 @@ export interface SavingsGoal {
 /** A ledger's savings in one month, oldest goal first. */
 export interface SavingsMonth {
   goals: SavingsGoal[];
-  /** Goals deleted since, in a month they held or moved money in. They have no page: opening one is a 404. */
+  /** Goals deleted at €0 since, in a month they held or moved money in. They have no page: opening one is a 404. */
   deletedGoals: SavingsGoal[];
 }
 

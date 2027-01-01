@@ -12,9 +12,19 @@ export async function editGoal(ledgerId: number, goalId: number, changes: Partia
   await api(`/api/ledgers/${ledgerId}/savings/goals/${goalId}`, { method: 'PUT', body: changes });
 }
 
-/** Deletes a goal that holds no money (else 409 goal_not_empty); there's no Undo. */
-export async function deleteGoal(ledgerId: number, goalId: number): Promise<void> {
-  await api(`/api/ledgers/${ledgerId}/savings/goals/${goalId}`, { method: 'DELETE' });
+/**
+ * Deletes a goal. One whose balance isn't €0 takes `withMoney` (else 409 goal_not_empty): it then leaves every month with
+ * its money.
+ */
+export async function deleteGoal(ledgerId: number, goalId: number, withMoney = false): Promise<void> {
+  await api(`/api/ledgers/${ledgerId}/savings/goals/${goalId}${withMoney ? '?withMoney=true' : ''}`, {
+    method: 'DELETE',
+  });
+}
+
+/** Brings back a deleted goal (Undo) with its money and its expenses' link to it. */
+export async function restoreGoal(ledgerId: number, goalId: number): Promise<void> {
+  await api(`/api/ledgers/${ledgerId}/savings/goals/${goalId}/restore`, { method: 'POST' });
 }
 
 /** The POST/PUT body: only the entered side; the API prices the other at the date's NBU rate. */
@@ -42,7 +52,7 @@ export async function deleteEntry(ledgerId: number, entryId: number): Promise<vo
   await api(`/api/ledgers/${ledgerId}/savings/entries/${entryId}`, { method: 'DELETE' });
 }
 
-/** Brings back a soft-deleted entry (Undo), and its goal if that was deleted since. */
+/** Brings back a soft-deleted entry (Undo), and its goal if that was deleted at €0 since. */
 export async function restoreEntry(ledgerId: number, entryId: number): Promise<void> {
   await api(`/api/ledgers/${ledgerId}/savings/entries/${entryId}/restore`, { method: 'POST' });
 }

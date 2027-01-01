@@ -18,7 +18,7 @@ import { Text } from '@/components/Text';
 import { UndoToast, useToastRoom } from '@/components/UndoToast';
 import { expenseLocked } from '@/data/expenseLock';
 import { balanceText, goalTileKey, movesByDay } from '@/data/savingsFigures';
-import { setPendingUndo, useUndoOffer } from '@/data/undo';
+import { useUndoOffer } from '@/data/undo';
 import { useGoal } from '@/data/useGoal';
 import { eur, kyivToday, shortDate, toCents, uah } from '@/format';
 import { parseIdParam, parseMonthParam } from '@/linkParams';
@@ -67,12 +67,6 @@ function GoalPage({ goalId, month }: { goalId: number; month: string | null }) {
   // The forms get the month too: after a reload there's no page to go back to on web.
   const link = month ? { goalId, month } : { goalId };
 
-  function edit() {
-    // The goal can be deleted there, and this page with it: its Undo then goes on to the Savings tab.
-    if (toast.offer?.status === 'offer' || toast.offer?.status === 'failed') setPendingUndo(toast.offer.undo);
-    pushOnce({ pathname: '/goal-form', params: link });
-  }
-
   return (
     <>
       <ScreenHeader
@@ -86,7 +80,12 @@ function GoalPage({ goalId, month }: { goalId: number; month: string | null }) {
                 tone="accent"
                 onPress={() => pushOnce({ pathname: '/savings-entry', params: link })}
               />
-              <IconButton icon="edit" label="Edit goal" tone="muted" onPress={edit} />
+              <IconButton
+                icon="edit"
+                label="Edit goal"
+                tone="muted"
+                onPress={() => pushOnce({ pathname: '/goal-form', params: link })}
+              />
             </>
           ) : null
         }

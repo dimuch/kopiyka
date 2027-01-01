@@ -12,9 +12,8 @@ import { GoalLoad } from '@/components/GoalLoad';
 import { ModalFormScreen, type Saving } from '@/components/ModalFormScreen';
 import { Text } from '@/components/Text';
 import { deleteGoalWarning, goalRefusedText } from '@/data/goalForm';
-import { NOTHING_TO_UNDO } from '@/data/monthEnded';
-import { deleteGoal, restoreGoal } from '@/data/savings';
-import { setPendingUndo } from '@/data/undo';
+import { offerGoalUndo } from '@/data/goalUndo';
+import { deleteGoal } from '@/data/savings';
 import { useGoal } from '@/data/useGoal';
 import { parseIdParam, parseMonthParam } from '@/linkParams';
 import { savingsTab } from '@/savingsTab';
@@ -59,12 +58,7 @@ function Confirm({ goal, month, busy, setBusy }: { goal: SavingsGoalEntries; mon
     clearError();
     try {
       await deleteGoal(ledger.ledgerId, goal.goalId, true);
-      // The Savings tab takes the offer when it gains focus.
-      setPendingUndo({
-        message: `Deleted “${goal.name}”`,
-        restore: () => restoreGoal(ledger.ledgerId, goal.goalId),
-        refusedText: (err) => (err instanceof ApiError && err.code === 'not_found' ? NOTHING_TO_UNDO : null),
-      });
+      offerGoalUndo(ledger.ledgerId, goal);
       // Past the goal's form and page, which have nothing left to show.
       router.dismissTo(savingsTab(month));
     } catch (err) {

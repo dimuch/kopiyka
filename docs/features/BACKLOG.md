@@ -3,15 +3,10 @@
 A snapshot so work can pick up in any tool (Claude Code or Copilot) without the chat history.
 Update it when a brief ships, is planned or is dropped.
 
-Snapshot: 2027-01-01, `main` at v1.46.0 (`21716bfe`, after PR #253: brief 147 is done). Last deploy:
+Snapshot: 2027-01-01, `main` at v1.47.0 (`8b260949`, after PR #255: brief 148 is done). Last deploy:
 v1.46.0 (`21716bfe`), 2027-01-01.
 
 ## In progress
-
-### 148 · Home: a month switcher and full-width cards
-
-Brief and plan: `docs/features/148-home-month-switcher/`. Home gets previous and next month arrows, its cards take a full row each and
-open their tab on that month, and the Statistics and Settings cards go.
 
 ### 139 · Savings: checks left for the user
 
@@ -19,6 +14,12 @@ All nine parts are merged and live. The deploy ran migrations 022 and 023 (the A
 deleting an ordinary expense once in production, and the iPhone and VoiceOver checks in the test plans of #229, #231, #237 and #239.
 
 ## Recently finished
+
+### 148 · Home: a month switcher and full-width cards (done: #255, v1.47.0)
+
+Brief and outcome: `docs/features/148-home-month-switcher/`. Home has previous and next month arrows, its cards take a full row each and
+open their tab on that month, and the Statistics and Settings cards are gone. Left: the checks in #255's test plan (on iPhone, an arrow
+tapped during a fling on Expenses, and VoiceOver; a month arrow tapped while a row is held).
 
 ### 147 · Category page: Spent, Budgeted and Remaining (done: #253, v1.46.0)
 
@@ -313,6 +314,8 @@ Each row's outcome is in its brief's folder, `docs/features/<brief>-<slug>/outco
 
 ### Small follow-ups (no brief needed until one is picked)
 
+- Back on a category page opened from a link goes to Expenses on the current month; it could pass the page's month (148).
+- At 320pt, a long Savings figure on Home (`€1,234.56 short`) is cut with "…", which can hide "short" (148).
 - At 320pt, three five-digit amounts with cents (`€22,743.98`) run about 10pt past the card's edge on Expenses and on a category's
   page: `FigureRow` doesn't shrink or wrap (147).
 - The `card` style on Expenses (`gap` around a single child) has no effect and could go (147).

@@ -339,7 +339,6 @@ Each row's outcome is in its brief's folder, `docs/features/<brief>-<slug>/outco
   is checked only before the fetch. Both writes now have a locked transaction where a second check fits (139f).
 - Removing or restoring categories in two ledgers at the same moment can deadlock, and one answers 500: on a small table MySQL
   scans all of `expenses` for the `UPDATE`s in `removeFromMonth` and `restoreToMonth`. Read the ids first, then update by id (139f).
-- Conventions §3's list of what an ended month locks could name savings entries, beside income (139b).
 - Fold `incomeCents`, `sumCents` and `plannedCents` in `data/monthSummary.ts` into one helper (059, 061).
 - Connector: support CIMD (`client_id_metadata_document_supported`) with an allowlist of client hosts, once Claude or
   the spec drops DCR (063).

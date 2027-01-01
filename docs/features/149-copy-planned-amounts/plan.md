@@ -80,6 +80,8 @@ or field changes and there is no migration, so rollback stays possible.
     - With no income, one press gives every category its amount, and Remaining is below zero in the danger colour.
     - Adding income and lowering an amount save; a raise shows "Planned would exceed income by …".
     - The demo build does the same in next month, the empty one in its sample data. Then the button once on iPhone.
+  - Checked 2027-01-02 on web, against a throwaway database: all of the above passes, in the app and (the copy) in the
+    demo. January's label takes one line at 402 and two at 375; September's takes two at 375. iPhone is left for the user.
 
 ## AC → evidence
 

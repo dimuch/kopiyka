@@ -50,7 +50,7 @@ only linked to pages that stay in the tab bar.
 - [x] 0. Bump version to 1.47.0
   - Files: package.json, apps/mobile/app.json
   - Change: set both to 1.47.0
-- [ ] 1. Keep the Expenses tab's month in its route
+- [x] 1. Keep the Expenses tab's month in its route
   - Files: apps/mobile/src/app/(tabs)/expenses.tsx, apps/mobile/src/components/TabBar.tsx and
     apps/mobile/src/tabRoutes.ts (comments only)
   - Change: `month = parseMonthParam(params.month) ?? thisMonth`, as in Budget. `changeMonth` keeps its `dragging` guard
@@ -141,5 +141,7 @@ back to the current month.
 - Back on a category page opened from a link goes to `/expenses`; it could now pass the page's month.
 
 ## Deviations
+
+- Slice 1: also reworded the title of the tab params test in `tabs.test.ts`, which named only Budget and Income.
 
 ## Consolidate

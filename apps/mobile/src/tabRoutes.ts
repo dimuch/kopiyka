@@ -7,7 +7,7 @@ export type StackRoutes = readonly {
 
 /**
  * The tab under a page pushed above the tabs, and each tab's current params. A tab tap has to pass those params on:
- * navigating with only a path empties them, so Budget and Income would lose the month the user was on. Route params
+ * navigating with only a path empties them, so the month tabs would lose the month the user was on. Route params
  * come from the URL and `setParams`, so only strings are kept. With no tabs underneath (a page opened from a link),
  * `fallback` is the active tab.
  *

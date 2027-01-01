@@ -1,5 +1,5 @@
-import { router } from 'expo-router';
-import { useMemo, useRef, useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Animated, type ScrollViewInstance, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useThemedStyles } from '@/appearance/AppearanceContext';
@@ -27,20 +27,27 @@ import { useUndoOffer } from '@/data/undo';
 import { useCategoryOrder } from '@/data/useCategoryOrder';
 import { useMonth } from '@/data/useMonth';
 import { dayLabel, eur, kyivMonth, monthName, toCents } from '@/format';
+import { parseMonthParam } from '@/linkParams';
 import { usePushOnce } from '@/pushOnce';
 import { type Palette, space } from '@/theme';
 
 /** How Expenses shows a month (brief 143): its categories, or every expense by day. */
 type ExpensesView = 'categories' | 'list';
 
+/**
+ * A month's spending. The month lives in the route (`/expenses?month=2026-11`), like Budget's, so Home can open it on a
+ * month.
+ */
 export default function Expenses() {
   const styles = useThemedStyles(makeStyles);
   const barRoom = useTabBarRoom();
   const toastRoom = useToastRoom();
   const cardStyle = useCardStyle('padded');
   const { ledger } = useSession();
+  const params = useLocalSearchParams<{ month?: string | string[] }>();
   const [thisMonth] = useState(() => kyivMonth(new Date()));
-  const [month, setMonth] = useState(thisMonth);
+  // A missing or malformed month opens the current one.
+  const month = parseMonthParam(params.month) ?? thisMonth;
   const ended = month < thisMonth;
   // Categories on a fresh start; the choice isn't remembered between them.
   const [view, setView] = useState<ExpensesView>('categories');
@@ -69,14 +76,17 @@ export default function Expenses() {
   const figures = data && total !== null ? spendingFigures(total, data.categories) : null;
   const collapse = useCollapsingSummary();
 
+  // The arrows work from far down the page, and during a fling iOS can keep that position when the new month is shorter.
+  // Home's card can change the month too, so this follows the month, not the arrows.
+  useLayoutEffect(() => {
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+  }, [month]);
+
   // Neither changes anything while a row is held: its list would unmount without ending the drag, and the page would
   // stay unscrollable.
   function changeMonth(next: string) {
     if (dragging) return;
-    // The arrows work from far down the page, and during a fling iOS can keep that position when the new month is
-    // shorter.
-    scrollRef.current?.scrollTo({ y: 0, animated: false });
-    setMonth(next);
+    router.setParams({ month: next });
   }
 
   function changeView(next: ExpensesView) {

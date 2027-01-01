@@ -1,5 +1,5 @@
-import { router, useLocalSearchParams } from 'expo-router';
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { Animated, type ScrollViewInstance, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useThemedStyles } from '@/appearance/AppearanceContext';
@@ -77,10 +77,16 @@ export default function Expenses() {
   const collapse = useCollapsingSummary();
 
   // The arrows work from far down the page, and during a fling iOS can keep that position when the new month is shorter.
-  // Home's card can change the month too, so this follows the month, not the arrows.
-  useLayoutEffect(() => {
-    scrollRef.current?.scrollTo({ y: 0, animated: false });
-  }, [month]);
+  // Home's card can change the month too, while this tab is hidden, where scrolling does nothing on web: so this waits
+  // for focus. Coming back to the same month keeps its place.
+  const scrolledMonth = useRef(month);
+  useFocusEffect(
+    useCallback(() => {
+      if (scrolledMonth.current === month) return;
+      scrolledMonth.current = month;
+      scrollRef.current?.scrollTo({ y: 0, animated: false });
+    }, [month]),
+  );
 
   // Neither changes anything while a row is held: its list would unmount without ending the drag, and the page would
   // stay unscrollable.

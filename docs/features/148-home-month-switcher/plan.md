@@ -80,7 +80,7 @@ only linked to pages that stay in the tab bar.
     the Savings tab. The JSDoc says "by the month's end", not "now".
   - Tests: `savingsCard` gains "only a goal deleted since that still held money": `month([], [goal('300.00', '0.00')])` →
     `€300` (fails before the change); "only a goal deleted this month" stays "Not set"
-- [ ] 5. Switch months on Home and open its cards on that month
+- [x] 5. Switch months on Home and open its cards on that month
   - Files: apps/mobile/src/app/(tabs)/index.tsx, apps/mobile/src/demo-app/(tabs)/index.tsx,
     apps/mobile/src/components/HomeCards.tsx, apps/mobile/src/app/(tabs)/statistics.tsx (comment only)
   - Change: both Homes get `[month, setMonth]`, and
@@ -143,5 +143,8 @@ back to the current month.
 ## Deviations
 
 - Slice 1: also reworded the title of the tab params test in `tabs.test.ts`, which named only Budget and Income.
+- Slice 5: Expenses' scroll reset waits for focus (`useFocusEffect`) instead of a layout effect, and only runs when the
+  month changed. The listed risk came true on web: opened from Home on another month, the page stayed scrolled to 558,
+  because the reset ran while the tab was still hidden.
 
 ## Consolidate

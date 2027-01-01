@@ -69,9 +69,7 @@ function savedText(savings: SavingsMonth): string {
   return savings.goals.length === 0 && savedCents === 0 ? 'Not set' : balanceText(savedCents);
 }
 
-/**
- * Home's Savings card: the total saved by the month's end. Not one of `moneyCards`, which the demo shows too.
- */
+/** Home's Savings card: the total saved by the month's end. Not one of `moneyCards`, which the demo shows too. */
 export function savingsCard({ value, error }: { value: SavingsMonth | null; error: boolean }): HomeCard {
   return {
     title: 'Savings',

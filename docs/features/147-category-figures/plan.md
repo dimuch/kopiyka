@@ -111,7 +111,30 @@ Manual checks run on the web at 390pt with the local API, unless the row says ot
 ## Follow-ups
 
 - The `card` style on Expenses (`gap` around a single child) has no effect and could go.
+- At 320pt, three five-digit amounts with cents (`€22,743.98`, `€11,350.25`, `−€11,393.73`) run about 10pt past the
+  card's edge, here and on Expenses alike. Four-digit amounts with cents fit. It's `FigureRow`'s own limit, older than
+  this brief.
 
 ## Deviations
 
 ## Consolidate
+
+CONSOLIDATE: reused 0 · extracted 0 · left 2
+
+- LEAVE: the row style in `SpendingFigures` and on Budget. Two copies, as before this branch, and Budget's row is its own
+  accessible card that starts with Income.
+- LEAVE: `sumCents` and `incomeCents`, which now have the same body. One line each, named for different things.
+
+## Checks done
+
+On the web with a local API and its own test database, unless noted:
+
+- At 390pt: on plan (€650 of €650), €0 plan, nothing spent, and an ended month with a different plan (€620 of €600 in
+  December) all show the right figures and `aria-label`. Light and dark looked at.
+- Add, edit to over plan, delete and Undo: Spent and Remaining followed each time.
+- At 320pt: `€4,744.04`, `€2,350.25`, `−€2,393.79` fit with no wrap or overlap.
+- Scrolling a long category fades the card and shows the name and spent amount in the top bar.
+- Expenses: the card's HTML in the demo is identical before and after slice 1 (dark); its loading and error labels are
+  unchanged.
+- The demo's Rent page shows the card. `check-builds` passes.
+- Not done: iPhone and VoiceOver.

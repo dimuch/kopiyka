@@ -126,6 +126,7 @@ src/data/useMonth.ts
 src/data/useMonthBalance.ts
 src/data/useMonthCategories.ts
 src/data/useRate.ts
+src/data/useRouteMonth.ts
 src/data/useSavings.ts
 src/data/useSummary.ts
 src/demo-app

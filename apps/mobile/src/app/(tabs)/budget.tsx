@@ -1,4 +1,4 @@
-import { type Href, router, useLocalSearchParams } from 'expo-router';
+import { type Href } from 'expo-router';
 import { useRef, useState } from 'react';
 import { ScrollView, type ScrollViewInstance, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -31,8 +31,8 @@ import { useIncome } from '@/data/useIncome';
 import { useMonth } from '@/data/useMonth';
 import { useMonthBalance } from '@/data/useMonthBalance';
 import { useMonthCategories } from '@/data/useMonthCategories';
-import { eur, kyivMonth, monthName, shiftMonth, toCents } from '@/format';
-import { parseMonthParam } from '@/linkParams';
+import { useRouteMonth } from '@/data/useRouteMonth';
+import { eur, monthName, shiftMonth, toCents } from '@/format';
 import { usePushOnce } from '@/pushOnce';
 import { type Palette, size, space } from '@/theme';
 
@@ -45,10 +45,7 @@ export default function Budget() {
   const styles = useThemedStyles(makeStyles);
   const pushOnce = usePushOnce();
   const { ledger } = useSession();
-  const params = useLocalSearchParams<{ month?: string | string[] }>();
-  const [thisMonth] = useState(() => kyivMonth(new Date()));
-  // A missing or malformed month opens the current one.
-  const month = parseMonthParam(params.month) ?? thisMonth;
+  const { month, thisMonth, setMonth } = useRouteMonth();
   const { data, error, reload } = useMonth(ledger.ledgerId, month);
   // How the month started and ended (briefs 090, 102): every month from the ledger's first up to now has a line.
   const monthBalance = useMonthBalance(ledger.ledgerId, month);
@@ -85,13 +82,7 @@ export default function Budget() {
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
       <ScreenHeader
-        title={
-          <MonthSwitcher
-            title={tabTitle('budget')}
-            month={month}
-            onChange={(nextMonth) => router.setParams({ month: nextMonth })}
-          />
-        }
+        title={<MonthSwitcher title={tabTitle('budget')} month={month} onChange={setMonth} />}
         trailing={
           // Like the Expenses tab's "+"; an ended month can't change, and nothing shows before the month loads.
           data && !ended ? (

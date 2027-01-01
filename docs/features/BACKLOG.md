@@ -3,7 +3,7 @@
 A snapshot so work can pick up in any tool (Claude Code or Copilot) without the chat history.
 Update it when a brief ships, is planned or is dropped.
 
-Snapshot: 2026-12-29, `main` at v1.43.1 (`135d9394`, after PR #247: brief 144 is done). Last deploy:
+Snapshot: 2027-01-01, `main` at v1.44.0 (`0ce26719`, after PR #249: brief 145 is done). Last recorded deploy:
 v1.43.1 (`135d9394`), 2026-12-29.
 
 ## In progress
@@ -14,6 +14,12 @@ All nine parts are merged and live. The deploy ran migrations 022 and 023 (the A
 deleting an ordinary expense once in production, and the iPhone and VoiceOver checks in the test plans of #229, #231, #237 and #239.
 
 ## Recently finished
+
+### 145 · Delete a savings goal that still has money (done: #249, v1.44.0)
+
+Brief and outcome: `docs/features/145-delete-savings-goal/`. A goal with money, also from ended months, can be deleted after a warning:
+it leaves every month, with Undo, and its expenses stay. Migration 024 adds `savings_goals.deleted_with_money`. Left: the iPhone check in
+#249's test plan (the two modals close together, Undo).
 
 ### 144 · Expenses list by day (done: #247, v1.43.1)
 

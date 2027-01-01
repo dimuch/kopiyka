@@ -59,7 +59,7 @@ describe('readTabs', () => {
     expect(readTabs(withTabs(undefined, [{ name: 'expenses' }]), 'index').active).toBe('expenses');
   });
 
-  it("carries each tab's string params, so Budget and Income keep their month", () => {
+  it("carries each tab's string params, so the month tabs keep their month", () => {
     const routes = withTabs(3, [
       { name: 'index' },
       { name: 'budget', params: { month: '2026-12' } },

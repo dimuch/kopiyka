@@ -154,7 +154,7 @@ function useTooltip() {
 
 /**
  * The tab bar for pages pushed above the tabs (brief 062). A tap leaves the page for that tab, passing the tab's
- * current params so Budget and Income keep their month. `fallback` is the tab shown active when the page was opened
+ * current params so the month tabs keep their month. `fallback` is the tab shown active when the page was opened
  * from a link, with no tabs underneath.
  */
 export function PageTabBar({ fallback }: { fallback: TabName }) {

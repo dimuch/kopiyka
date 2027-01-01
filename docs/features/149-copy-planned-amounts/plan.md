@@ -36,7 +36,7 @@ or field changes and there is no migration, so rollback stays possible.
 - [x] 0. Bump version to 1.48.0
   - Files: package.json, apps/mobile/app.json
   - Change: set both to 1.48.0
-- [ ] 1. Copy last month's planned amounts with its categories (~65 lines)
+- [x] 1. Copy last month's planned amounts with its categories (~65 lines)
   - Files: apps/api/src/categories/monthLists.ts, apps/api/test/categories.int.test.ts
   - Change: after the `category_months` insert, in the same transaction, with params `[first, first, ledgerId, previous]`:
 

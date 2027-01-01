@@ -63,13 +63,21 @@ export function movesByDay({ expenses, entries }: Pick<SavingsGoalEntries, 'expe
   return [...days.values()].sort((left, right) => right.date.localeCompare(left.date));
 }
 
-/** Home's Savings card: the total saved now. Not one of `moneyCards`, which the demo shows too. */
+/** What was saved by the month's end, or 'Not set' when no goal is left and none deleted since held money then. */
+function savedText(savings: SavingsMonth): string {
+  const { savedCents } = savingsTotals(savings);
+  return savings.goals.length === 0 && savedCents === 0 ? 'Not set' : balanceText(savedCents);
+}
+
+/**
+ * Home's Savings card: the total saved by the month's end. Not one of `moneyCards`, which the demo shows too.
+ */
 export function savingsCard({ value, error }: { value: SavingsMonth | null; error: boolean }): HomeCard {
   return {
     title: 'Savings',
     href: '/savings',
     icon: 'savings',
-    figure: !value ? null : value.goals.length === 0 ? 'Not set' : balanceText(savingsTotals(value).savedCents),
+    figure: value && savedText(value),
     failed: error,
   };
 }

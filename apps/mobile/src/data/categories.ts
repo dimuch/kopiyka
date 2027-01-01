@@ -11,7 +11,7 @@ export async function restoreToMonth(ledgerId: number, categoryId: number, month
   await api(`/api/ledgers/${ledgerId}/categories/${categoryId}/months/${month}/restore`, { method: 'POST' });
 }
 
-/** Sets up a 'YYYY-MM' month with no budget with the previous month's categories (brief 033). */
+/** Sets up a 'YYYY-MM' month with no budget with the previous month's categories and amounts (briefs 033, 149). */
 export async function copyPreviousMonth(ledgerId: number, month: string): Promise<void> {
   await api(`/api/ledgers/${ledgerId}/months/${month}/copy`, { method: 'POST' });
 }

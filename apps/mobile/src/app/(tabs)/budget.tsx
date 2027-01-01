@@ -133,7 +133,11 @@ export default function Budget() {
                     text={`No budget for ${monthName(month)} yet`}
                     action={
                       canCopy
-                        ? { label: `Copy ${monthName(previousMonth)}’s categories`, onPress: startCopy, busy }
+                        ? {
+                            label: `Copy ${monthName(previousMonth)}’s categories and amounts`,
+                            onPress: startCopy,
+                            busy,
+                          }
                         : undefined
                     }
                     note={note}

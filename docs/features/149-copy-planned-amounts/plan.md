@@ -33,7 +33,7 @@ or field changes and there is no migration, so rollback stays possible.
 
 ## Slices
 
-- [ ] 0. Bump version to 1.48.0
+- [x] 0. Bump version to 1.48.0
   - Files: package.json, apps/mobile/app.json
   - Change: set both to 1.48.0
 - [ ] 1. Copy last month's planned amounts with its categories (~65 lines)

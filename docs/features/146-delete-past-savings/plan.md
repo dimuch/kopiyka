@@ -71,7 +71,7 @@ API only stops refusing something, and installed apps hide that button.
 
 About 230 changed lines without the brief and plan, a third of them tests.
 
-- [ ] 0. Bump version to 1.45.0
+- [x] 0. Bump version to 1.45.0
   - Files: package.json, apps/mobile/app.json
   - Change: set both to 1.45.0
 - [ ] 1. Delete and restore savings entries of ended months in the API (~90 lines)

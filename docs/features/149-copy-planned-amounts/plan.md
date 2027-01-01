@@ -72,7 +72,7 @@ or field changes and there is no migration, so rollback stays possible.
   - Tests: rewrite "copies last month’s names at €0" with `'1/2026-10'` set to 12000 (November's own is 10000): rent is
     `120.00`, old `0.00`. New: copying into 2026-12, which has no income, gives rent `100.00` and food `50.00`, and
     raising rent to 101 is refused with `overEur` `151.00`.
-- [ ] 3. Say that the Budget tab's copy brings the amounts (2 lines)
+- [x] 3. Say that the Budget tab's copy brings the amounts (2 lines)
   - Files: apps/mobile/src/app/(tabs)/budget.tsx, apps/mobile/src/data/categories.ts
   - Change: the button's label, as in Contracts; the JSDoc of the app's `copyPreviousMonth` mentions the amounts
   - Verify: web at 402 and 375 wide, in an empty month after one with amounts:
@@ -140,3 +140,7 @@ or field changes and there is no migration, so rollback stays possible.
 ## Deviations
 
 ## Consolidate
+
+- LEAVE: the copy's `INSERT … SELECT` into `category_budgets`. Its nearest twin, `storePlanned`, writes one category's
+  amount; calling it per category would turn one statement into a loop.
+- No other new function, hook, component, route or query.

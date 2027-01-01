@@ -43,7 +43,7 @@ Why: "a new capability, and everything that exists keeps working": the page show
 
 ## Slices
 
-- [ ] 0. Bump version to 1.46.0
+- [x] 0. Bump version to 1.46.0
   - Files: package.json, apps/mobile/app.json
   - Change: set both to 1.46.0
 - [ ] 1. Move the Expenses card's figures into SpendingFigures

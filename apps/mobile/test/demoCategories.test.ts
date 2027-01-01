@@ -394,8 +394,10 @@ describe('demo categories, removing and restoring', () => {
 });
 
 describe('demo categories, copying a month', () => {
-  it('copies last month’s names at €0', async () => {
+  it('copies last month’s names and planned amounts', async () => {
     const data = fixtureData();
+    // Not November's own 100.00, which goes with its removed row.
+    data.planned.set('1/2026-10', 12000);
     data.monthRows[2]!.displayName = 'flat';
     const api = createStore(data, () => NOW);
     await removeCategory(api, 1, '2026-11');
@@ -404,9 +406,22 @@ describe('demo categories, copying a month', () => {
     await expect(api('/api/ledgers/1/months/2026-11/copy', { method: 'POST' })).resolves.toBeUndefined();
 
     expect(await november(api)).toEqual([
-      expect.objectContaining({ categoryId: 1, displayName: 'flat', plannedEur: '0.00' }),
+      expect.objectContaining({ categoryId: 1, displayName: 'flat', plannedEur: '120.00' }),
       expect.objectContaining({ categoryId: 3, displayName: 'old', plannedEur: '0.00' }),
     ]);
+  });
+
+  it('copies amounts above the month’s income, and still refuses a raise after', async () => {
+    const api = fixtureStore();
+    await api('/api/ledgers/1/months/2026-12/copy', { method: 'POST' });
+
+    const { categories } = await api<MonthList>('/api/ledgers/1/categories?month=2026-12');
+    expect(categories.map((category) => [category.displayName, category.plannedEur])).toEqual([
+      ['rent', '100.00'],
+      ['food', '50.00'],
+    ]);
+    const raise = api('/api/ledgers/1/categories/1/months/2026-12', { method: 'PATCH', body: { amount: '101' } });
+    expect(await refusal(raise)).toEqual([409, 'over_income', { error: 'over_income', overEur: '151.00' }]);
   });
 
   it('copy clears removed rows, so their Undo is 404', async () => {

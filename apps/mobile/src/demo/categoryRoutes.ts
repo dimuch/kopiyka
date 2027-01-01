@@ -335,11 +335,13 @@ export const categoryRoutes: Route[] = [
       for (const key of [...data.planned.keys()]) {
         if (key.endsWith(`/${month}`)) data.planned.delete(key);
       }
-      // Names come along; every amount starts at €0.
+      // Names and planned amounts come along, even above the month's income (brief 149).
       for (const row of data.monthRows.filter(
         (candidate) => candidate.month === previous && candidate.removal === null,
       )) {
         data.monthRows.push({ ...row, month });
+        const plannedCents = data.planned.get(plannedKey(row.categoryId, previous));
+        if (plannedCents !== undefined) data.planned.set(plannedKey(row.categoryId, month), plannedCents);
       }
     },
   },

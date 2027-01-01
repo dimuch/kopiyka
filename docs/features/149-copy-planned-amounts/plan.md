@@ -65,7 +65,7 @@ or field changes and there is no migration, so rollback stays possible.
       income 50 is 201, and raising groceries to 80.01 is still 409. Adding income 200 is 201, then groceries 90 is 204. Income is
       added with `app.inject` on `POST /months/:month/income`, as `storeIncome` writes raw SQL and returns no status.
 
-- [ ] 2. Copy planned amounts in the demo too (~35 lines)
+- [x] 2. Copy planned amounts in the demo too (~35 lines)
   - Files: apps/mobile/src/demo/categoryRoutes.ts, apps/mobile/test/demoCategories.test.ts
   - Change: in the copy route's loop, when last month has an amount under `plannedKey`, set it for the new month.
     Replace the "every amount starts at €0" comment.

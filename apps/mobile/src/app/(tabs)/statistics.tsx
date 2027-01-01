@@ -53,8 +53,8 @@ const CHARTED: { value: Charted; label: string }[] = [
 ];
 
 /**
- * The open ledger's totals for a chosen period of whole months, all members together (brief 089). Home stays on the
- * current month; this is where earlier months and longer periods are read.
+ * The open ledger's totals for a chosen period of whole months, all members together (brief 089). Home and the
+ * month tabs show one month; this is where longer periods are read.
  */
 export default function Statistics() {
   const styles = useThemedStyles(makeStyles);

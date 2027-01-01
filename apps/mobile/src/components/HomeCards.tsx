@@ -1,4 +1,4 @@
-import { type Href, router } from 'expo-router';
+import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { useColors, useThemedStyles } from '@/appearance/AppearanceContext';
 import { useCardStyle } from '@/components/Card';
@@ -9,17 +9,18 @@ import { type Palette, space } from '@/theme';
 
 export interface HomeCard {
   title: string;
-  href: Href;
+  /** The card's tab, as a path. */
+  href: string;
   icon: IconName;
   figure: string | null;
   failed: boolean;
 }
 
 /**
- * Home's cards, one per row, each opening its page; a null figure shows "—", read as loading or, if `failed`, not
- * available.
+ * Home's cards, one per row, each opening its tab on `month`; a null figure shows "—", read as loading or, if
+ * `failed`, not available.
  */
-export function HomeCards({ cards }: { cards: readonly HomeCard[] }) {
+export function HomeCards({ cards, month }: { cards: readonly HomeCard[]; month: string }) {
   const colors = useColors();
   const styles = useThemedStyles(makeStyles);
   const cardStyle = useCardStyle('padded');
@@ -30,7 +31,7 @@ export function HomeCards({ cards }: { cards: readonly HomeCard[] }) {
           key={card.title}
           accessibilityRole="button"
           accessibilityLabel={`${card.title}, ${card.figure ?? (card.failed ? 'not available' : 'loading')}`}
-          onPress={() => router.navigate(card.href)}
+          onPress={() => router.navigate({ pathname: card.href, params: { month } })}
           style={[cardStyle, styles.card]}
         >
           <Icon name={card.icon} color={colors.accent} size={24} />

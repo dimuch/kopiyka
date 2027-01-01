@@ -3,8 +3,8 @@
 A snapshot so work can pick up in any tool (Claude Code or Copilot) without the chat history.
 Update it when a brief ships, is planned or is dropped.
 
-Snapshot: 2027-01-01, `main` at v1.45.0 (`6a1ef6bd`, after PR #251: brief 146 is done). Last deploy:
-v1.44.0 (`8b22311e`), 2027-01-01.
+Snapshot: 2027-01-01, `main` at v1.46.0 (`21716bfe`, after PR #253: brief 147 is done). Last deploy:
+v1.46.0 (`21716bfe`), 2027-01-01.
 
 ## In progress
 
@@ -14,6 +14,11 @@ All nine parts are merged and live. The deploy ran migrations 022 and 023 (the A
 deleting an ordinary expense once in production, and the iPhone and VoiceOver checks in the test plans of #229, #231, #237 and #239.
 
 ## Recently finished
+
+### 147 · Category page: Spent, Budgeted and Remaining (done: #253, v1.46.0)
+
+Brief and outcome: `docs/features/147-category-figures/`. A category's page has the same card as Expenses, for that category and month,
+without the ₴ total. Left: the iPhone checks in #253's test plan (the card, its fade on scroll, VoiceOver).
 
 ### 146 · Delete savings from past months, and a bin on the goal's page (done: #251, v1.45.0)
 
@@ -303,6 +308,9 @@ Each row's outcome is in its brief's folder, `docs/features/<brief>-<slug>/outco
 
 ### Small follow-ups (no brief needed until one is picked)
 
+- At 320pt, three five-digit amounts with cents (`€22,743.98`) run about 10pt past the card's edge on Expenses and on a category's
+  page: `FigureRow` doesn't shrink or wrap (147).
+- The `card` style on Expenses (`gap` around a single child) has no effect and could go (147).
 - `PillRadios` can't be pressed with Space in a browser: react-native-web gives that key only to buttons (143).
 - "September" may be too wide for the month tabs' header at 320pt: the switcher needs about 209pt and has 176pt. Measured from the
   font, not seen on a screen (143).

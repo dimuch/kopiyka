@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { entryRefusedText } from '@/data/entryForm';
+import { endedEntryText, entryRefusedText } from '@/data/entryForm';
+
+describe('endedEntryText', () => {
+  it.each([
+    ['2026-12', 'December has ended, so this entry can only be deleted.'],
+    ['2027-01', 'January has ended, so this entry can only be deleted.'],
+  ])('%s', (month, text) => {
+    expect(endedEntryText(month)).toBe(text);
+  });
+});
 
 describe('entryRefusedText', () => {
   it.each([

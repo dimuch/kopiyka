@@ -215,3 +215,8 @@ About 500 changed lines, half of them tests: over the 400 limit, see the first o
 - Slice 1: `savings.migration.int.test.ts` lists the goals table's columns exactly, so it gains the new one.
 
 ## Consolidate
+
+- `delete-goal.tsx` — LEAVE. Its twin `delete-category.tsx` shares the in-flight guard, but the warning, the API call, the
+  refusals, the Undo text and the way back all differ; the frame, loading and error line are already shared components.
+- `deleteGoalWarning` — LEAVE. `removeWarning` is about a month and a count of expenses; no sentence but the last is shared.
+- `GOAL_IS_GONE` and the goal's restore route — no twin: an entry's restore also checks its month and returns the entry.

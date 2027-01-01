@@ -47,7 +47,7 @@ only linked to pages that stay in the tab bar.
 
 ## Slices
 
-- [ ] 0. Bump version to 1.47.0
+- [x] 0. Bump version to 1.47.0
   - Files: package.json, apps/mobile/app.json
   - Change: set both to 1.47.0
 - [ ] 1. Keep the Expenses tab's month in its route

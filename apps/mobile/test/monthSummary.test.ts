@@ -178,6 +178,18 @@ describe('spendingFigures', () => {
       },
     },
     {
+      name: 'nothing spent',
+      spent: 0,
+      categories: [category('650.00')],
+      expected: {
+        spent: '€0',
+        budgeted: '€650',
+        remaining: '€650',
+        over: false,
+        label: 'Spent €0, budgeted €650, remaining €650',
+      },
+    },
+    {
       name: 'over plan',
       spent: 100900,
       categories: [category('1000.00')],

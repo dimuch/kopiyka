@@ -54,7 +54,7 @@ Why: "a new capability, and everything that exists keeps working": the page show
     module with `yarn mobile export:web && yarn mobile check-builds --accept`; the list gains that one line.
   - Tests: existing tests pass unmodified | Verify: on the web at 390pt, the Expenses card has the same element tree,
     `aria-label` and look as before, loaded and loading, in light and dark
-- [ ] 2. Show Spent, Budgeted and Remaining on a category's page
+- [x] 2. Show Spent, Budgeted and Remaining on a category's page
   - Files: apps/mobile/src/app/category/[categoryId].tsx, apps/mobile/src/data/monthSummary.ts (comment only),
     apps/mobile/test/monthSummary.test.ts
   - Change: the card's three `Text`s become `<SpendingFigures figures={spendingFigures(totalEur, [category])} />`. Delete

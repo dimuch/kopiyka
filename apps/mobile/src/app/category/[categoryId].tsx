@@ -14,10 +14,11 @@ import { IconButton } from '@/components/IconButton';
 import { LoadError } from '@/components/LoadError';
 import { Pressable } from '@/components/Pressable';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { SpendingFigures } from '@/components/SpendingFigures';
 import { PageTabBar, useTabBarRoom } from '@/components/TabBar';
 import { Text } from '@/components/Text';
 import { UndoToast, useToastRoom } from '@/components/UndoToast';
-import { expenseCount, groupByDay, sumCents } from '@/data/monthSummary';
+import { expenseCount, groupByDay, spendingFigures, sumCents } from '@/data/monthSummary';
 import { useUndoOffer } from '@/data/undo';
 import { useCategoryTotals } from '@/data/useCategoryTotals';
 import { useMonth } from '@/data/useMonth';
@@ -71,7 +72,6 @@ function CategoryBreakdown({ categoryId, month, ended }: { categoryId: number; m
   const category = data?.categories.find((candidate) => candidate.categoryId === categoryId);
   const days = useMemo(() => groupByDay(data?.expenses ?? []), [data]);
   const totalEur = data ? sumCents(data.expenses, 'amountEur') : 0;
-  const totalUah = data ? sumCents(data.expenses, 'amountUah') : 0;
   const count = data?.expenses.length ?? 0;
   const collapse = useCollapsingSummary();
   // Not on a category the month lacks: Add would preselect it. Nor in an ended month, which is read-only (brief 028).
@@ -135,14 +135,8 @@ function CategoryBreakdown({ categoryId, month, ended }: { categoryId: number; m
             </View>
           </View>
 
-          <Animated.View onLayout={collapse.onCardLayout} style={[cardStyle, styles.card, collapse.cardStyle]}>
-            <Text variant="labelRegular" color="muted">
-              Spent
-            </Text>
-            <Text variant="amountLg">{eur(totalEur)}</Text>
-            <Text variant="labelRegular" color="muted" tabular>
-              ≈ {uah(totalUah)} at entry-day rates
-            </Text>
+          <Animated.View onLayout={collapse.onCardLayout} style={[cardStyle, collapse.cardStyle]}>
+            <SpendingFigures figures={spendingFigures(totalEur, [category])} />
           </Animated.View>
 
           <View style={styles.days}>
@@ -267,7 +261,6 @@ const makeStyles = (colors: Palette) =>
     },
     menuItem: { minHeight: size.iconButton, justifyContent: 'center', paddingHorizontal: space.lg },
     titleRow: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
-    card: { gap: space.xxs },
     dayHead: {
       flexDirection: 'row',
       justifyContent: 'space-between',

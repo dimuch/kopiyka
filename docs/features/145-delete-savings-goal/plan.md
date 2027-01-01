@@ -156,6 +156,7 @@ About 500 changed lines, half of them tests: over the 400 limit, see the first o
     4. Undo → goal, balance and the expense's goal are back; let the bar time out after another delete: it stays gone;
     5. a goal at €0 → goes at once, no warning, no Undo bar; a goal below €0 → "It’s €20 short.";
     6. offline → an error in words, and a second press works once online; on iPhone, the two modals close together.
+    - Done on web at 390px on 2027-01-01: 1–6, with the link's return after Undo (4) checked by the API tests. Not done: iPhone.
 - [x] 6. Name savings in the ended-month rule (~12 lines)
   - Files: .claude/skills/kopiyka-conventions/SKILL.md, .github/skills/kopiyka-conventions/SKILL.md (by `yarn skills:build`),
     docs/features/BACKLOG.md

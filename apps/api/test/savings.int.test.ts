@@ -665,7 +665,7 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
       expect((await list('?month=2026-11')).json()).toEqual({ goals: [], deletedGoals: [] });
     });
 
-    it('takes only true or false', async () => {
+    it('refuses a withMoney that isn’t a yes or no, and false is as without it', async () => {
       const goalId = await storeGoal('Vacation', { starting: '5.00' });
       expect((await removeWithMoney(goalId, auth, 'maybe')).statusCode).toBe(400);
       const refused = await removeWithMoney(goalId, auth, 'false');

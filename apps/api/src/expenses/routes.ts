@@ -155,7 +155,7 @@ export async function expenseRoutes(app: FastifyInstance, deps: AppDeps): Promis
     return rows[0] ? toDto(rows[0]) : null;
   }
 
-  /** Whether an expense may name the goal: none, the one it names `already` even if deleted since, or a live one. */
+  /** Whether an expense may name the goal: none, the one it names `already` even if deleted at €0 since, or a live one. */
   const canPayFrom = async (
     conn: Db | PoolConnection,
     ledgerId: number,

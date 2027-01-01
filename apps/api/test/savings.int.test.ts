@@ -164,6 +164,14 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
   /** The owner's goals as November lists them. */
   const listed = async () => (await list('?month=2026-11')).json().goals;
 
+  /** What September to December list, and the goal's own page. */
+  const everywhere = async (goalId: number) => {
+    const months = ['2026-09', '2026-10', '2026-11', '2026-12'];
+    const lists = await Promise.all(months.map(async (month) => (await list(`?month=${month}`)).json()));
+    const page = await read(goalId);
+    return { lists, page: [page.statusCode, page.json()] };
+  };
+
   /** Every goal's balance over all time, deleted or not, worked out from the rows without the API's own queries. */
   async function storedGoals(): Promise<Array<{ goalId: number; cents: number; deleted: boolean }>> {
     const cents = (table: string, goal: string) =>
@@ -576,13 +584,6 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
   });
 
   describe('deleting a goal with its money, and restoring it', () => {
-    /** What September to December list, and the goal's own page. */
-    const everywhere = async (goalId: number) => {
-      const months = ['2026-09', '2026-10', '2026-11', '2026-12'];
-      const lists = await Promise.all(months.map(async (month) => (await list(`?month=${month}`)).json()));
-      const page = await read(goalId);
-      return { lists, page: [page.statusCode, page.json()] };
-    };
     const NOWHERE = {
       lists: Array.from({ length: 4 }, () => ({ goals: [], deletedGoals: [] })),
       page: [404, { error: 'not_found' }],
@@ -798,6 +799,7 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
     });
 
     it('changes no figure of income, budgets, expenses, the summary or the month balances', async () => {
+      await storeMonthList(db, owner.ledgerId, '2026-10', []);
       await storeMonthList(db, owner.ledgerId, '2026-11', []);
       await db.query(
         'INSERT INTO income_items (ledger_id, income_month, title, amount_eur, created_by) VALUES (?, ?, ?, ?, ?)',
@@ -818,6 +820,8 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
             'expenses?month=2026-11',
             'summary?from=2026-11&to=2026-11',
             'months/2026-11/balance',
+            'summary?from=2026-10&to=2026-11',
+            'months/2026-10/balance',
           ].map(async (path) => {
             const url = `/api/ledgers/${owner.ledgerId}/${path}`;
             const res = await app.inject({ method: 'GET', url, headers: auth });
@@ -842,6 +846,13 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
       expect(await figures()).toEqual(before);
       expect((await restoreGoal(vacation.goalId)).statusCode).toBe(204);
       expect(await figures()).toEqual(before);
+      // An ended month's entry: October's figures stay too.
+      const october = await storeEntry(vacation.goalId, '2026-10-01', '500.00');
+      expect((await removeEntry(october)).statusCode).toBe(204);
+      expect(await figures()).toEqual(before);
+      expect((await restoreEntry(october)).statusCode).toBe(200);
+      expect(await figures()).toEqual(before);
+      expect((await removeEntry(october)).statusCode).toBe(204);
 
       // Paying the expense from the goal changes only the goal it names.
       const goalId = (await listed())[0].goalId;
@@ -1002,7 +1013,6 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
     });
 
     it("answers 404 for an unknown, a deleted, a deleted goal's and another ledger's entry", async () => {
-      // All but the unknown one are in an ended month, so a 409 here would tell an outsider the entry exists.
       const deleted = await storeEntry(await storeGoal('Vacation'), '2026-10-01', '5.00', true);
       const orphan = await storeEntry(await storeGoal('Old', { deleted: true }), '2026-10-01', '0.00');
       const theirs = await storeEntry(await storeGoal('Theirs', { user: stranger }), '2026-10-01', '5.00');
@@ -1015,12 +1025,30 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
       expect((await removeEntry('abc')).statusCode).toBe(400);
     });
 
-    it('refuses an entry in an ended month', async () => {
-      const entryId = await storeEntry(await storeGoal('Vacation'), '2026-10-31', '5.00');
-      const before = await storedEntries();
-      const res = await removeEntry(entryId);
-      expect([res.statusCode, res.json()]).toEqual([409, { error: 'month_ended' }]);
-      expect(await storedEntries()).toEqual(before);
+    it('takes an ended month’s entry out of that month and every later one, and a restore puts it back', async () => {
+      const goalId = await storeGoal('Vacation');
+      const entryId = await storeEntry(goalId, '2026-10-01', '100.00');
+      await storeExpense(goalId, '2026-10-05', '30.00');
+      const url = `/api/ledgers/${owner.ledgerId}/summary?from=2026-10&to=2026-10`;
+      const savedInOctober = async () =>
+        (await app.inject({ method: 'GET', url, headers: auth })).json().totals.savedEur;
+      const balances = async () =>
+        (await everywhere(goalId)).lists.map(({ goals }) =>
+          goals.map((goal: { balanceEur: string }) => goal.balanceEur),
+        );
+      const before = await everywhere(goalId);
+      expect(await balances()).toEqual([['0.00'], ['70.00'], ['70.00'], ['70.00']]);
+      expect(await savedInOctober()).toBe('70.00');
+
+      const byMember = await authHeader(app, member, clock);
+      expect((await removeEntry(entryId, byMember)).statusCode).toBe(204);
+      expect(await balances()).toEqual([['0.00'], ['-30.00'], ['-30.00'], ['-30.00']]);
+      expect((await read(goalId)).json()).toMatchObject({ balanceEur: '-30.00', entries: [] });
+      expect(await savedInOctober()).toBe('-30.00');
+
+      expect((await restoreEntry(entryId, byMember)).statusCode).toBe(200);
+      expect(await everywhere(goalId)).toEqual(before);
+      expect(await savedInOctober()).toBe('70.00');
     });
 
     it('waits for the deletion of its goal, and is then refused', async () => {
@@ -1064,9 +1092,13 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
       expect(await everything()).toEqual(before);
     });
 
-    it.each(['5.00', '0.00'])('brings back a goal deleted since, with its entry of €%s', async (amount) => {
+    it.each([
+      ['5.00', '2026-11-02'],
+      ['0.00', '2026-11-02'],
+      ['5.00', '2026-10-31'], // in an ended month
+    ])('brings back a goal deleted since, with its entry of €%s on %s', async (amount, date) => {
       const goalId = await storeGoal('Vacation');
-      const entryId = await storeEntry(goalId, '2026-11-02', amount);
+      const entryId = await storeEntry(goalId, date, amount);
       const before = await listed();
       await storeGoal('Old', { deleted: true });
 
@@ -1087,15 +1119,6 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
       }
       expect(await storedEntries()).toEqual(before);
       expect((await restoreEntry('abc')).statusCode).toBe(400);
-    });
-
-    it('refuses an entry in an ended month, and its deleted goal stays deleted', async () => {
-      const entryId = await storeEntry(await storeGoal('Old', { deleted: true }), '2026-10-31', '5.00', true);
-      const before = await storedEntries();
-      const res = await restoreEntry(entryId);
-      expect([res.statusCode, res.json()]).toEqual([409, { error: 'month_ended' }]);
-      expect(await storedEntries()).toEqual(before);
-      expect(await listed()).toEqual([]);
     });
 
     it('waits for the deletion of its goal, and then brings it back', async () => {

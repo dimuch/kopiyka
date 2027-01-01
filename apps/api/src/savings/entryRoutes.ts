@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise';
 import { z } from 'zod';
 import type { AppDeps } from '../app.js';
-import { monthEnded, monthOf } from '../dates.js';
+import { monthOf } from '../dates.js';
 import { type Db, withTransaction } from '../db.js';
 import { lockLedger } from '../ledgers/lock.js';
 import { type Currency, isPositiveAmount } from '../money.js';
@@ -63,7 +63,10 @@ async function loadEntry(
   return rows[0] ? toEntryDto(rows[0]) : null;
 }
 
-/** The money added to savings goals (brief 139b). Any member writes any entry; one dated in an ended month is locked. */
+/**
+ * The money added to savings goals (brief 139b). Any member writes any entry. An ended month takes no new or changed one,
+ * but its entries can be deleted and restored: that moves only what was saved (brief 146).
+ */
 export async function savingsEntryRoutes(app: FastifyInstance, deps: AppDeps): Promise<void> {
   const { db, now } = deps;
   const guards = { preHandler: [app.requireAuth, app.requireLedger] };
@@ -131,16 +134,13 @@ export async function savingsEntryRoutes(app: FastifyInstance, deps: AppDeps): P
   app.delete('/api/ledgers/:id/savings/entries/:entryId', guards, async (req, reply) => {
     const { entryId } = EntryParams.parse(req.params);
     const ledgerId = req.ledger!.ledgerId;
-    const refused = await withTransaction(db, async (conn) => {
+    const found = await withTransaction(db, async (conn) => {
       await lockLedger(conn, ledgerId);
-      const entry = await loadEntry(conn, ledgerId, entryId);
-      if (!entry) return 'not_found';
-      if (monthEnded(monthOf(entry.entryDate), now())) return 'month_ended';
+      if (!(await loadEntry(conn, ledgerId, entryId))) return false;
       await conn.query('UPDATE savings_entries SET deleted_at = ? WHERE entry_id = ?', [now(), entryId]);
-      return null;
+      return true;
     });
-    if (refused) return reply.code(refused === 'not_found' ? 404 : 409).send({ error: refused });
-    return reply.code(204).send();
+    return found ? reply.code(204).send() : reply.code(404).send({ error: 'not_found' });
   });
 
   // A goal deleted at €0 since comes back with its entry, one of €0.00 too: in a deleted goal nobody could reach the
@@ -151,8 +151,7 @@ export async function savingsEntryRoutes(app: FastifyInstance, deps: AppDeps): P
     const restored = await withTransaction(db, async (conn) => {
       await lockLedger(conn, ledgerId);
       const entry = await loadEntry(conn, ledgerId, entryId, true);
-      if (!entry) return 'not_found';
-      if (monthEnded(monthOf(entry.entryDate), now())) return 'month_ended';
+      if (!entry) return null;
       await conn.query(
         `UPDATE savings_entries s JOIN savings_goals g ON g.goal_id = s.goal_id
             SET s.deleted_at = NULL, g.deleted_at = NULL
@@ -161,7 +160,6 @@ export async function savingsEntryRoutes(app: FastifyInstance, deps: AppDeps): P
       );
       return entry;
     });
-    if (typeof restored === 'string') return reply.code(restored === 'not_found' ? 404 : 409).send({ error: restored });
-    return restored;
+    return restored ?? reply.code(404).send({ error: 'not_found' });
   });
 }

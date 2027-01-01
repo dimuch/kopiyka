@@ -58,7 +58,7 @@ const GoalDeleteQuery = z.object({ withMoney: z.stringbool().default(false) });
 /**
  * A ledger's savings goals (brief 139). Any member reads and writes any goal. A balance is worked out when read, never
  * stored. A goal isn't tied to a month, so an ended month locks only the entries dated in it (entryRoutes.ts). Deleting a
- * goal with its money is the exception: it changes what ended months show as saved (brief 145).
+ * goal with its money, or one entry, still changes what ended months show as saved (briefs 145, 146).
  */
 export async function savingsRoutes(app: FastifyInstance, { db, now }: AppDeps): Promise<void> {
   const guards = { preHandler: [app.requireAuth, app.requireLedger] };

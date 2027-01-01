@@ -74,7 +74,7 @@ About 230 changed lines without the brief and plan, a third of them tests.
 - [x] 0. Bump version to 1.45.0
   - Files: package.json, apps/mobile/app.json
   - Change: set both to 1.45.0
-- [ ] 1. Delete and restore savings entries of ended months in the API (~90 lines)
+- [x] 1. Delete and restore savings entries of ended months in the API (~90 lines)
   - Files: apps/api/src/savings/entryRoutes.ts, apps/api/src/savings/routes.ts (comment), apps/api/test/savings.int.test.ts
   - Change: remove both `monthEnded` checks and the import. 404 is then the only refusal, so each transaction returns a boolean
     or the entry/null, as `PUT`'s does. Correct the comments on `savingsEntryRoutes` and `savingsRoutes`: an ended month's entry

@@ -12,6 +12,14 @@ const PATHS = {
   check: ['M20 6L9 17l-5-5'],
   // A pencil.
   edit: ['M4 20h4L19 9l-4-4L4 16v4z', 'M13.5 6.5l4 4'],
+  // Lucide's trash (1.81.0, ISC: see categoryIcons.LICENSE.txt).
+  bin: [
+    'M10 11v6',
+    'M14 11v6',
+    'M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6',
+    'M3 6h18',
+    'M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2',
+  ],
   calendar: [
     'M5 5h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z',
     'M4 10h16',

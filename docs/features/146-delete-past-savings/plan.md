@@ -112,7 +112,7 @@ About 230 changed lines without the brief and plan, a third of them tests.
     Remove the two lines of `edit` on the goal's page that pass an entry's Undo on, and the import: the goal's own replaces it.
   - Verify (web at 390px): a goal at €0 with past figures, deleted from the form → Savings tab with "Deleted “…”" and Undo; the
     past month shows it as Deleted; Undo → a live goal again with the same figures. The warning's Undo still works.
-- [ ] 4. Add a delete button to a savings goal's page (~60 lines)
+- [x] 4. Add a delete button to a savings goal's page (~60 lines)
   - Files: apps/mobile/src/components/Icon.tsx, apps/mobile/src/app/goal/[goalId].tsx
   - Change:
     - Icon.tsx: `bin`, commented like `income`: `M10 11v6`, `M14 11v6`, `M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6`, `M3 6h18`,

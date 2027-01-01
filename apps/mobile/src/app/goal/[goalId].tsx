@@ -1,13 +1,16 @@
-import { useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useAnnouncedError } from '@/announcedError';
+import { ApiError } from '@/api/apiError';
 import type { SavingsGoalEntries } from '@/api/types';
 import { useThemedStyles } from '@/appearance/AppearanceContext';
 import { useSession } from '@/auth/AuthContext';
 import { backOr } from '@/closeToBudget';
 import { Card, useCardStyle } from '@/components/Card';
 import { CategoryTile } from '@/components/CategoryTile';
+import { ErrorLine } from '@/components/ErrorLine';
 import { GoalLoad } from '@/components/GoalLoad';
 import { IconButton } from '@/components/IconButton';
 import { LoadError } from '@/components/LoadError';
@@ -17,6 +20,9 @@ import { PageTabBar, useTabBarRoom } from '@/components/TabBar';
 import { Text } from '@/components/Text';
 import { UndoToast, useToastRoom } from '@/components/UndoToast';
 import { expenseLocked } from '@/data/expenseLock';
+import { goalRefusedText } from '@/data/goalForm';
+import { offerGoalUndo } from '@/data/goalUndo';
+import { deleteGoal } from '@/data/savings';
 import { balanceText, goalTileKey, movesByDay } from '@/data/savingsFigures';
 import { useUndoOffer } from '@/data/undo';
 import { useGoal } from '@/data/useGoal';
@@ -66,11 +72,52 @@ function GoalPage({ goalId, month }: { goalId: number; month: string | null }) {
   const goal = value?.goal;
   // The forms get the month too: after a reload there's no page to go back to on web.
   const link = month ? { goalId, month } : { goalId };
+  const { error: deleteError, showError, clearError } = useAnnouncedError();
+  const [deleting, setDeleting] = useState(false);
+  // `deleting` disables the button only after a re-render; two presses in one tick would both get here.
+  const inFlight = useRef(false);
+  // Unlike a form, this page can be left during a delete: by the tab bar, a swipe or the browser's Back.
+  const focused = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      focused.current = true;
+      return () => {
+        focused.current = false;
+        clearError();
+      };
+    }, [clearError]),
+  );
+
+  // As the form's Delete goal: at once, with Undo, when the goal is at €0; otherwise the API refuses and the warning opens.
+  async function remove(goal: SavingsGoalEntries) {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setDeleting(true);
+    clearError();
+    try {
+      await deleteGoal(ledger.ledgerId, goalId);
+      offerGoalUndo(ledger.ledgerId, goal);
+      if (focused.current) {
+        // Still locked: the page is closing.
+        router.dismissTo(savingsTab(month));
+        return;
+      }
+    } catch (err) {
+      const code = err instanceof ApiError ? err.code : null;
+      if (code === 'not_found') reload();
+      if (focused.current) {
+        if (code === 'goal_not_empty') pushOnce({ pathname: '/delete-goal', params: link });
+        else showError(goalRefusedText(code) ?? 'Couldn’t delete. Check your connection and try again.');
+      }
+    }
+    inFlight.current = false;
+    setDeleting(false);
+  }
 
   return (
     <>
       <ScreenHeader
-        back={{ label: 'Back', onPress: () => backOr(savingsTab(month)) }}
+        back={{ label: 'Back', onPress: () => backOr(savingsTab(month)), disabled: deleting }}
         trailing={
           goal ? (
             <>
@@ -86,10 +133,19 @@ function GoalPage({ goalId, month }: { goalId: number; month: string | null }) {
                 tone="muted"
                 onPress={() => pushOnce({ pathname: '/goal-form', params: link })}
               />
+              <IconButton
+                icon="bin"
+                label="Delete goal"
+                tone="muted"
+                disabled={deleting}
+                onPress={() => remove(goal)}
+              />
             </>
           ) : null
         }
       />
+      {/* Above the scroll view, so it shows wherever the page is scrolled to. A goal that's gone says so below. */}
+      {goal ? <ErrorLine text={deleteError} /> : null}
       <ScrollView
         // Ends 16pt above the tab bar, or above the Undo bar while it shows.
         style={[styles.scroll, { marginBottom: toast.offer ? toastRoom : barRoom }]}

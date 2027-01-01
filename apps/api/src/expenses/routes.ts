@@ -10,7 +10,7 @@ import { isPositiveAmount } from '../money.js';
 import { checkMonthOpen, MonthString } from '../monthChecks.js';
 import { type PricedAmount, priceAtDate } from '../rates/pricing.js';
 import { RateDate } from '../rates/service.js';
-import { loadGoal, restoreGoalsWithMoney } from '../savings/goals.js';
+import { GOAL_IS_GONE, loadGoal, restoreGoalsWithMoney } from '../savings/goals.js';
 import { rankNames } from './nameSuggestions.js';
 import { findRepeat } from './repeatCall.js';
 
@@ -24,15 +24,21 @@ export interface ExpenseDto {
   amountUah: string;
   eurUahRate: string;
   enteredCurrency: 'EUR' | 'UAH';
-  /** The savings goal it was paid from, deleted since or not; null when none (brief 139f). */
+  /**
+   * The savings goal it was paid from, deleted since or not (brief 139f); null when none, or when the goal was deleted
+   * with its money (brief 145).
+   */
   savingsGoalId: number | null;
   createdBy: number;
   createdAt: string;
   updatedAt: string;
 }
 
+// The link to a goal deleted with its money is hidden here but stays stored, so the goal's restore brings it back.
 const EXPENSE_COLUMNS = `e.expense_id, e.category_id, e.expense_date, e.name, e.amount_eur, e.amount_uah,
-  e.eur_uah_rate, e.entered_currency, e.savings_goal_id, e.created_by, e.created_at, e.updated_at`;
+  e.eur_uah_rate, e.entered_currency, e.created_by, e.created_at, e.updated_at,
+  (SELECT g.goal_id FROM savings_goals g
+    WHERE g.goal_id = e.savings_goal_id AND NOT ${GOAL_IS_GONE}) AS savings_goal_id`;
 
 function toDto(row: RowDataPacket): ExpenseDto {
   return {
@@ -246,8 +252,8 @@ export async function expenseRoutes(app: FastifyInstance, deps: AppDeps): Promis
     const at = now();
     if (!checkMonthOpen(reply, at, monthOf(current.expenseDate), monthOf(input.expenseDate))) return reply;
     if (!(await checkCategory(req, reply, input.categoryId, input.expenseDate))) return reply;
-    const { savingsGoalId = current.savingsGoalId } = input;
-    if (!(await canPayFrom(db, ledgerId, savingsGoalId, current.savingsGoalId)))
+    const goalId = input.savingsGoalId ?? null;
+    if (!(await canPayFrom(db, ledgerId, goalId, current.savingsGoalId)))
       return reply.code(400).send({ error: 'unknown_goal' });
     const priced = await price(req, reply, input);
     if (!priced) return reply;
@@ -258,12 +264,12 @@ export async function expenseRoutes(app: FastifyInstance, deps: AppDeps): Promis
       await lockLedger(conn, ledgerId);
       const stored = await loadExpense(conn, ledgerId, expenseId);
       if (!stored) return 'not_found';
-      const { savingsGoalId = stored.savingsGoalId } = input;
-      if (!(await canPayFrom(conn, ledgerId, savingsGoalId, stored.savingsGoalId))) return 'unknown_goal';
+      if (!(await canPayFrom(conn, ledgerId, goalId, stored.savingsGoalId))) return 'unknown_goal';
+      // Left out, the goal stays as stored, not as read: a link to a goal deleted with its money reads as null.
       await conn.query(
         `UPDATE expenses
             SET category_id = ?, expense_date = ?, name = ?, amount_eur = ?, amount_uah = ?, eur_uah_rate = ?,
-                entered_currency = ?, savings_goal_id = ?, updated_at = ?
+                entered_currency = ?, savings_goal_id = IF(?, ?, savings_goal_id), updated_at = ?
           WHERE expense_id = ?`,
         [
           input.categoryId,
@@ -273,7 +279,8 @@ export async function expenseRoutes(app: FastifyInstance, deps: AppDeps): Promis
           priced.amountUah,
           priced.rate,
           input.currency,
-          savingsGoalId,
+          input.savingsGoalId !== undefined,
+          goalId,
           now(),
           expenseId,
         ],

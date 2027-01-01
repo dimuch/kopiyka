@@ -82,7 +82,7 @@ About 500 changed lines, half of them tests: over the 400 limit, see the first o
 - [x] 0. Bump version to 1.44.0
   - Files: package.json, apps/mobile/app.json
   - Change: set both to 1.44.0
-- [ ] 1. Record whether a savings goal was deleted with its money (~50 lines)
+- [x] 1. Record whether a savings goal was deleted with its money (~50 lines)
   - Files: apps/api/migrations/024_savings_goal_deleted_with_money.sql,
     apps/api/test/savingsGoalDeletedWithMoney.migration.int.test.ts
   - Change: the column above, with 023's `information_schema` check.
@@ -211,5 +211,7 @@ About 500 changed lines, half of them tests: over the 400 limit, see the first o
 - None.
 
 ## Deviations
+
+- Slice 1: `savings.migration.int.test.ts` lists the goals table's columns exactly, so it gains the new one.
 
 ## Consolidate

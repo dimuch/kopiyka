@@ -16,6 +16,7 @@ const GOALS = [
   ['starting_eur', 'decimal(12,2)', 'NO'],
   ['created_at', 'datetime', 'NO'],
   ['deleted_at', 'datetime', 'YES'],
+  ['deleted_with_money', 'tinyint(1)', 'NO'], // migration 024
 ];
 
 const ENTRIES = [

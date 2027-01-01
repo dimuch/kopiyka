@@ -34,7 +34,7 @@ export function moneyCards(
       title: 'Expenses',
       href: '/expenses',
       icon: 'expenses',
-      figure: data ? eur(sumCents(data.expenses, 'amountEur')) : null,
+      figure: data ? eur(sumCents(data.expenses)) : null,
       failed: error,
     },
   ];

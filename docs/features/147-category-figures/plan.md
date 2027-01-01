@@ -63,7 +63,7 @@ Why: "a new capability, and everything that exists keeps working": the page show
   - Tests: `spendingFigures` gains "nothing spent": 0 spent of `650.00` → `€0`, `€650`, `€650`, not over, label
     `Spent €0, budgeted €650, remaining €650` (it passes at once: the function already handles it) | Verify: the manual
     checks in the table below
-- [ ] 3. Sum expenses in EUR only
+- [x] 3. Sum expenses in EUR only
   - Files: apps/mobile/src/data/monthSummary.ts, apps/mobile/src/data/homeCards.ts,
     apps/mobile/src/app/category/[categoryId].tsx, apps/mobile/src/demo/categoryRoutes.ts,
     apps/mobile/src/demo/balanceRoutes.ts, apps/mobile/test/monthSummary.test.ts

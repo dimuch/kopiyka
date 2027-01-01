@@ -71,7 +71,7 @@ function CategoryBreakdown({ categoryId, month, ended }: { categoryId: number; m
 
   const category = data?.categories.find((candidate) => candidate.categoryId === categoryId);
   const days = useMemo(() => groupByDay(data?.expenses ?? []), [data]);
-  const totalEur = data ? sumCents(data.expenses, 'amountEur') : 0;
+  const totalEur = data ? sumCents(data.expenses) : 0;
   const count = data?.expenses.length ?? 0;
   const collapse = useCollapsingSummary();
   // Not on a category the month lacks: Add would preselect it. Nor in an ended month, which is read-only (brief 028).

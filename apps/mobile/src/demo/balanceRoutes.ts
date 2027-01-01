@@ -5,7 +5,7 @@ import { liveExpensesIn, monthIncomeCents, refuse, type Route, type StoreData } 
 
 /** A month's income − live spent, in cents. */
 function flowOf(data: StoreData, month: string): number {
-  return monthIncomeCents(data, month) - sumCents(liveExpensesIn(data, month), 'amountEur');
+  return monthIncomeCents(data, month) - sumCents(liveExpensesIn(data, month));
 }
 
 /**

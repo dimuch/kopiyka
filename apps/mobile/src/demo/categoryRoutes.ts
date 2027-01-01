@@ -223,7 +223,7 @@ export const categoryRoutes: Route[] = [
       const totals: CategoryWithTotals = {
         ...toDto(data, category, month),
         expenseCount: expenses.length,
-        totalEur: centsToInput(sumCents(expenses, 'amountEur')),
+        totalEur: centsToInput(sumCents(expenses)),
         inMonth: inMonth(data, category.categoryId, month),
       };
       return totals;

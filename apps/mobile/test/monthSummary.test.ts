@@ -44,19 +44,17 @@ function expense(
 }
 
 describe('monthSummary', () => {
-  it('sums one amount column in cents', () => {
+  it('sums the EUR spent in cents', () => {
     const expenses = [
       expense(1, 1, '2026-10-06', '12.50', '631.04'),
       expense(2, 1, '2026-10-06', '0.05', '2.52'),
       expense(3, 2, '2026-10-05', '7', '353.38'),
     ];
-    expect(sumCents([], 'amountEur')).toBe(0);
-    expect(sumCents(expenses, 'amountEur')).toBe(1955);
-    // 631.04 + 2.52 + 353.38 = 986.94
-    expect(sumCents(expenses, 'amountUah')).toBe(98694);
+    expect(sumCents([])).toBe(0);
+    expect(sumCents(expenses)).toBe(1955);
     // 0.1 + 0.2 in floats is 0.30000000000000004; in cents it's exactly 30.
     const dimes = [expense(4, 1, '2026-10-06', '0.10', '5'), expense(5, 1, '2026-10-06', '0.20', '10')];
-    expect(sumCents(dimes, 'amountEur')).toBe(30);
+    expect(sumCents(dimes)).toBe(30);
   });
 
   it('adds up EUR spent per category, leaving out categories without expenses', () => {

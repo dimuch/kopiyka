@@ -1,9 +1,9 @@
 import type { Category, Expense, IncomeItem, SummaryMonth } from '@/api/types';
 import { eur, monthName, toCents, uah } from '@/format';
 
-/** Sum of one amount column over `expenses`, in integer cents. */
-export function sumCents(expenses: Expense[], field: 'amountEur' | 'amountUah'): number {
-  return expenses.reduce((sum, expense) => sum + toCents(expense[field]), 0);
+/** The EUR spent over `expenses`, in integer cents. */
+export function sumCents(expenses: Expense[]): number {
+  return expenses.reduce((sum, expense) => sum + toCents(expense.amountEur), 0);
 }
 
 /** The month's planned EUR over `categories`, in integer cents. */
@@ -91,7 +91,7 @@ export function groupByDay(expenses: Expense[]): Day[] {
     if (items) items.push(expense);
     else byDay.set(expense.expenseDate, [expense]);
   }
-  return [...byDay].map(([date, items]) => ({ date, items, totalCents: sumCents(items, 'amountEur') }));
+  return [...byDay].map(([date, items]) => ({ date, items, totalCents: sumCents(items) }));
 }
 
 /** An expense as a row of the Expenses tab's list (brief 143). */

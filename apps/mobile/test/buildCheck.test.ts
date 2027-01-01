@@ -46,6 +46,7 @@ describe('bannedInDemo', () => {
     'src/app/(tabs)/savings.tsx',
     'src/app/(tabs)/settings.tsx',
     'src/app/(tabs)/statistics.tsx',
+    'src/app/delete-goal.tsx',
     'src/app/goal-form.tsx',
     'src/app/goal/[goalId].tsx',
     'src/app/login.tsx',

@@ -39,7 +39,7 @@ export default function Savings() {
   // A missing or malformed month opens the current one.
   const month = parseMonthParam(params.month) ?? thisMonth;
   const { value, error, reload } = useSavings(ledger.ledgerId, month);
-  // An entry's Undo comes here when its goal's page is gone, or was never open.
+  // A goal's Undo, and an entry's when its goal's page is gone or was never open.
   const toast = useUndoOffer(reload);
   const addGoal = () => pushOnce({ pathname: '/goal-form', params: { month } });
 
@@ -99,7 +99,7 @@ export default function Savings() {
 }
 
 /**
- * A goal with what it held at the month's end and what moved in the month. One deleted since says so, and has neither
+ * A goal with what it held at the month's end and what moved in the month. One deleted at €0 since says so, and has neither
  * callback: its page is gone.
  */
 function GoalRow({

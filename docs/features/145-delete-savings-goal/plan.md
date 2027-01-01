@@ -138,7 +138,7 @@ About 500 changed lines, half of them tests: over the 400 limit, see the first o
     Expenses paid from it stay, but no longer name it. You can undo right after." `goalRefusedText` keeps its 409 text: an
     older API still answers it.
   - Tests: goalForm.test.ts → `deleteGoalWarning` at €100, €100.50, −€20 and €0.
-- [ ] 5. Delete a savings goal that still has money (~105 lines)
+- [x] 5. Delete a savings goal that still has money (~105 lines)
   - Files: apps/mobile/src/app/delete-goal.tsx (new), apps/mobile/src/app/goal-form.tsx, apps/mobile/src/app/_layout.tsx,
     apps/mobile/src/app/(tabs)/savings.tsx (comment), apps/mobile/scripts/buildCheck.mts, apps/mobile/test/buildCheck.test.ts
   - Change:

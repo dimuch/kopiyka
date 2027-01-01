@@ -3,8 +3,8 @@
 A snapshot so work can pick up in any tool (Claude Code or Copilot) without the chat history.
 Update it when a brief ships, is planned or is dropped.
 
-Snapshot: 2027-01-01, `main` at v1.44.0 (`0ce26719`, after PR #249: brief 145 is done). Last recorded deploy:
-v1.43.1 (`135d9394`), 2026-12-29.
+Snapshot: 2027-01-01, `main` at v1.45.0 (`6a1ef6bd`, after PR #251: brief 146 is done). Last deploy:
+v1.44.0 (`8b22311e`), 2027-01-01.
 
 ## In progress
 
@@ -14,6 +14,12 @@ All nine parts are merged and live. The deploy ran migrations 022 and 023 (the A
 deleting an ordinary expense once in production, and the iPhone and VoiceOver checks in the test plans of #229, #231, #237 and #239.
 
 ## Recently finished
+
+### 146 · Delete savings from past months, and a bin on the goal's page (done: #251, v1.45.0)
+
+Brief and outcome: `docs/features/146-delete-past-savings/`. An ended month's savings entry can be deleted, a goal's page has a bin
+button, and a goal deleted at €0 gets Undo too. Left: the checks in #251's test plan ("+" and the pencil wait during a delete, iPhone,
+VoiceOver).
 
 ### 145 · Delete a savings goal that still has money (done: #249, v1.44.0)
 

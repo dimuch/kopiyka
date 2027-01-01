@@ -12,9 +12,9 @@ export function plannedCents(categories: Category[]): number {
 }
 
 /**
- * The Expenses card's Spent, Budgeted and Remaining (Budgeted − Spent), in the Budget card's order (briefs 107, 112).
- * A month without categories has no budget; otherwise its plan is the sum of theirs, €0 plans included. `over`
- * colours Remaining.
+ * Spent, Budgeted and Remaining (Budgeted − Spent), in the Budget card's order (briefs 107, 112): the month's on the
+ * Expenses card, or one category's on its page (brief 147). A month without categories has no budget; otherwise its plan
+ * is the sum of theirs, €0 plans included. `over` colours Remaining.
  */
 export function spendingFigures(
   spentCents: number,

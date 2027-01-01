@@ -67,7 +67,7 @@ only linked to pages that stay in the tab bar.
     `[...moneyCards(…), savingsCard(savings)]` straight to `HomeCards`. `expenseCount` keeps its other callers, so nothing
     else is left unused.
   - Verify: Home shows four cards; both pages open from the tab bar
-- [ ] 3. Show Home's cards one per row
+- [x] 3. Show Home's cards one per row
   - Files: apps/mobile/src/components/HomeCards.tsx
   - Change: the grid becomes a column with the design system's 8pt card gap (`space.sm`). Each card is a row: icon, name,
     then the figure with `flex: 1`, right-aligned, still on one line. The name keeps its full width and an overlong figure

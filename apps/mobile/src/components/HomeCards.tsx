@@ -15,13 +15,16 @@ export interface HomeCard {
   failed: boolean;
 }
 
-/** Home's grid of cards, each opening its page; a null figure shows "—", read as loading or, if `failed`, not available. */
+/**
+ * Home's cards, one per row, each opening its page; a null figure shows "—", read as loading or, if `failed`, not
+ * available.
+ */
 export function HomeCards({ cards }: { cards: readonly HomeCard[] }) {
   const colors = useColors();
   const styles = useThemedStyles(makeStyles);
   const cardStyle = useCardStyle('padded');
   return (
-    <View style={styles.grid}>
+    <View style={styles.list}>
       {cards.map((card) => (
         <Pressable
           key={card.title}
@@ -32,7 +35,13 @@ export function HomeCards({ cards }: { cards: readonly HomeCard[] }) {
         >
           <Icon name={card.icon} color={colors.accent} size={24} />
           <Text variant="bodyMedium">{card.title}</Text>
-          <Text numberOfLines={1} variant="title" color={card.figure === null ? 'muted' : 'text'} tabular>
+          <Text
+            numberOfLines={1}
+            variant="title"
+            color={card.figure === null ? 'muted' : 'text'}
+            tabular
+            style={styles.figure}
+          >
             {card.figure ?? '—'}
           </Text>
         </Pressable>
@@ -43,11 +52,8 @@ export function HomeCards({ cards }: { cards: readonly HomeCard[] }) {
 
 const makeStyles = (colors: Palette) =>
   StyleSheet.create({
-    grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
-    card: {
-      // Two per row: each starts just under half the width and grows into the gap.
-      flexBasis: '45%',
-      flexGrow: 1,
-      gap: space.sm,
-    },
+    list: { gap: space.sm },
+    card: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+    // Takes what the name leaves, so a long figure is cut before the name is.
+    figure: { flex: 1, textAlign: 'right' },
   });

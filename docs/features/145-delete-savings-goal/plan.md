@@ -111,7 +111,7 @@ About 500 changed lines, half of them tests: over the 400 limit, see the first o
     - restoring an earlier deleted entry of it → 404, and the goal stays deleted;
     - an expense deletion that waited for the goal's deletion doesn't bring it back;
     - a live goal with a leftover flag is listed as usual.
-- [ ] 3. Delete a savings goal with its money, and bring it back, in the API (~135 lines)
+- [x] 3. Delete a savings goal with its money, and bring it back, in the API (~135 lines)
   - Files: apps/api/src/savings/routes.ts, apps/api/test/savings.int.test.ts
   - Change: `withMoney` on the delete, which writes `deleted_at` and `deleted_with_money = <balance ≠ 0>`; the restore route,
     one

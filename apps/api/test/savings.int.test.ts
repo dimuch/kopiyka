@@ -85,6 +85,12 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
   const remove = (goalId: number | string, headers: Record<string, string> = auth) =>
     app.inject({ method: 'DELETE', url: `/api/ledgers/${owner.ledgerId}/savings/goals/${goalId}`, headers });
 
+  const removeWithMoney = (goalId: number | string, headers: Record<string, string> = auth, withMoney = 'true') =>
+    remove(`${goalId}?withMoney=${withMoney}`, headers);
+
+  const restoreGoal = (goalId: number | string, headers: Record<string, string> = auth) =>
+    app.inject({ method: 'POST', url: `/api/ledgers/${owner.ledgerId}/savings/goals/${goalId}/restore`, headers });
+
   const read = (goalId: number | string, headers: Record<string, string> = auth) =>
     app.inject({ method: 'GET', url: `/api/ledgers/${owner.ledgerId}/savings/goals/${goalId}`, headers });
 
@@ -548,9 +554,10 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
     it("answers 404 for an unknown and another ledger's goal, and 400 for a malformed id", async () => {
       const theirs = await storeGoal('Theirs', { user: stranger });
       for (const goalId of [999_999, theirs]) {
-        const res = await remove(goalId);
-        expect(res.statusCode).toBe(404);
-        expect(res.json()).toEqual({ error: 'not_found' });
+        for (const res of [await remove(goalId), await removeWithMoney(goalId)]) {
+          expect(res.statusCode).toBe(404);
+          expect(res.json()).toEqual({ error: 'not_found' });
+        }
       }
       const [rows] = await db.query<RowDataPacket[]>('SELECT deleted_at FROM savings_goals');
       expect(rows).toEqual([{ deleted_at: null }]);
@@ -565,6 +572,125 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
       expect(outside.statusCode).toBe(404);
       expect(outside.json()).toEqual({ error: 'ledger_not_found' });
       expect(await listed()).toHaveLength(1);
+    });
+  });
+
+  describe('deleting a goal with its money, and restoring it', () => {
+    /** What September to December list, and the goal's own page. */
+    const everywhere = async (goalId: number) => {
+      const months = ['2026-09', '2026-10', '2026-11', '2026-12'];
+      const lists = await Promise.all(months.map(async (month) => (await list(`?month=${month}`)).json()));
+      const page = await read(goalId);
+      return { lists, page: [page.statusCode, page.json()] };
+    };
+    const NOWHERE = {
+      lists: Array.from({ length: 4 }, () => ({ goals: [], deletedGoals: [] })),
+      page: [404, { error: 'not_found' }],
+    };
+
+    it('takes money added in an ended month out of every month, and brings back exactly what it took', async () => {
+      const goalId = await storeGoal('Vacation');
+      await storeEntry(goalId, '2026-10-01', '100.00');
+      await storeEntry(goalId, '2026-10-02', '7.00', true);
+      const expenseId = await storeExpense(goalId, '2026-10-05', '30.00');
+      const url = `/api/ledgers/${owner.ledgerId}/expenses/${expenseId}`;
+      const link = async () => (await app.inject({ method: 'GET', url, headers: auth })).json().savingsGoalId;
+      const before = await everywhere(goalId);
+      expect(before.lists[1].goals).toMatchObject([{ balanceEur: '70.00', addedEur: '100.00', usedEur: '30.00' }]);
+
+      const byMember = await authHeader(app, member, clock);
+      expect((await removeWithMoney(goalId, byMember)).statusCode).toBe(204);
+      expect(await everywhere(goalId)).toEqual(NOWHERE);
+      expect(await link()).toBeNull();
+
+      expect((await restoreGoal(goalId, byMember)).statusCode).toBe(204);
+      expect(await everywhere(goalId)).toEqual(before);
+      expect(await link()).toBe(goalId);
+    });
+
+    it.each([
+      ['only a starting amount', '40.00', null],
+      ['a balance below €0', '0.00', '0.01'],
+    ])('takes a goal with %s', async (_, starting, spent) => {
+      const goalId = await storeGoal('Vacation', { starting });
+      if (spent) await storeExpense(goalId, '2026-10-05', spent);
+      const before = await everywhere(goalId);
+      expect((await removeWithMoney(goalId)).statusCode).toBe(204);
+      expect(await everywhere(goalId)).toEqual(NOWHERE);
+      expect((await restoreGoal(goalId)).statusCode).toBe(204);
+      expect(await everywhere(goalId)).toEqual(before);
+    });
+
+    it('keeps the past figures of a goal at €0, as without the parameter', async () => {
+      const goalId = await storeGoal('Tyres');
+      await storeEntry(goalId, '2026-10-01', '300.00');
+      await storeExpense(goalId, '2026-11-02', '300.00');
+      const before = await everywhere(goalId);
+      expect((await removeWithMoney(goalId)).statusCode).toBe(204);
+      expect((await everywhere(goalId)).lists[1]).toMatchObject({
+        goals: [],
+        deletedGoals: [{ goalId, balanceEur: '300.00' }],
+      });
+      // The balance can reach €0 between the app's warning and the press, and its Undo has to work then too.
+      expect((await restoreGoal(goalId)).statusCode).toBe(204);
+      expect(await everywhere(goalId)).toEqual(before);
+    });
+
+    it('counts an expense changed in between as it is by then', async () => {
+      await storeMonthList(db, owner.ledgerId, '2026-11', []);
+      const goalId = await storeGoal('Tyres', { starting: '500.00' });
+      const expenseId = await storeExpense(goalId, '2026-11-02', '300.00');
+      expect((await removeWithMoney(goalId)).statusCode).toBe(204);
+      const [rows] = await db.query<RowDataPacket[]>('SELECT category_id FROM expenses');
+      const changed = await app.inject({
+        method: 'PUT',
+        url: `/api/ledgers/${owner.ledgerId}/expenses/${expenseId}`,
+        headers: auth,
+        payload: { categoryId: rows[0]!.category_id, expenseDate: '2026-11-02', amount: '260', currency: 'EUR' },
+      });
+      expect(changed.statusCode).toBe(200);
+      expect((await restoreGoal(goalId)).statusCode).toBe(204);
+      expect(await listed()).toMatchObject([{ goalId, balanceEur: '240.00', usedEur: '260.00' }]);
+    });
+
+    it('deletes a goal that gets more money at the same time, with that money or before it', async () => {
+      for (let round = 0; round < 10; round++) {
+        const goalId = await storeGoal(`Goal ${round}`, { starting: '5.00' });
+        const [added, removed] = await Promise.all([add(goalId), removeWithMoney(goalId)]);
+        expect([
+          [201, 204],
+          [404, 204],
+        ]).toContainEqual([added.statusCode, removed.statusCode]);
+      }
+      expect((await list('?month=2026-11')).json()).toEqual({ goals: [], deletedGoals: [] });
+    });
+
+    it('takes only true or false', async () => {
+      const goalId = await storeGoal('Vacation', { starting: '5.00' });
+      expect((await removeWithMoney(goalId, auth, 'maybe')).statusCode).toBe(400);
+      const refused = await removeWithMoney(goalId, auth, 'false');
+      expect([refused.statusCode, refused.json()]).toEqual([409, { error: 'goal_not_empty' }]);
+      expect(await listed()).toHaveLength(1);
+    });
+
+    it("restores no unknown, live or another ledger's goal, and answers 400 for a malformed id", async () => {
+      const live = await storeGoal('Vacation');
+      const theirs = await storeGoal('Theirs', { user: stranger, deleted: true, withMoney: true, starting: '5.00' });
+      const before = await storedGoals();
+      for (const goalId of [999_999, live, theirs]) {
+        const res = await restoreGoal(goalId);
+        expect([res.statusCode, res.json()]).toEqual([404, { error: 'not_found' }]);
+      }
+      expect(await storedGoals()).toEqual(before);
+      expect((await restoreGoal('abc')).statusCode).toBe(400);
+    });
+
+    it('answers a restore 401 without a session and 404 to someone outside the ledger', async () => {
+      const goalId = await storeGoal('Vacation', { deleted: true, withMoney: true, starting: '5.00' });
+      expect((await restoreGoal(goalId, {})).statusCode).toBe(401);
+      const outside = await restoreGoal(goalId, await authHeader(app, stranger, clock));
+      expect([outside.statusCode, outside.json()]).toEqual([404, { error: 'ledger_not_found' }]);
+      expect(await listed()).toEqual([]);
     });
   });
 
@@ -710,6 +836,11 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
       expect((await removeEntry(added.json().entryId)).statusCode).toBe(204);
       expect(await figures()).toEqual(before);
       expect((await restoreEntry(added.json().entryId)).statusCode).toBe(200);
+      expect(await figures()).toEqual(before);
+      const [vacation] = await listed();
+      expect((await removeWithMoney(vacation.goalId)).statusCode).toBe(204);
+      expect(await figures()).toEqual(before);
+      expect((await restoreGoal(vacation.goalId)).statusCode).toBe(204);
       expect(await figures()).toEqual(before);
 
       // Paying the expense from the goal changes only the goal it names.

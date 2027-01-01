@@ -8,6 +8,11 @@ v1.46.0 (`21716bfe`), 2027-01-01.
 
 ## In progress
 
+### 148 · Home: a month switcher and full-width cards
+
+Brief and plan: `docs/features/148-home-month-switcher/`. Home gets previous and next month arrows, its cards take a full row each and
+open their tab on that month, and the Statistics and Settings cards go.
+
 ### 139 · Savings: checks left for the user
 
 All nine parts are merged and live. The deploy ran migrations 022 and 023 (the API only starts after them). Left: saving, editing and

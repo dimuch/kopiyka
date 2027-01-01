@@ -8,7 +8,6 @@ import { AddExpenseButton } from '@/components/AddExpenseButton';
 import { useCollapsingSummary } from '@/components/CollapsingSummary';
 import { useCardStyle } from '@/components/Card';
 import { EmptyMonth } from '@/components/EmptyMonth';
-import { FigureRow } from '@/components/FigureRow';
 import { IconButton } from '@/components/IconButton';
 import { LoadError } from '@/components/LoadError';
 import { LoadState } from '@/components/LoadState';
@@ -16,6 +15,7 @@ import { MonthSwitcher } from '@/components/MonthSwitcher';
 import { ProgressBar } from '@/components/ProgressBar';
 import { ReorderList } from '@/components/ReorderList';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { SpendingFigures } from '@/components/SpendingFigures';
 import { useTabBarRoom } from '@/components/TabBar';
 import { Text } from '@/components/Text';
 import { TileRow } from '@/components/TileRow';
@@ -101,19 +101,10 @@ export default function Expenses() {
         contentContainerStyle={styles.content}
       >
         <Animated.View onLayout={collapse.onCardLayout} style={[cardStyle, styles.card, collapse.cardStyle]}>
-          <View
-            accessible
-            accessibilityLabel={figures?.label ?? `Spent this month, ${error ? 'not available' : 'loading'}`}
-            style={styles.figures}
-          >
-            <FigureRow
-              figures={[
-                { label: 'Spent', value: figures?.spent },
-                { label: 'Budgeted', value: figures?.budgeted },
-                { label: 'Remaining', value: figures?.remaining, over: figures?.over },
-              ]}
-            />
-          </View>
+          <SpendingFigures
+            figures={figures}
+            pendingLabel={`Spent this month, ${error ? 'not available' : 'loading'}`}
+          />
         </Animated.View>
 
         <View style={styles.sectionHead}>
@@ -273,8 +264,6 @@ const makeStyles = (colors: Palette) =>
     content: { gap: space.lg, paddingTop: space.xs, paddingHorizontal: space.xl },
     loading: { marginTop: space.xxl },
     card: { gap: space.sm },
-    // Spread across the card's full width, as on Budget: Spent at the left, Budgeted centred, Remaining at the right.
-    figures: { flexDirection: 'row', justifyContent: 'space-between', gap: space.sm },
     sectionHead: {
       flexDirection: 'row',
       alignItems: 'center',

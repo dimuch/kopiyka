@@ -1,4 +1,4 @@
-import { type Href, router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
 import { ScrollView, StyleSheet, type TextInputInstance, View } from 'react-native';
 import { useAnnouncedError } from '@/announcedError';
@@ -19,6 +19,7 @@ import { changedGoalFields, checkGoal, goalRefusedText } from '@/data/goalForm';
 import { addGoal, deleteGoal, editGoal } from '@/data/savings';
 import { useGoal } from '@/data/useGoal';
 import { parseIdParam, parseMonthParam } from '@/linkParams';
+import { usePushOnce } from '@/pushOnce';
 import { savingsTab } from '@/savingsTab';
 import { type Palette, space } from '@/theme';
 
@@ -31,23 +32,23 @@ export default function GoalFormScreen() {
   // Present but malformed (`?goalId=` included) is a bad link, not the add screen.
   const editing = params.goalId !== undefined;
   const goalId = parseIdParam(params.goalId);
-  const tab = savingsTab(parseMonthParam(params.month));
+  const month = parseMonthParam(params.month);
   // A save in flight navigates when it ends, so the user can't leave meanwhile.
   const [busy, setBusy] = useState(false);
 
   return (
-    <ModalFormScreen title={editing ? 'Edit goal' : 'Add a goal'} onBack={() => backOr(tab)} busy={busy}>
+    <ModalFormScreen title={editing ? 'Edit goal' : 'Add a goal'} onBack={() => backOr(savingsTab(month))} busy={busy}>
       {goalId !== null ? (
-        <EditLoader goalId={goalId} tab={tab} busy={busy} setBusy={setBusy} />
+        <EditLoader goalId={goalId} month={month} busy={busy} setBusy={setBusy} />
       ) : editing ? null : (
-        <GoalForm current={null} tab={tab} busy={busy} setBusy={setBusy} />
+        <GoalForm current={null} month={month} busy={busy} setBusy={setBusy} />
       )}
     </ModalFormScreen>
   );
 }
 
 /** Loads the goal and opens the form on it. */
-function EditLoader({ goalId, ...form }: { goalId: number; tab: Href } & Saving) {
+function EditLoader({ goalId, ...form }: { goalId: number; month: string | null } & Saving) {
   const { ledger } = useSession();
   return (
     <GoalLoad {...useGoal(ledger.ledgerId, goalId)}>
@@ -57,7 +58,14 @@ function EditLoader({ goalId, ...form }: { goalId: number; tab: Href } & Saving)
 }
 
 /** A goal's name, starting amount and icon with one Save; `current` is null when adding. */
-function GoalForm({ current, tab, busy, setBusy }: { current: SavingsGoalEntries | null; tab: Href } & Saving) {
+function GoalForm({
+  current,
+  month,
+  busy,
+  setBusy,
+}: { current: SavingsGoalEntries | null; month: string | null } & Saving) {
+  const tab = savingsTab(month);
+  const pushOnce = usePushOnce();
   const colors = useColors();
   const styles = useThemedStyles(makeStyles);
   const { ledger } = useSession();
@@ -84,7 +92,10 @@ function GoalForm({ current, tab, busy, setBusy }: { current: SavingsGoalEntries
       // Adding names no goal: a not_found there is an API older than the app, so nothing is gone.
       const code = err instanceof ApiError && current ? err.code : null;
       setGone(code === 'not_found');
-      showError(goalRefusedText(code) ?? failed);
+      // Only a delete is refused so: the goal has money in it, or is short of it, and the next screen asks first.
+      if (current && code === 'goal_not_empty')
+        pushOnce({ pathname: '/delete-goal', params: { goalId: current.goalId, ...(month && { month }) } });
+      else showError(goalRefusedText(code) ?? failed);
       inFlight.current = false;
       setBusy(false);
     }
@@ -105,7 +116,7 @@ function GoalForm({ current, tab, busy, setBusy }: { current: SavingsGoalEntries
     }, 'Couldn’t save. Check your connection and try again.');
   }
 
-  // At once, with no confirm and no Undo: a goal that can be deleted holds no money.
+  // At once, with no confirm and no Undo, when the goal is at €0. Otherwise the API refuses, and `run` opens the warning.
   async function remove(goalId: number) {
     if (inFlight.current || gone) return;
     await run(

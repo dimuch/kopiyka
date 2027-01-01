@@ -138,7 +138,7 @@ About 230 changed lines without the brief and plan, a third of them tests.
        shows on the next screen opened that has an Undo bar;
     8. 320px: four 44×44 buttons, none cut off; light and dark; the bin's accessible name is "Delete goal" (VoiceOver on
        iPhone); Delete goal in the edit form still works.
-- [ ] 5. Name deleting a savings entry in the ended-month rule (~12 lines)
+- [x] 5. Name deleting a savings entry in the ended-month rule (~12 lines)
   - Files: .claude/skills/kopiyka-conventions/SKILL.md, .github/skills/kopiyka-conventions/SKILL.md (by `yarn skills:build`)
   - Change: in §3 "An ended month is read-only", replace the sentences on savings: "A savings entry can't be added or edited
     there, nor moved into or out of it (brief 139c). Two things can be done, each with its Undo: deleting a whole savings goal

@@ -16,6 +16,7 @@ import { ModalFormScreen, type Saving } from '@/components/ModalFormScreen';
 import { Text } from '@/components/Text';
 import { fieldStyle, TextField } from '@/components/TextField';
 import { changedGoalFields, checkGoal, goalRefusedText } from '@/data/goalForm';
+import { offerGoalUndo } from '@/data/goalUndo';
 import { addGoal, deleteGoal, editGoal } from '@/data/savings';
 import { useGoal } from '@/data/useGoal';
 import { parseIdParam, parseMonthParam } from '@/linkParams';
@@ -116,11 +117,14 @@ function GoalForm({
     }, 'Couldn’t save. Check your connection and try again.');
   }
 
-  // At once, with no confirm and no Undo, when the goal is at €0. Otherwise the API refuses, and `run` opens the warning.
-  async function remove(goalId: number) {
+  // At once, with Undo, when the goal is at €0. Otherwise the API refuses, and `run` opens the warning.
+  async function remove(goal: SavingsGoalEntries) {
     if (inFlight.current || gone) return;
     await run(
-      () => deleteGoal(ledger.ledgerId, goalId),
+      async () => {
+        await deleteGoal(ledger.ledgerId, goal.goalId);
+        offerGoalUndo(ledger.ledgerId, goal);
+      },
       'Couldn’t delete. Check your connection and try again.',
       // Past the goal's page, which has nothing left to show.
       () => router.dismissTo(tab),
@@ -190,7 +194,7 @@ function GoalForm({
         <>
           <Button variant="primary" label="Save" busy={busy} onPress={save} />
           {current ? (
-            <Button variant="dangerText" label="Delete goal" disabled={busy} onPress={() => remove(current.goalId)} />
+            <Button variant="dangerText" label="Delete goal" disabled={busy} onPress={() => remove(current)} />
           ) : null}
         </>
       )}

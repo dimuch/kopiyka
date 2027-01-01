@@ -104,7 +104,7 @@ About 230 changed lines without the brief and plan, a third of them tests.
        Statistics count without it; Undo → all back;
     3. a goal that goes below €0 that way reads "€… short";
     4. an entry of this month still saves and deletes; offline, Delete entry shows the error and works on a second press.
-- [ ] 3. Offer Undo after deleting a savings goal at €0 (~40 lines)
+- [x] 3. Offer Undo after deleting a savings goal at €0 (~40 lines)
   - Files: apps/mobile/src/data/goalUndo.ts (new), apps/mobile/src/app/delete-goal.tsx, apps/mobile/src/app/goal-form.tsx,
     apps/mobile/src/app/goal/[goalId].tsx, apps/mobile/src/data/savings.ts (comment if stale)
   - Change: move the `setPendingUndo` call of `delete-goal.tsx` into `offerGoalUndo`, unchanged, and call it there and in the

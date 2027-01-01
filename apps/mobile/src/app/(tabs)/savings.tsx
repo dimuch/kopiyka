@@ -1,5 +1,3 @@
-import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { SavingsGoal, SavingsMonth } from '@/api/types';
@@ -18,9 +16,9 @@ import { UndoToast, useToastRoom } from '@/components/UndoToast';
 import { balanceText, goalTileKey, movedText, savingsTotals } from '@/data/savingsFigures';
 import { tabTitle } from '@/data/tabItems';
 import { useUndoOffer } from '@/data/undo';
+import { useRouteMonth } from '@/data/useRouteMonth';
 import { useSavings } from '@/data/useSavings';
-import { kyivMonth, monthName, toCents } from '@/format';
-import { parseMonthParam } from '@/linkParams';
+import { monthName, toCents } from '@/format';
 import { usePushOnce } from '@/pushOnce';
 import { type Palette, space } from '@/theme';
 
@@ -34,10 +32,7 @@ export default function Savings() {
   const toastRoom = useToastRoom();
   const pushOnce = usePushOnce();
   const { ledger } = useSession();
-  const params = useLocalSearchParams<{ month?: string | string[] }>();
-  const [thisMonth] = useState(() => kyivMonth(new Date()));
-  // A missing or malformed month opens the current one.
-  const month = parseMonthParam(params.month) ?? thisMonth;
+  const { month, setMonth } = useRouteMonth();
   const { value, error, reload } = useSavings(ledger.ledgerId, month);
   // A deleted goal's Undo, and an entry's when its goal's page was never open.
   const toast = useUndoOffer(reload);
@@ -46,13 +41,7 @@ export default function Savings() {
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
       <ScreenHeader
-        title={
-          <MonthSwitcher
-            title={tabTitle('savings')}
-            month={month}
-            onChange={(next) => router.setParams({ month: next })}
-          />
-        }
+        title={<MonthSwitcher title={tabTitle('savings')} month={month} onChange={setMonth} />}
         // Like Budget's "+": nothing shows before the goals load.
         trailing={value ? <IconButton icon="plus" label="Add a goal" tone="accent" onPress={addGoal} /> : null}
       />

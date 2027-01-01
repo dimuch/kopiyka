@@ -148,3 +148,10 @@ back to the current month.
   because the reset ran while the tab was still hidden.
 
 ## Consolidate
+
+CONSOLIDATE: reused 0 · extracted 1 · left 2
+
+- EXTRACT `data/useRouteMonth.ts`: the month in a tab's route was written out in Budget, Income, Savings and now Expenses.
+  It reaches the demo, so `demo-modules.txt` gains it.
+- LEAVE the two Homes' month state: one line each, and the demo's Home is its own screen by convention.
+- LEAVE "Not set" in `savedText` and `moneyCards`: the same word for different rules (no goals left and €0, no items).

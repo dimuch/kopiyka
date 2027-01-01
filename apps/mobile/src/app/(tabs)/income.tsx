@@ -1,5 +1,3 @@
-import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useThemedStyles } from '@/appearance/AppearanceContext';
@@ -20,8 +18,8 @@ import { tabTitle } from '@/data/tabItems';
 import { useCopyPrevious } from '@/data/useCopyPrevious';
 import { useIncome } from '@/data/useIncome';
 import { useSummary } from '@/data/useSummary';
-import { eur, kyivMonth, monthName, shiftMonth, toCents } from '@/format';
-import { parseMonthParam } from '@/linkParams';
+import { useRouteMonth } from '@/data/useRouteMonth';
+import { eur, monthName, shiftMonth, toCents } from '@/format';
 import { usePushOnce } from '@/pushOnce';
 import { type Palette, space } from '@/theme';
 
@@ -35,10 +33,7 @@ export default function Income() {
   const rowCard = useCardStyle('none');
   const pushOnce = usePushOnce();
   const { ledger } = useSession();
-  const params = useLocalSearchParams<{ month?: string | string[] }>();
-  const [thisMonth] = useState(() => kyivMonth(new Date()));
-  // A missing or malformed month opens the current one.
-  const month = parseMonthParam(params.month) ?? thisMonth;
+  const { month, thisMonth, setMonth } = useRouteMonth();
   const { items, error, reload } = useIncome(ledger.ledgerId, month);
   const ended = month < thisMonth;
   const previousMonth = shiftMonth(month, -1);
@@ -65,13 +60,7 @@ export default function Income() {
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
       <ScreenHeader
-        title={
-          <MonthSwitcher
-            title={tabTitle('income')}
-            month={month}
-            onChange={(next) => router.setParams({ month: next })}
-          />
-        }
+        title={<MonthSwitcher title={tabTitle('income')} month={month} onChange={setMonth} />}
         trailing={
           // Like Budget's "+"; an ended month can't change, and nothing shows before the month loads.
           items && !ended ? (

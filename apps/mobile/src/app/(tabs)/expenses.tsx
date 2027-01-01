@@ -1,4 +1,4 @@
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { Animated, type ScrollViewInstance, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -26,8 +26,8 @@ import { tabTitle } from '@/data/tabItems';
 import { useUndoOffer } from '@/data/undo';
 import { useCategoryOrder } from '@/data/useCategoryOrder';
 import { useMonth } from '@/data/useMonth';
-import { dayLabel, eur, kyivMonth, monthName, toCents } from '@/format';
-import { parseMonthParam } from '@/linkParams';
+import { useRouteMonth } from '@/data/useRouteMonth';
+import { dayLabel, eur, monthName, toCents } from '@/format';
 import { usePushOnce } from '@/pushOnce';
 import { type Palette, space } from '@/theme';
 
@@ -44,10 +44,7 @@ export default function Expenses() {
   const toastRoom = useToastRoom();
   const cardStyle = useCardStyle('padded');
   const { ledger } = useSession();
-  const params = useLocalSearchParams<{ month?: string | string[] }>();
-  const [thisMonth] = useState(() => kyivMonth(new Date()));
-  // A missing or malformed month opens the current one.
-  const month = parseMonthParam(params.month) ?? thisMonth;
+  const { month, thisMonth, setMonth } = useRouteMonth();
   const ended = month < thisMonth;
   // Categories on a fresh start; the choice isn't remembered between them.
   const [view, setView] = useState<ExpensesView>('categories');
@@ -92,7 +89,7 @@ export default function Expenses() {
   // stay unscrollable.
   function changeMonth(next: string) {
     if (dragging) return;
-    router.setParams({ month: next });
+    setMonth(next);
   }
 
   function changeView(next: ExpensesView) {

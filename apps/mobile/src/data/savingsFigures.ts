@@ -24,7 +24,7 @@ export function goalChoices({ goals, deletedGoals }: SavingsMonth, storedId: num
   ];
 }
 
-/** The month's balances, and what was added and used in it, in integer cents. Goals deleted since count too. */
+/** The month's balances, and what was added and used in it, in integer cents. Goals deleted at €0 since count too. */
 export function savingsTotals({ goals, deletedGoals }: SavingsMonth) {
   const sum = (field: 'balanceEur' | 'addedEur' | 'usedEur') =>
     [...goals, ...deletedGoals].reduce((total, goal) => total + toCents(goal[field]), 0);

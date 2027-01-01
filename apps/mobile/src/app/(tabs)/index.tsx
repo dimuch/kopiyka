@@ -3,14 +3,13 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useThemedStyles } from '@/appearance/AppearanceContext';
 import { useSession } from '@/auth/AuthContext';
-import { type HomeCard, HomeCards } from '@/components/HomeCards';
+import { HomeCards } from '@/components/HomeCards';
 import { PendingInvites } from '@/components/PendingInvites';
 import { useTabBarRoom } from '@/components/TabBar';
 import { Text } from '@/components/Text';
 import { UndoToast, useToastRoom } from '@/components/UndoToast';
 import { moneyCards } from '@/data/homeCards';
 import { useInvites } from '@/data/invites';
-import { expenseCount } from '@/data/monthSummary';
 import { savingsCard } from '@/data/savingsFigures';
 import { useUndoOffer } from '@/data/undo';
 import { useIncome } from '@/data/useIncome';
@@ -21,11 +20,10 @@ import { type Palette, space } from '@/theme';
 
 export default function Home() {
   const styles = useThemedStyles(makeStyles);
-  const { ledger, user } = useSession();
+  const { ledger } = useSession();
   const [month] = useState(() => kyivMonth(new Date()));
   // No error block: the cards still navigate, and the figures stay "—" until a load succeeds.
   const { data, error, reload } = useMonth(ledger.ledgerId, month);
-  const count = data?.expenses.length;
   // This month's income from every member (brief 061); it loads and fails on its own, beside the month.
   const income = useIncome(ledger.ledgerId, month);
   // The current month's list, so its total is what's saved now.
@@ -39,19 +37,6 @@ export default function Home() {
   });
   const barRoom = useTabBarRoom();
   const toastRoom = useToastRoom();
-
-  const cards: HomeCard[] = [
-    ...moneyCards({ data, error }, income),
-    savingsCard(savings),
-    {
-      title: 'Statistics',
-      href: '/statistics',
-      icon: 'stats',
-      figure: count === undefined ? null : expenseCount(count),
-      failed: error,
-    },
-    { title: 'Settings', href: '/settings', icon: 'settings', figure: user.username, failed: false },
-  ];
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
@@ -76,7 +61,7 @@ export default function Home() {
           onAccept={invites.accept}
           onDecline={invites.decline}
         />
-        <HomeCards cards={cards} />
+        <HomeCards cards={[...moneyCards({ data, error }, income), savingsCard(savings)]} />
       </ScrollView>
       {toast.offer ? <UndoToast offer={toast.offer} onUndo={toast.restore} /> : null}
     </SafeAreaView>

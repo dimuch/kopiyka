@@ -61,7 +61,7 @@ only linked to pages that stay in the tab bar.
     the parsing and the tab bar | Verify: on web, the arrows change `?month=` and scroll a long month to the top; leaving
     and coming back by the tab bar, also from a category's page, keeps the month; `/expenses?month=abc` opens this month;
     the arrows do nothing while a row is dragged
-- [ ] 2. Remove the Statistics and Settings cards from Home
+- [x] 2. Remove the Statistics and Settings cards from Home
   - Files: apps/mobile/src/app/(tabs)/index.tsx
   - Change: delete both cards, `count`, `user`, and the `expenseCount` and `HomeCard` imports; pass
     `[...moneyCards(…), savingsCard(savings)]` straight to `HomeCards`. `expenseCount` keeps its other callers, so nothing

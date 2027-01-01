@@ -381,9 +381,10 @@ async function hasBudget(conn: PoolConnection, ledgerId: number, first: string):
 export type CopyResult = 'copied' | 'budget_exists' | 'no_previous_budget';
 
 /**
- * Sets up a 'YYYY-MM' month with no budget (no live category) with the previous month's live categories, every
- * planned amount at €0 (brief 036). Rows removed from it earlier are deleted first, with their amounts: their Undo
- * then answers 404, and their expenses stay deleted.
+ * Sets up a 'YYYY-MM' month with no budget (no live category) with the previous month's live categories and their
+ * planned amounts (brief 149). The income rule (brief 060) isn't checked, on purpose: a month can be set up before its
+ * income is known. Rows removed from it earlier are deleted first, with their amounts: their Undo then answers 404,
+ * and their expenses stay deleted.
  */
 export async function copyPreviousMonth(db: Db, ledgerId: number, month: string): Promise<CopyResult> {
   const first = monthStart(month);
@@ -407,6 +408,16 @@ export async function copyPreviousMonth(db: Db, ledgerId: number, month: string)
        SELECT m.category_id, ?, m.display_name FROM category_months m JOIN categories c ON c.category_id = m.category_id
         WHERE c.ledger_id = ? AND c.deleted_at IS NULL AND m.deleted_at IS NULL AND m.list_month = ?`,
       [first, ledgerId, previous],
+    );
+    // Joined on the new month's rows: a category removed from the previous month still has its amount there.
+    await conn.query(
+      `INSERT INTO category_budgets (category_id, budget_month, planned_eur)
+       SELECT b.category_id, ?, b.planned_eur
+         FROM category_budgets b
+         JOIN category_months m ON m.category_id = b.category_id AND m.list_month = ?
+         JOIN categories c ON c.category_id = b.category_id
+        WHERE c.ledger_id = ? AND b.budget_month = ?`,
+      [first, first, ledgerId, previous],
     );
     return 'copied';
   });

@@ -708,7 +708,9 @@ describe.skipIf(!(await testDbReachable()))('categories API (MySQL)', () => {
         })
       ).json().categories as Array<{ techName: string; plannedEur: string }>;
 
-    it("sets up a month with the previous month's list, in its order, at €0", async () => {
+    it("sets up a month with the previous month's list, in its order, with its planned amounts", async () => {
+      // A removed category keeps its amount in its own month, so the copy has to leave it behind.
+      expect((await plan(await idOf('eating_out'), auth, owner.ledgerId, '2026-10', '30.00')).statusCode).toBe(204);
       expect((await removeFrom(await idOf('eating_out'))).statusCode).toBe(204);
       expect((await plan(await idOf('rent'), auth, owner.ledgerId, '2026-10', '120.00')).statusCode).toBe(204);
       expect((await copy('2026-11')).statusCode).toBe(204);
@@ -716,8 +718,44 @@ describe.skipIf(!(await testDbReachable()))('categories API (MySQL)', () => {
       expect(await listOf('2026-11')).toEqual(await listOf('2026-10'));
       expect(await listOf('2026-11')).toHaveLength(14);
       expect(await listOf('2026-09')).toHaveLength(15);
-      expect(new Set((await plannedIn('2026-11')).map((c) => c.plannedEur))).toEqual(new Set(['0.00']));
+      const planned = (await plannedIn('2026-11')).filter((c) => c.plannedEur !== '0.00');
+      expect(planned.map((c) => [c.techName, c.plannedEur])).toEqual([['rent', '120.00']]);
+      const [budgets] = await db.query<RowDataPacket[]>(
+        "SELECT category_id FROM category_budgets WHERE budget_month = '2026-11-01'",
+      );
+      expect(budgets).toEqual([{ category_id: await idOf('rent') }]);
       expect((await plannedIn('2026-10')).find((c) => c.techName === 'rent')?.plannedEur).toBe('120.00');
+    });
+
+    // Brief 149: the copy is the one way past the income rule (brief 060), which holds again right after it.
+    it.each([
+      { income: null, over: '200.01' },
+      { income: '100.00', over: '100.01' },
+    ])('copies amounts above an income of $income, and still refuses a raise after', async ({ income, over }) => {
+      const planIn = async (techName: string, month: string, amount: string) =>
+        plan(await idOf(techName), auth, owner.ledgerId, month, amount);
+      const addIncome = (amount: string) =>
+        app.inject({
+          method: 'POST',
+          url: `/api/ledgers/${owner.ledgerId}/months/2026-11/income`,
+          payload: { title: 'salary', amount },
+          headers: auth,
+        });
+      expect((await planIn('rent', '2026-10', '120.00')).statusCode).toBe(204);
+      expect((await planIn('groceries', '2026-10', '80.00')).statusCode).toBe(204);
+      if (income) await storeIncome('2026-11', income);
+
+      expect((await copy('2026-11')).statusCode).toBe(204);
+      const planned = Object.fromEntries((await plannedIn('2026-11')).map((c) => [c.techName, c.plannedEur]));
+      expect(planned).toMatchObject({ rent: '120.00', groceries: '80.00' });
+
+      const raise = await planIn('rent', '2026-11', '120.01');
+      expect([raise.statusCode, raise.json()]).toEqual([409, { error: 'over_income', overEur: over }]);
+      expect((await planIn('rent', '2026-11', '110.00')).statusCode).toBe(204);
+      expect((await addIncome('50.00')).statusCode).toBe(201);
+      expect((await planIn('groceries', '2026-11', '80.01')).statusCode).toBe(409);
+      expect((await addIncome('200.00')).statusCode).toBe(201);
+      expect((await planIn('groceries', '2026-11', '90.00')).statusCode).toBe(204);
     });
 
     it('refuses a month that has a budget', async () => {
@@ -742,9 +780,11 @@ describe.skipIf(!(await testDbReachable()))('categories API (MySQL)', () => {
     });
 
     it('starts a month whose categories were all removed afresh', async () => {
+      expect((await plan(await idOf('gym'), auth, owner.ledgerId, '2026-10', '20.00')).statusCode).toBe(204);
       await storeMonthList(db, owner.ledgerId, '2026-11', []);
       // November is under the income rule (brief 060).
-      await storeIncome('2026-11', '15.00');
+      await storeIncome('2026-11', '25.00');
+      expect((await plan(await idOf('rent'), auth, owner.ledgerId, '2026-11', '10.00')).statusCode).toBe(204);
       expect((await plan(await idOf('gym'), auth, owner.ledgerId, '2026-11', '15.00')).statusCode).toBe(204);
       const gym = await addSpend('gym', '2026-11-02', '15.00');
       await db.query(
@@ -757,8 +797,9 @@ describe.skipIf(!(await testDbReachable()))('categories API (MySQL)', () => {
 
       expect((await copy('2026-11')).statusCode).toBe(204);
       expect(await listOf('2026-11')).toHaveLength(15);
-      // The removed rows' amounts go with them: a copy starts at €0.
-      expect((await plannedIn('2026-11')).find((c) => c.techName === 'gym')?.plannedEur).toBe('0.00');
+      // The removed rows' amounts go with them: every amount is the previous month's.
+      const planned = (await plannedIn('2026-11')).filter((c) => c.plannedEur !== '0.00');
+      expect(planned.map((c) => [c.techName, c.plannedEur])).toEqual([['gym', '20.00']]);
       expect((await expense('GET', gym)).statusCode).toBe(404);
       expect((await restoreTo(await idOf('gym'), auth, owner.ledgerId, '2026-11')).json()).toEqual({
         error: 'not_found',

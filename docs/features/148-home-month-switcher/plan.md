@@ -73,7 +73,7 @@ only linked to pages that stay in the tab bar.
     then the figure with `flex: 1`, right-aligned, still on one line. The name keeps its full width and an overlong figure
     is cut with "…". Update the JSDoc ("grid").
   - Verify: web at 390 and 320pt, light and dark, in the app and the demo, with `€123,456.78` and "€1,234.56 short"
-- [ ] 4. Show savings held by since-deleted goals on Home's card
+- [x] 4. Show savings held by since-deleted goals on Home's card
   - Files: apps/mobile/src/data/savingsFigures.ts, apps/mobile/test/savingsFigures.test.ts
   - Change: `savingsCard` says "Not set" only when there are no live goals **and** the total is €0. Today it ignores
     `deletedGoals`, so a past month whose only goal was emptied and deleted later would read "Not set" on Home and €300 on

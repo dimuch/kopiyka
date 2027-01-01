@@ -131,6 +131,7 @@ describe('savingsCard', () => {
     ['failed', null, true, null],
     ['no goals', month([]), false, 'Not set'],
     ['only a goal deleted this month', month([], [goal('0.00', '0.00', '300.00')]), false, 'Not set'],
+    ['only a goal deleted since that still held money', month([], [goal('300.00', '0.00')]), false, '€300'],
     ['goals at €0', month([goal('0.00', '0.00')]), false, '€0'],
     ['goals', month([goal('150.10', '0.10'), goal('20.20', '0.20')]), false, '€170.30'],
     ['goals short together', month([goal('50.00', '0.00'), goal('-70.00', '0.00')]), false, '€20 short'],

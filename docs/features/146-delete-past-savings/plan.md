@@ -183,4 +183,14 @@ About 230 changed lines without the brief and plan, a third of them tests.
 
 ## Deviations
 
+- Slice 4: after a delete the page was left during, the lock comes off, or Back would stay disabled on a page that's only covered
+  by another. Still focused, it stays on.
+- Web checks done on 2027-01-01, at 390px unless said: slice 2: 1–4 (4's January entry opened, not saved); slice 3; slice 4: 1–8 with
+  320px and dark, where the goal below €0 (1) was checked in brief 145. Not done: iPhone and VoiceOver.
+
 ## Consolidate
+
+- `offerGoalUndo` — EXTRACT, planned in slice 3: the bin, the form and the warning all call it.
+- `remove` on the goal's page — LEAVE. The form's goes through `run`, which also saves and locks a modal; here the page can be
+  left, so what happens after the answer differs. The rule itself is on the server.
+- `endedEntryText` — LEAVE. `lockedText` and `monthEndedText` start the same and say something else.

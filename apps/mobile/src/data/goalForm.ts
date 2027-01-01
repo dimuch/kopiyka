@@ -1,6 +1,7 @@
 import type { SavingsGoal } from '@/api/types';
 import { normalizeName } from '@/data/categoryName';
-import { normalizePlanned } from '@/format';
+import { balanceText } from '@/data/savingsFigures';
+import { normalizePlanned, toCents } from '@/format';
 
 /** A goal's fields as the API takes them: `starting` in EUR ('12.50', ≥ 0), and an icon key or null for the letter. */
 export interface GoalFields {
@@ -39,6 +40,25 @@ export function changedGoalFields(
 
 /** What the form says for a goal that was deleted meanwhile, or never was in this ledger. */
 export const GOAL_GONE = 'This goal isn’t there any more.';
+
+/**
+ * What deleting a goal with money in it, or short of it, takes away (brief 145). If its balance reaches €0 while this
+ * shows, the API keeps its past figures instead; Undo works either way.
+ */
+export function deleteGoalWarning({ name, balanceEur }: Pick<SavingsGoal, 'name' | 'balanceEur'>): {
+  title: string;
+  body: string;
+} {
+  const cents = toCents(balanceEur);
+  const balance = balanceText(cents);
+  return {
+    title: `Delete “${name}”?`,
+    body:
+      `${cents < 0 ? `It’s ${balance}` : `It holds ${balance}`}. ` +
+      'The goal and the money added to it disappear from every month, ended ones too. ' +
+      'Expenses paid from it stay, but no longer name it. You can undo right after.',
+  };
+}
 
 /** The text for a refused change to a goal; null for a failure that trying again may fix. */
 export function goalRefusedText(code: string | null): string | null {

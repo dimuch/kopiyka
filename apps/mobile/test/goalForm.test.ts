@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { changedGoalFields, checkGoal, goalRefusedText } from '@/data/goalForm';
+import { changedGoalFields, checkGoal, deleteGoalWarning, goalRefusedText } from '@/data/goalForm';
 
 const nameError = { error: 'A name needs 1 to 40 characters.' };
 const amountError = { error: 'Enter an amount in euros, like 120 or 120.50.' };
@@ -33,6 +33,22 @@ describe('changedGoalFields', () => {
     [{ name: 'Vacation', starting: '500.00', icon: null }, { icon: null }],
   ])('%j against Vacation gives %j', (fields, expected) => {
     expect(changedGoalFields(fields, vacation)).toEqual(expected);
+  });
+});
+
+describe('deleteGoalWarning', () => {
+  it.each([
+    ['100.00', 'It holds €100.'],
+    ['100.50', 'It holds €100.50.'],
+    ['-20.00', 'It’s €20 short.'],
+    ['0.00', 'It holds €0.'],
+  ])('names the goal and its balance of %s', (balanceEur, balance) => {
+    expect(deleteGoalWarning({ name: 'Vacation', balanceEur })).toEqual({
+      title: 'Delete “Vacation”?',
+      body:
+        `${balance} The goal and the money added to it disappear from every month, ended ones too. ` +
+        'Expenses paid from it stay, but no longer name it. You can undo right after.',
+    });
   });
 });
 

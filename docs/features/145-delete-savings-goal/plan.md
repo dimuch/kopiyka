@@ -130,7 +130,7 @@ About 500 changed lines, half of them tests: over the 400 limit, see the first o
     - errors: `withMoney=maybe` 400; restore's 400, 401, non-member 404, and 404 for an unknown, a live and another ledger's
       goal;
       the delete's 404s also with `withMoney`, writing nothing.
-- [ ] 4. Say what deleting a savings goal with money removes (~60 lines)
+- [x] 4. Say what deleting a savings goal with money removes (~60 lines)
   - Files: apps/mobile/src/data/savings.ts, apps/mobile/src/data/goalForm.ts, apps/mobile/src/data/monthEnded.ts,
     apps/mobile/src/api/types.ts, apps/mobile/test/goalForm.test.ts
   - Change: the functions, constant and comments in Contracts. Warning: title `Delete “Vacation”?`; body `It holds €100.` (or

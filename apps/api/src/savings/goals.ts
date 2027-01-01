@@ -39,6 +39,13 @@ export const GOAL_MOVES = `(SELECT goal_id, entry_date AS moved_on, amount_eur A
                             SELECT savings_goal_id, expense_date, 0, amount_eur
                               FROM expenses WHERE deleted_at IS NULL AND savings_goal_id IS NOT NULL)`;
 
+/**
+ * SQL that is true when goal `g` was deleted with its money (brief 145): it counts in no month and nothing but its own
+ * restore brings it back. One deleted at €0 isn't: its past figures stay. The flag alone may be left from before a goal
+ * came back, so it takes both.
+ */
+export const GOAL_IS_GONE = '(g.deleted_at IS NOT NULL AND g.deleted_with_money)';
+
 /** SQL for the balance of goal `g`, grouped by goal, over the joined GOAL_MOVES. */
 export const GOAL_BALANCE = 'g.starting_eur + COALESCE(SUM(m.added_eur - m.used_eur), 0)';
 
@@ -74,7 +81,8 @@ export async function loadGoal(
 /**
  * A ledger's goals over months `first…last` ('YYYY-MM-01' each, both included), oldest first. Deleted goals come apart
  * from the others, and only when they held money at the period's end or moved any in it: an app that doesn't know of
- * them (1.37.0 and earlier) would show one as a goal to edit. The month's list and Statistics share it, so they agree.
+ * them (1.37.0 and earlier) would show one as a goal to edit. One deleted with its money never comes. The month's list
+ * and Statistics share it, so they agree.
  */
 export async function goalsInPeriod(
   db: Db,
@@ -87,7 +95,7 @@ export async function goalsInPeriod(
             COALESCE(SUM(CASE WHEN m.moved_on >= ? THEN m.added_eur END), 0) AS added_eur,
             COALESCE(SUM(CASE WHEN m.moved_on >= ? THEN m.used_eur END), 0) AS used_eur
        FROM savings_goals g LEFT JOIN ${GOAL_MOVES} m ON m.goal_id = g.goal_id AND m.moved_on <= LAST_DAY(?)
-      WHERE g.ledger_id = ?
+      WHERE g.ledger_id = ? AND NOT ${GOAL_IS_GONE}
       GROUP BY g.goal_id
      HAVING g.deleted_at IS NULL OR balance_eur <> 0 OR MAX(m.moved_on) >= ?
       ORDER BY g.goal_id`,
@@ -102,13 +110,13 @@ export async function goalsInPeriod(
 
 /**
  * `{ month: 'YYYY-MM', saved_eur }`, one row per month of `first…last` in which money moved: added less used, over all
- * of the ledger's goals, deleted ones too. The rows go with summary/periodRows.ts's, and `addRows` sums them.
+ * of the ledger's goals, ones deleted at €0 too. The rows go with summary/periodRows.ts's, and `addRows` sums them.
  */
 export async function savedRows(db: Db, ledgerId: number, first: string, last: string): Promise<RowDataPacket[]> {
   const [saved] = await db.query<RowDataPacket[]>(
     `SELECT DATE_FORMAT(m.moved_on, '%Y-%m') AS month, SUM(m.added_eur - m.used_eur) AS saved_eur
        FROM savings_goals g JOIN ${GOAL_MOVES} m ON m.goal_id = g.goal_id
-      WHERE g.ledger_id = ? AND m.moved_on BETWEEN ? AND LAST_DAY(?)
+      WHERE g.ledger_id = ? AND NOT ${GOAL_IS_GONE} AND m.moved_on BETWEEN ? AND LAST_DAY(?)
       GROUP BY month`,
     [ledgerId, first, last],
   );
@@ -116,15 +124,16 @@ export async function savedRows(db: Db, ledgerId: number, first: string, last: s
 }
 
 /**
- * Brings back this ledger's deleted goals whose balance is no longer €0. Call it after any write that can change what
- * expenses took from a goal, in the same transaction and under the ledger's lock, so a goal's deletion can't come between.
+ * Brings back this ledger's goals deleted at €0 whose balance is now another. Call it after any write that can change
+ * what expenses took from a goal, in the same transaction and under the ledger's lock, so a goal's deletion can't come
+ * between.
  */
 export async function restoreGoalsWithMoney(conn: PoolConnection, ledgerId: number): Promise<void> {
   // Read first, then written by id: one UPDATE with this join would lock other ledgers' entries and expenses too.
   const [rows] = await conn.query<RowDataPacket[]>(
     `SELECT g.goal_id, ${GOAL_BALANCE} AS balance_eur
        FROM savings_goals g LEFT JOIN ${GOAL_MOVES} m ON m.goal_id = g.goal_id
-      WHERE g.ledger_id = ? AND g.deleted_at IS NOT NULL
+      WHERE g.ledger_id = ? AND g.deleted_at IS NOT NULL AND NOT ${GOAL_IS_GONE}
       GROUP BY g.goal_id
      HAVING balance_eur <> 0`,
     [ledgerId],

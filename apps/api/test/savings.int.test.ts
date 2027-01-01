@@ -31,10 +31,14 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
   /** The NBU's answer; a test may swap it. */
   let fetchRate: RateFetcher;
 
-  async function storeGoal(name: string, { starting = '0.00', deleted = false, user = owner } = {}): Promise<number> {
+  async function storeGoal(
+    name: string,
+    { starting = '0.00', deleted = false, withMoney = false, user = owner } = {},
+  ): Promise<number> {
     const [res] = await db.query<ResultSetHeader>(
-      'INSERT INTO savings_goals (ledger_id, name, icon, starting_eur, deleted_at) VALUES (?, ?, ?, ?, ?)',
-      [user.ledgerId, name, null, starting, deleted ? clock : null],
+      `INSERT INTO savings_goals (ledger_id, name, icon, starting_eur, deleted_at, deleted_with_money)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [user.ledgerId, name, null, starting, deleted ? clock : null, withMoney],
     );
     return res.insertId;
   }
@@ -127,7 +131,7 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
    * Sends a request in the middle of its goal's deletion, between the balance check and the write: it must wait for the
    * ledger's lock, and answers once the goal is deleted.
    */
-  async function whileGoalIsDeleted(goalId: number, send: () => ReturnType<typeof removeEntry>) {
+  async function whileGoalIsDeleted(goalId: number, send: () => ReturnType<typeof removeEntry>, withMoney = false) {
     const conn = await db.getConnection();
     try {
       await conn.beginTransaction();
@@ -138,7 +142,11 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
         new Promise((resolve) => setTimeout(() => resolve('waiting'), 300)),
       ]);
       expect(first).toBe('waiting');
-      await conn.query('UPDATE savings_goals SET deleted_at = ? WHERE goal_id = ?', [clock, goalId]);
+      await conn.query('UPDATE savings_goals SET deleted_at = ?, deleted_with_money = ? WHERE goal_id = ?', [
+        clock,
+        withMoney,
+        goalId,
+      ]);
       await conn.commit();
       return await answer;
     } finally {
@@ -1262,6 +1270,113 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
           amountUah: '0.00',
         },
       ]);
+    });
+
+    describe('deleted with its money', () => {
+      /** A goal deleted with €200 in it: €500 was added in October, and an expense of 2 November took €300. */
+      async function goneGoal(): Promise<{ goalId: number; expenseId: number }> {
+        const goalId = await storeGoal('Trip', { deleted: true, withMoney: true });
+        await storeEntry(goalId, '2026-10-01', '500.00');
+        return { goalId, expenseId: await storeExpense(goalId, '2026-11-02', '300.00') };
+      }
+      const storedLink = async (expenseId: number): Promise<number | null> => {
+        const [rows] = await db.query<RowDataPacket[]>('SELECT savings_goal_id FROM expenses WHERE expense_id = ?', [
+          expenseId,
+        ]);
+        return rows[0]!.savings_goal_id;
+      };
+      const isDeleted = async (goalId: number) => (await storedGoals()).find((goal) => goal.goalId === goalId)!.deleted;
+
+      it('counts in no month, while one deleted at €0 still does', async () => {
+        const gone = await storeGoal('Trip', { deleted: true, withMoney: true, starting: '40.00' });
+        await storeEntry(gone, '2026-10-01', '500.00');
+        await storeExpense(gone, '2026-10-02', '100.00');
+        const { goalId: spent } = await spentGoal();
+        const saved = async (from: string, to: string) => {
+          const url = `/api/ledgers/${owner.ledgerId}/summary?from=${from}&to=${to}`;
+          const summary = (await app.inject({ method: 'GET', url, headers: auth })).json();
+          const ids = summary.deletedGoals.map((goal: { goalId: number }) => goal.goalId);
+          return [summary.totals.savedEur, summary.goals, ids];
+        };
+
+        expect((await list('?month=2026-10')).json()).toMatchObject({
+          goals: [],
+          deletedGoals: [{ goalId: spent, balanceEur: '300.00' }],
+        });
+        expect((await list('?month=2026-11')).json()).toMatchObject({
+          goals: [],
+          deletedGoals: [{ goalId: spent, balanceEur: '0.00' }],
+        });
+        expect(await saved('2026-10', '2026-10')).toEqual(['300.00', [], [spent]]);
+        expect(await saved('2026-11', '2026-11')).toEqual(['-300.00', [], [spent]]);
+        expect(await saved('2026-10', '2026-11')).toEqual(['0.00', [], [spent]]);
+      });
+
+      it('leaves its expense as it was, naming no goal', async () => {
+        const { expenseId } = await goneGoal();
+        const same = {
+          expenseId,
+          categoryId: car,
+          expenseDate: '2026-11-02',
+          amountEur: '300.00',
+          savingsGoalId: null,
+        };
+        const url = `/api/ledgers/${owner.ledgerId}/expenses`;
+        const alone = await app.inject({ method: 'GET', url: `${url}/${expenseId}`, headers: auth });
+        expect(alone.json()).toMatchObject(same);
+        const month = await app.inject({ method: 'GET', url: `${url}?month=2026-11`, headers: auth });
+        expect(month.json().expenses).toMatchObject([same]);
+      });
+
+      it('stays deleted whatever happens to its expense, which keeps its hidden link', async () => {
+        const { goalId, expenseId } = await goneGoal();
+        const changes: Array<[number, () => ReturnType<typeof expense>]> = [
+          [200, () => expense('PUT', `/${expenseId}`, tyres({ amount: '260' }))],
+          [204, () => expense('DELETE', `/${expenseId}`)],
+          [200, () => expense('POST', `/${expenseId}/restore`)],
+          [204, () => category('DELETE')],
+          [204, () => category('POST', '/restore')],
+        ];
+        for (const [status, change] of changes) {
+          const res = await change();
+          expect(res.statusCode).toBe(status);
+          if (status === 200) expect(res.json().savingsGoalId).toBeNull();
+          expect([await isDeleted(goalId), await storedLink(expenseId)]).toEqual([true, goalId]);
+        }
+      });
+
+      it('can’t be named by an edit, and one naming none clears the link for good', async () => {
+        const { goalId, expenseId } = await goneGoal();
+        const named = await expense('PUT', `/${expenseId}`, tyres({ savingsGoalId: goalId }));
+        expect([named.statusCode, named.json()]).toEqual([400, { error: 'unknown_goal' }]);
+        expect(await storedLink(expenseId)).toBe(goalId);
+
+        expect((await expense('PUT', `/${expenseId}`, tyres({ savingsGoalId: null }))).statusCode).toBe(200);
+        expect([await isDeleted(goalId), await storedLink(expenseId)]).toEqual([true, null]);
+      });
+
+      it('does not come back with an entry deleted before it', async () => {
+        const { goalId } = await goneGoal();
+        const entryId = await storeEntry(goalId, '2026-11-03', '5.00', true);
+        const before = await storedEntries();
+        const res = await restoreEntry(entryId);
+        expect([res.statusCode, res.json()]).toEqual([404, { error: 'not_found' }]);
+        expect(await storedEntries()).toEqual(before);
+        expect(await isDeleted(goalId)).toBe(true);
+      });
+
+      it('does not come back when its expense’s deletion waited for its own', async () => {
+        const { goalId, expenseId } = await goneGoal();
+        await db.query('UPDATE savings_goals SET deleted_at = NULL, deleted_with_money = 0');
+        const res = await whileGoalIsDeleted(goalId, () => expense('DELETE', `/${expenseId}`), true);
+        expect(res.statusCode).toBe(204);
+        expect(await isDeleted(goalId)).toBe(true);
+      });
+
+      it('is listed again once it is live, even with the flag left set by an older release', async () => {
+        const goalId = await storeGoal('Trip', { withMoney: true, starting: '5.00' });
+        expect(await listed()).toMatchObject([{ goalId, balanceEur: '5.00' }]);
+      });
     });
   });
 });

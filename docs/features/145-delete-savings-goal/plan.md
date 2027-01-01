@@ -88,7 +88,7 @@ About 500 changed lines, half of them tests: over the 400 limit, see the first o
   - Change: the column above, with 023's `information_schema` check.
   - Tests: the new file, like 023's → column type, NOT NULL and default 0; a goal inserted without it gets 0; run again after
     its `schema_migrations` row is removed, the shape is the same and nothing fails.
-- [ ] 2. Leave a goal deleted with its money out of every figure (~140 lines)
+- [x] 2. Leave a goal deleted with its money out of every figure (~140 lines)
   - Files: apps/api/src/savings/goals.ts, apps/api/src/savings/entryRoutes.ts, apps/api/src/expenses/routes.ts,
     apps/api/test/savings.int.test.ts
   - Change:

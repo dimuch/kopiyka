@@ -9,7 +9,7 @@ import { type Currency, isPositiveAmount } from '../money.js';
 import { checkMonthOpen } from '../monthChecks.js';
 import { priceAtDate } from '../rates/pricing.js';
 import { RateDate } from '../rates/service.js';
-import { GoalParams, loadGoal } from './goals.js';
+import { GOAL_IS_GONE, GoalParams, loadGoal } from './goals.js';
 
 /** Money added to a goal (brief 139b), at the NBU rate of its date. */
 export interface SavingsEntryDto {
@@ -45,8 +45,8 @@ export function toEntryDto(row: RowDataPacket): SavingsEntryDto {
 }
 
 /**
- * An entry of this ledger: a live one in a live goal, or with `deleted` a soft-deleted one (for its restore), whatever
- * became of its goal. Null when there's none.
+ * An entry of this ledger: a live one in a live goal, or with `deleted` a soft-deleted one (for its restore), unless its
+ * goal was deleted with its money. Null when there's none.
  */
 async function loadEntry(
   db: Db | PoolConnection,
@@ -57,7 +57,7 @@ async function loadEntry(
   const [rows] = await db.query<RowDataPacket[]>(
     `SELECT ${ENTRY_COLUMNS} FROM savings_entries s JOIN savings_goals g ON g.goal_id = s.goal_id
       WHERE s.entry_id = ? AND g.ledger_id = ?
-        AND ${deleted ? 's.deleted_at IS NOT NULL' : 's.deleted_at IS NULL AND g.deleted_at IS NULL'}`,
+        AND ${deleted ? `s.deleted_at IS NOT NULL AND NOT ${GOAL_IS_GONE}` : 's.deleted_at IS NULL AND g.deleted_at IS NULL'}`,
     [entryId, ledgerId],
   );
   return rows[0] ? toEntryDto(rows[0]) : null;
@@ -143,7 +143,8 @@ export async function savingsEntryRoutes(app: FastifyInstance, deps: AppDeps): P
     return reply.code(204).send();
   });
 
-  // A goal deleted since comes back with its entry, at €0.00 too: in a deleted goal nobody could reach the entry again.
+  // A goal deleted at €0 since comes back with its entry, one of €0.00 too: in a deleted goal nobody could reach the
+  // entry again.
   app.post('/api/ledgers/:id/savings/entries/:entryId/restore', guards, async (req, reply) => {
     const { entryId } = EntryParams.parse(req.params);
     const ledgerId = req.ledger!.ledgerId;

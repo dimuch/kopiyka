@@ -79,7 +79,7 @@ parameter and an additive migration. Old apps are refused as before, and the pre
 
 About 500 changed lines, half of them tests: over the 400 limit, see the first open question.
 
-- [ ] 0. Bump version to 1.44.0
+- [x] 0. Bump version to 1.44.0
   - Files: package.json, apps/mobile/app.json
   - Change: set both to 1.44.0
 - [ ] 1. Record whether a savings goal was deleted with its money (~50 lines)

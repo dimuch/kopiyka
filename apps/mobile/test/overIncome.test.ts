@@ -10,6 +10,20 @@ describe('overIncomeText', () => {
     expect(overIncomeText('over_income', { error: 'over_income', overEur })).toBe(text);
   });
 
+  it.each([
+    ['10199.00', 'Planned would exceed income (€10,199) by €50.'],
+    ['0.00', 'Planned would exceed income (€0) by €50.'],
+    ['-100.50', 'Planned would exceed income (−€100.50) by €50.'],
+  ])('names the income for %s', (incomeAfterSavingsEur, text) => {
+    expect(overIncomeText('over_income', { error: 'over_income', overEur: '50.00', incomeAfterSavingsEur })).toBe(text);
+  });
+
+  it.each([undefined, 10199, 'abc', '10199'])('leaves the income out for %s', (incomeAfterSavingsEur) => {
+    expect(overIncomeText('over_income', { error: 'over_income', overEur: '50.00', incomeAfterSavingsEur })).toBe(
+      'Planned would exceed income by €50.',
+    );
+  });
+
   it.each([undefined, 150, 'abc', '12.5', '-1.00'])('falls back to no amount for overEur %s', (overEur) => {
     expect(overIncomeText('over_income', { error: 'over_income', overEur })).toBe('Planned would exceed income.');
   });

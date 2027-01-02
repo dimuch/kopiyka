@@ -8,6 +8,8 @@ import {
   authHeader,
   badMonthReply,
   clearData,
+  insertGoal,
+  insertSavingsEntry,
   offlineRates,
   makeUser,
   resetSchema,
@@ -770,7 +772,10 @@ describe.skipIf(!(await testDbReachable()))('categories API (MySQL)', () => {
       expect(planned).toMatchObject({ rent: '120.00', groceries: '80.00' });
 
       const raise = await planIn('rent', '2026-11', '120.01');
-      expect([raise.statusCode, raise.json()]).toEqual([409, { error: 'over_income', overEur: over }]);
+      expect([raise.statusCode, raise.json()]).toEqual([
+        409,
+        { error: 'over_income', overEur: over, incomeAfterSavingsEur: income ?? '0.00' },
+      ]);
       expect((await planIn('rent', '2026-11', '110.00')).statusCode).toBe(204);
       expect((await addIncome('50.00')).statusCode).toBe(201);
       expect((await planIn('groceries', '2026-11', '80.01')).statusCode).toBe(409);
@@ -1463,14 +1468,20 @@ describe.skipIf(!(await testDbReachable()))('categories API (MySQL)', () => {
     it('stores no icon when the edit is over income', async () => {
       await storeIncome('2026-11', '100.00');
       const refused = await editNovember('rent', { amount: '101', icon: 'house' });
-      expect([refused.statusCode, refused.json()]).toEqual([409, { error: 'over_income', overEur: '1.00' }]);
+      expect([refused.statusCode, refused.json()]).toEqual([
+        409,
+        { error: 'over_income', overEur: '1.00', incomeAfterSavingsEur: '100.00' },
+      ]);
       expect(await storedIcon(await idOf('rent'))).toBeNull();
     });
 
     it('stores neither when the amount is over income', async () => {
       await storeIncome('2026-11', '100.00');
       const refused = await editNovember('rent', { name: 'home', amount: '101' });
-      expect([refused.statusCode, refused.json()]).toEqual([409, { error: 'over_income', overEur: '1.00' }]);
+      expect([refused.statusCode, refused.json()]).toEqual([
+        409,
+        { error: 'over_income', overEur: '1.00', incomeAfterSavingsEur: '100.00' },
+      ]);
       expect(await fieldsIn(await idOf('rent'), '2026-11')).toEqual({ displayName: 'rent', plannedEur: '0.00' });
       expect(await storedPlan('rent')).toBeUndefined();
     });
@@ -1496,7 +1507,10 @@ describe.skipIf(!(await testDbReachable()))('categories API (MySQL)', () => {
       const before = await categoryCount();
 
       const refused = await addNovember('pets', '20.01');
-      expect([refused.statusCode, refused.json()]).toEqual([409, { error: 'over_income', overEur: '0.01' }]);
+      expect([refused.statusCode, refused.json()]).toEqual([
+        409,
+        { error: 'over_income', overEur: '0.01', incomeAfterSavingsEur: '100.00' },
+      ]);
       expect(await categoryCount()).toBe(before);
       expect(await listOf('2026-11')).not.toContain('pets');
 
@@ -1526,7 +1540,10 @@ describe.skipIf(!(await testDbReachable()))('categories API (MySQL)', () => {
       const stamp = await removedAt(rent);
 
       const refused = await addNovember('rent', '101');
-      expect([refused.statusCode, refused.json()]).toEqual([409, { error: 'over_income', overEur: '1.00' }]);
+      expect([refused.statusCode, refused.json()]).toEqual([
+        409,
+        { error: 'over_income', overEur: '1.00', incomeAfterSavingsEur: '100.00' },
+      ]);
       expect(await removedAt(rent)).toEqual(stamp);
       expect(await storedPlan('rent')).toBe('80.00');
 
@@ -1574,8 +1591,34 @@ describe.skipIf(!(await testDbReachable()))('categories API (MySQL)', () => {
       expect((await planNovember('rent', '100')).statusCode).toBe(204);
       const refused = await planNovember('groceries', '0.01');
       expect(refused.statusCode).toBe(409);
-      expect(refused.json()).toEqual({ error: 'over_income', overEur: '0.01' });
+      expect(refused.json()).toEqual({ error: 'over_income', overEur: '0.01', incomeAfterSavingsEur: '100.00' });
       expect(await storedPlan('groceries')).toBeUndefined();
+    });
+
+    it('holds a raise and an add to the income after savings', async () => {
+      await storeIncome('2026-11', '14599.00');
+      await insertSavingsEntry(db, await insertGoal(db, owner.ledgerId), '2026-11-02', '4400.00', owner.userId);
+
+      const raise = await planNovember('rent', '10199.01');
+      const refusal = [409, { error: 'over_income', overEur: '0.01', incomeAfterSavingsEur: '10199.00' }];
+      expect([raise.statusCode, raise.json()]).toEqual(refusal);
+      expect(await storedPlan('rent')).toBeUndefined();
+      expect((await planNovember('rent', '10199')).statusCode).toBe(204);
+      const added = await addNovember('pets', '0.01');
+      expect([added.statusCode, added.json()]).toEqual(refusal);
+    });
+
+    it('takes a lower plan, but no higher one, in a month that savings took below its plan', async () => {
+      await storeIncome('2026-11', '100.00');
+      await storePlan('rent', '90.00');
+      await insertSavingsEntry(db, await insertGoal(db, owner.ledgerId), '2026-11-02', '30.00', owner.userId);
+
+      expect((await planNovember('rent', '85')).statusCode).toBe(204);
+      const refused = await planNovember('rent', '86');
+      expect([refused.statusCode, refused.json()]).toEqual([
+        409,
+        { error: 'over_income', overEur: '16.00', incomeAfterSavingsEur: '70.00' },
+      ]);
     });
 
     it('lets a month that is over move back but never further', async () => {
@@ -1585,7 +1628,7 @@ describe.skipIf(!(await testDbReachable()))('categories API (MySQL)', () => {
       expect((await planNovember('rent', '120')).statusCode).toBe(204);
       const refused = await planNovember('rent', '121');
       expect(refused.statusCode).toBe(409);
-      expect(refused.json()).toEqual({ error: 'over_income', overEur: '171.00' });
+      expect(refused.json()).toEqual({ error: 'over_income', overEur: '171.00', incomeAfterSavingsEur: '0.00' });
       expect(await storedPlan('rent')).toBe('120.00');
 
       expect((await removeFrom(await idOf('groceries'), auth, owner.ledgerId, '2026-11')).statusCode).toBe(204);
@@ -1660,14 +1703,17 @@ describe.skipIf(!(await testDbReachable()))('categories API (MySQL)', () => {
 
       // 130 is planned against 100.
       const incomeUrl = `/api/ledgers/${owner.ledgerId}/income/${incomeId}`;
-      for (const [call, overEur] of [
-        [() => planNovember('groceries', '51'), '31.00'],
-        [() => addNovember('pets', '10'), '40.00'],
-        [() => changeIncome(incomeId, '90'), '40.00'],
-        [() => app.inject({ method: 'DELETE', url: incomeUrl, headers: auth }), '130.00'],
+      for (const [call, overEur, incomeAfterSavingsEur] of [
+        [() => planNovember('groceries', '51'), '31.00', '100.00'],
+        [() => addNovember('pets', '10'), '40.00', '100.00'],
+        [() => changeIncome(incomeId, '90'), '40.00', '90.00'],
+        [() => app.inject({ method: 'DELETE', url: incomeUrl, headers: auth }), '130.00', '0.00'],
       ] as const) {
         const refused = await call();
-        expect([refused.statusCode, refused.json()]).toEqual([409, { error: 'over_income', overEur }]);
+        expect([refused.statusCode, refused.json()]).toEqual([
+          409,
+          { error: 'over_income', overEur, incomeAfterSavingsEur },
+        ]);
       }
 
       expect((await planNovember('groceries', '40')).statusCode).toBe(204);

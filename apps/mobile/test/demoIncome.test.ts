@@ -122,14 +122,18 @@ describe('demo income limit', () => {
       body: { title: 'Salary', amount: '100' },
     });
 
-    expect(await refusal(call)).toEqual([409, 'over_income', { error: 'over_income', overEur: '50.00' }]);
+    expect(await refusal(call)).toEqual([
+      409,
+      'over_income',
+      { error: 'over_income', overEur: '50.00', incomeAfterSavingsEur: '100.00' },
+    ]);
   });
 
   it('refuses a delete that leaves planned above income', async () => {
     expect(await refusal(fixtureStore()('/api/ledgers/1/income/20', { method: 'DELETE' }))).toEqual([
       409,
       'over_income',
-      { error: 'over_income', overEur: '150.00' },
+      { error: 'over_income', overEur: '150.00', incomeAfterSavingsEur: '0.00' },
     ]);
   });
 

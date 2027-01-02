@@ -295,6 +295,8 @@ No migration, so rollback works after each part.
 ## Follow-ups
 
 - The follow-up from 149 in BACKLOG.md (Undo above income) closes with part 3.
+- `storeGoal` and a savings-entry insert are written in four API integration test files. Part 3 changes some of them again:
+  move both to `test/helpers.ts` there (review of part 1).
 
 ## Deviations
 

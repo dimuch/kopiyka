@@ -98,7 +98,7 @@ Why: §8b, "behaviour-preserving refactor" that touches shipped app code
   - Change: `remove` is one `runAction` call; `clearError` isn't taken from the hook, as nothing else uses it.
   - Tests: categoryRemove.test, goalForm.test and monthEnded.test pass unmodified.
   - Verify: browser check, remove category and delete goal.
-- [ ] 4. Use the submit hook in the savings forms (~90 lines)
+- [x] 4. Use the submit hook in the savings forms (~90 lines)
   - Files: apps/mobile/src/app/savings-entry.tsx, apps/mobile/src/app/goal-form.tsx
   - Change: as slice 1. `savings-entry`'s `save` keeps `locked` with `ended`; its `remove` has no guard. `goal-form`'s
     `refused` opens `/delete-goal` on `goal_not_empty` and returns `{ text: null, isGone: false }`; its

@@ -1,7 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { useAnnouncedError } from '@/announcedError';
 import { ApiError } from '@/api/apiError';
 import type { Currency, SavingsEntry, SavingsGoalEntries } from '@/api/types';
 import { useColors, useThemedStyles } from '@/appearance/AppearanceContext';
@@ -23,6 +22,7 @@ import { deleteEntry, restoreEntry, saveEntry } from '@/data/savings';
 import { setPendingUndo } from '@/data/undo';
 import { useGoal } from '@/data/useGoal';
 import { rateLabel, useRate } from '@/data/useRate';
+import { useFormSubmit } from '@/formSubmit';
 import { eur, kyivToday, normalizeAmount, otherAmountText, toCents } from '@/format';
 import { parseIdParam, parseMonthParam } from '@/linkParams';
 import { savingsTab } from '@/savingsTab';
@@ -101,11 +101,7 @@ function EntryForm({
   const [storedOther, setStoredOther] = useState<string | null>(
     entry ? (entry.enteredCurrency === 'UAH' ? entry.amountEur : entry.amountUah) : null,
   );
-  const { error, showError, clearError } = useAnnouncedError();
-  // The entry or its goal was deleted meanwhile: saving again can't help.
-  const [gone, setGone] = useState(false);
-  // `busy` disables the button only after a re-render; two presses in one tick would both get here.
-  const inFlight = useRef(false);
+  const { error, showError, clearError, gone, runAction } = useFormSubmit(setBusy);
   const locked = busy || gone || ended;
 
   const rate = useRate(date);
@@ -113,23 +109,22 @@ function EntryForm({
 
   /** Runs a save or a delete of an entry dated `day`, then leaves; a refusal or failure keeps the form open. */
   async function run(action: () => Promise<void>, day: string, failed: string) {
-    inFlight.current = true;
-    setBusy(true);
-    clearError();
-    try {
-      await action();
-      leave();
-    } catch (err) {
-      const code = err instanceof ApiError ? err.code : null;
-      setGone(code === 'not_found');
-      showError(entryRefusedText(code, day.slice(0, 7), !entry) ?? failed);
-      inFlight.current = false;
-      setBusy(false);
-    }
+    await runAction(
+      async () => {
+        await action();
+        leave();
+      },
+      (err) => {
+        const code = err instanceof ApiError ? err.code : null;
+        const text = entryRefusedText(code, day.slice(0, 7), !entry) ?? failed;
+        // The entry or its goal was deleted meanwhile: saving again can't help.
+        return { text, isGone: code === 'not_found' };
+      },
+    );
   }
 
   async function save() {
-    if (inFlight.current || locked) return;
+    if (locked) return;
     const amount = normalizeAmount(amountText);
     if (!amount) {
       showError('Enter an amount above 0, like 120 or 120.50.');
@@ -145,7 +140,6 @@ function EntryForm({
 
   // At once, with no question first, as for an expense: Undo covers a slip.
   async function remove({ entryId, entryDate, amountEur }: SavingsEntry) {
-    if (inFlight.current || gone) return;
     await run(
       async () => {
         await deleteEntry(ledger.ledgerId, entryId);

@@ -1,7 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
-import { useAnnouncedError } from '@/announcedError';
 import { ApiError } from '@/api/apiError';
 import type { IncomeItem } from '@/api/types';
 import { useColors, useThemedStyles } from '@/appearance/AppearanceContext';
@@ -19,6 +18,7 @@ import { addIncome, deleteIncome, updateIncome } from '@/data/income';
 import { monthEndedText } from '@/data/monthEnded';
 import { overIncomeText } from '@/data/overIncome';
 import { useIncome } from '@/data/useIncome';
+import { useFormSubmit } from '@/formSubmit';
 import { monthName, normalizeAmount } from '@/format';
 import { parseIdParam, parseMonthParam } from '@/linkParams';
 import { type Palette, space } from '@/theme';
@@ -127,11 +127,7 @@ function IncomeForm({
   const styles = useThemedStyles(makeStyles);
   const [title, setTitle] = useState(initial?.title ?? '');
   const [amountText, setAmountText] = useState(initial?.amountEur ?? '');
-  const { error, showError, clearError } = useAnnouncedError();
-  // The month ended, or the item left it meanwhile: saving again can't help.
-  const [gone, setGone] = useState(false);
-  // `busy` disables the button only after a re-render; two presses in one tick would both get here.
-  const inFlight = useRef(false);
+  const { error, showError, clearError, gone, runAction } = useFormSubmit(setBusy);
   const locked = busy || gone;
 
   function edit(setter: (value: string) => void, typed: string) {
@@ -141,28 +137,26 @@ function IncomeForm({
 
   /** Runs a save or a delete, then leaves; a refusal or failure keeps the form open with its reason. */
   async function run(action: () => Promise<void>, failed: string) {
-    inFlight.current = true;
-    setBusy(true);
-    clearError();
-    try {
-      await action();
-      leave(month);
-    } catch (err) {
-      const code = err instanceof ApiError ? err.code : null;
-      // An over-income refusal keeps the form open, so a smaller cut can still be saved (brief 060).
-      const overIncome = err instanceof ApiError ? overIncomeText(err.code, err.body) : null;
-      setGone(code === 'month_ended' || code === 'not_found');
-      showError(
-        overIncome ??
-          (code === 'month_ended' ? monthEndedText(month) : code === 'not_found' ? notListedText(month) : failed),
-      );
-      inFlight.current = false;
-      setBusy(false);
-    }
+    await runAction(
+      async () => {
+        await action();
+        leave(month);
+      },
+      (err) => {
+        const code = err instanceof ApiError ? err.code : null;
+        // An over-income refusal keeps the form open, so a smaller cut can still be saved (brief 060).
+        const overIncome = err instanceof ApiError ? overIncomeText(err.code, err.body) : null;
+        const text =
+          overIncome ??
+          (code === 'month_ended' ? monthEndedText(month) : code === 'not_found' ? notListedText(month) : failed);
+        // The month ended, or the item left it meanwhile: saving again can't help.
+        return { text, isGone: code === 'month_ended' || code === 'not_found' };
+      },
+    );
   }
 
   async function save() {
-    if (inFlight.current || gone) return;
+    if (locked) return;
     const name = normalizeName(title);
     if (name === null) {
       showError('A title needs 1 to 40 characters.');
@@ -178,7 +172,7 @@ function IncomeForm({
 
   // At once, with no confirm and no Undo: the API has no restore for income (brief 061).
   async function deleteItem() {
-    if (inFlight.current || gone || !remove) return;
+    if (!remove) return;
     await run(remove, 'Couldn’t delete. Check your connection and try again.');
   }
 

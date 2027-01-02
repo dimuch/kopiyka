@@ -87,7 +87,7 @@ Why: §8b, "behaviour-preserving refactor" that touches shipped app code
   - Tests: `formSubmit.test.ts`, five cases on the real hook, listed below. Break the hook by hand (drop the
     `inFlight.current` check, then the unlock) and see them fail.
   - Verify: browser check, actual end. `yarn mobile export:web && yarn mobile check-builds`.
-- [ ] 2. Use the submit hook in the income and category forms (~95 lines)
+- [x] 2. Use the submit hook in the income and category forms (~95 lines)
   - Files: apps/mobile/src/app/income-item.tsx, apps/mobile/src/components/CategoryForm.tsx
   - Change: as slice 1. `deleteItem` keeps `if (!remove) return;`. `CategoryForm` calls `runAction` from its `submit` and
     keeps both "a corrected save can still go through" comments.

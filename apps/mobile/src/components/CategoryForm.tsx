@@ -1,6 +1,5 @@
 import { type ReactNode, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, type TextInputInstance, View } from 'react-native';
-import { useAnnouncedError } from '@/announcedError';
 import { ApiError } from '@/api/apiError';
 import type { Category } from '@/api/types';
 import { useColors, useThemedStyles } from '@/appearance/AppearanceContext';
@@ -12,6 +11,7 @@ import { fieldStyle, symbolStyle, TextField } from '@/components/TextField';
 import { type CategoryFields, checkFields } from '@/data/categoryForm';
 import { nameRefusedText } from '@/data/categoryName';
 import { overIncomeText } from '@/data/overIncome';
+import { useFormSubmit } from '@/formSubmit';
 import { monthName } from '@/format';
 import { type Palette, space } from '@/theme';
 
@@ -46,38 +46,30 @@ export function CategoryForm({
   const [nameText, setNameText] = useState(current?.displayName ?? '');
   const [amountText, setAmountText] = useState(current?.plannedEur ?? '');
   const [icon, setIcon] = useState(current?.icon ?? null);
-  const { error, showError, clearError } = useAnnouncedError();
-  // The month ended, or the edited category left it, meanwhile: saving again can't help.
-  const [gone, setGone] = useState(false);
-  // `busy` disables the button only after a re-render; two presses in one tick would both get here.
-  const inFlight = useRef(false);
+  const { error, showError, clearError, gone, runAction } = useFormSubmit(setBusy);
   const amountInput = useRef<TextInputInstance>(null);
 
   async function submit() {
-    if (inFlight.current || gone) return;
+    if (busy || gone) return;
     const fields = checkFields(nameText, amountText, current);
     if ('error' in fields) {
       showError(fields.error);
       return;
     }
-    inFlight.current = true;
-    setBusy(true);
-    clearError();
-    try {
-      await save({ ...fields, icon });
-    } catch (err) {
-      const code = err instanceof ApiError ? err.code : null;
-      // An over-income or name refusal leaves the fields editable, so a corrected save can still go through.
-      const overIncome = err instanceof ApiError ? overIncomeText(err.code, err.body) : null;
-      setGone(code === 'month_ended' || (code === 'not_found' && current !== null));
-      showError(
-        overIncome ??
+    await runAction(
+      () => save({ ...fields, icon }),
+      (err) => {
+        const code = err instanceof ApiError ? err.code : null;
+        // An over-income or name refusal leaves the fields editable, so a corrected save can still go through.
+        const overIncome = err instanceof ApiError ? overIncomeText(err.code, err.body) : null;
+        const text =
+          overIncome ??
           (code && nameRefusedText(code, fields.name, month, current?.displayName ?? null)) ??
-          'Couldn’t save. Check your connection and try again.',
-      );
-      inFlight.current = false;
-      setBusy(false);
-    }
+          'Couldn’t save. Check your connection and try again.';
+        // The month ended, or the edited category left it, meanwhile: saving again can't help.
+        return { text, isGone: code === 'month_ended' || (code === 'not_found' && current !== null) };
+      },
+    );
   }
 
   return (

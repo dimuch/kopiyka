@@ -298,4 +298,15 @@ No migration, so rollback works after each part.
 
 ## Deviations
 
+- 1.4: `apps/mcp/test/flow.test.ts` also changed: its fake income reply needed the three totals.
+
 ## Consolidate
+
+### Part 1
+
+CONSOLIDATE: reused 0 · extracted 1 · left 2
+
+- Extracted within 1.2 and 1.4: `figuresOf` (the summary's totals and months), `incomeTotals` (both connector tools).
+- Left: earned − added to savings in the income route and in `figuresOf`, two one-line subtractions over `savedRows`, with a
+  test that they agree (see Not doing).
+- Left: `toCents` in `apps/mcp` and in `apps/api`, a copy on purpose, because the connector can't import from the API.

@@ -131,7 +131,7 @@ No migration, so rollback works after each part.
 
 ### Part 1: API figures, End and the connector
 
-- [ ] 1.0. Bump version to 1.49.0
+- [x] 1.0. Bump version to 1.49.0
   - Files: package.json, apps/mobile/app.json
   - Change: set both to 1.49.0
 - [ ] 1.1. Say what was earned and saved with a month's income (~85 lines)

@@ -134,8 +134,9 @@ rule, refusal or DTO in `categories`, `expenses`, `income` or `rates` changes `s
   They change what ended months show as Saved, Income, Left, Start and End
   (brief 150), never Spent.
 - **Money is free or in a savings goal** (brief 150). Adding to a goal lowers
-  the month's Income, Left and End; an expense paid from a goal counts as
-  Spent but lowers neither Left nor End. `savedRows` (`savings/goals.ts`) is
+  the month's Income, End and what it has left (`leftAfterSavingsEur`); an
+  expense paid from a goal counts as Spent, also against its category's plan,
+  but lowers neither End nor `leftAfterSavingsEur`. `savedRows` (`savings/goals.ts`) is
   the one definition; a goal's starting amount counts in no month.
 - **Errors**: API replies `{ error: 'snake_case_code' }`; Zod errors become
   400 via the global handler; the app maps codes to human text at the screen

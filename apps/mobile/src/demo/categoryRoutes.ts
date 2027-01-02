@@ -314,7 +314,7 @@ export const categoryRoutes: Route[] = [
       const row = monthRow(data, id, month, true) ?? refuse(404, 'not_found');
       // 409 here, unlike an add's 400: the request is fine, the month's names now clash with it (brief 037).
       if (nameTaken(data, month, rowName(data, row), id)) refuse(409, 'name_taken');
-      refuseOverIncome(data, month, { plannedCents: data.planned.get(plannedKey(id, month)) ?? 0, incomeCents: 0 });
+      // Its planned amount comes back too, even above the month's income (brief 151).
       // Exactly what its removal took: an expense deleted earlier on its own keeps its own number.
       for (const expense of data.expenses) {
         if (expense.categoryId === id && expense.removal === row.removal) expense.removal = null;

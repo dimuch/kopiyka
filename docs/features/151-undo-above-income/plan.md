@@ -65,7 +65,7 @@ client loses anything, and there is no migration, so rollback stays possible.
     3. Rename "answers name_taken and month_ended before over_income on an Undo" to "still refuses an Undo above income
        when the name is taken or the month has ended, writing nothing". It also checks that `removedAt(rent)` is
        unchanged and an expense removed with rent stays deleted after each refusal.
-- [ ] 2. Let the demo's Undo ignore income too, and drop the Undo bar's income text (~60 lines)
+- [x] 2. Let the demo's Undo ignore income too, and drop the Undo bar's income text (~60 lines)
   - Files: apps/mobile/src/demo/categoryRoutes.ts, apps/mobile/src/app/delete-category.tsx,
     apps/mobile/test/demoCategories.test.ts
   - Change: remove `refuseOverIncome` from the restore route, with a short comment why (brief 151). In

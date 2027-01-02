@@ -71,6 +71,23 @@ describe.skipIf(!(await testDbReachable()))('GET /api/ledgers/:id/months/:month/
     return res.insertId;
   }
 
+  async function storeGoal(starting = '0.00'): Promise<number> {
+    const [res] = await db.query<ResultSetHeader>(
+      "INSERT INTO savings_goals (ledger_id, name, starting_eur) VALUES (?, 'School', ?)",
+      [owner.ledgerId, starting],
+    );
+    return res.insertId;
+  }
+
+  async function storeSavingsEntry(goalId: number, date: string, amount: string): Promise<void> {
+    await db.query(
+      `INSERT INTO savings_entries (goal_id, entry_date, amount_eur, amount_uah, eur_uah_rate, entered_currency,
+                                    created_by)
+       VALUES (?, ?, ?, '0.00', '50.0000', 'EUR', ?)`,
+      [goalId, date, amount, owner.userId],
+    );
+  }
+
   const balance = (month: string, headers: Record<string, string> = auth, ledgerId = owner.ledgerId) =>
     app.inject({ method: 'GET', url: `/api/ledgers/${ledgerId}/months/${month}/balance`, headers });
 
@@ -236,6 +253,90 @@ describe.skipIf(!(await testDbReachable()))('GET /api/ledgers/:id/months/:month/
       expect((await balance('2026-10')).json()).toEqual({
         balance: { openingEur: '0.00', closingEur: '-35.00', actual: false },
       });
+    });
+  });
+
+  describe('with savings', () => {
+    beforeEach(async () => {
+      await storeMonthList(db, owner.ledgerId, '2026-11', []);
+      await storeIncome('2026-11', '5000.00');
+    });
+
+    /** A month's Start and End. */
+    const startEnd = async (month: string) => {
+      const { openingEur, closingEur } = (await balance(month)).json().balance;
+      return [openingEur, closingEur];
+    };
+
+    it('ends a month, and starts the next, without what was added to a goal; a starting amount doesn’t count', async () => {
+      await storeExpense('2026-11-03', '100.00');
+      await storeSavingsEntry(await storeGoal('250.00'), '2026-11-30', '4400.00');
+      at = new Date('2026-12-10T10:00:00Z');
+      auth = await authHeader(app, owner, at);
+
+      expect(await startEnd('2026-11')).toEqual(['0.00', '500.00']); // 5000 − 100 − 4400
+      expect(await startEnd('2026-12')).toEqual(['500.00', '500.00']);
+    });
+
+    it('takes an expense paid from a goal from savings, and any other from End', async () => {
+      const goalId = await storeGoal();
+      await storeSavingsEntry(goalId, '2026-11-02', '1500.00');
+      const tyres = await storeExpense('2026-11-03', '1000.00');
+      expect(await startEnd('2026-11')).toEqual(['0.00', '2500.00']);
+
+      await db.query('UPDATE expenses SET savings_goal_id = ? WHERE expense_id = ?', [goalId, tyres]);
+      expect(await startEnd('2026-11')).toEqual(['0.00', '3500.00']);
+    });
+
+    it('moves the End by exactly the summary’s left after savings', async () => {
+      const goalId = await storeGoal();
+      await storeSavingsEntry(goalId, '2026-11-02', '1500.50');
+      const tyres = await storeExpense('2026-11-03', '1000.25');
+      await db.query('UPDATE expenses SET savings_goal_id = ? WHERE expense_id = ?', [goalId, tyres]);
+      await storeExpense('2026-11-04', '30.00');
+
+      const summary = await app.inject({
+        method: 'GET',
+        url: `/api/ledgers/${owner.ledgerId}/summary?from=2026-11&to=2026-11`,
+        headers: auth,
+      });
+      expect(summary.json().totals.leftAfterSavingsEur).toBe('3469.50'); // 5000 − 1500.50 − 30
+      expect(await startEnd('2026-11')).toEqual(['0.00', '3469.50']);
+    });
+
+    it('follows an entry, and a goal deleted with its money, through each change and its Undo', async () => {
+      const goalId = await storeGoal();
+      const savings = `/api/ledgers/${owner.ledgerId}/savings`;
+      const entry = (amount: string) => ({ entryDate: '2026-11-21', amount, currency: 'EUR' });
+      /** Sends the change, then gives its reply's body and the month's End. */
+      const change = async (method: 'POST' | 'PUT' | 'DELETE', path: string, payload?: object) => {
+        const res = await app.inject({ method, url: `${savings}${path}`, headers: auth, payload });
+        expect(res.statusCode, `${method} ${path}`).toBeLessThan(300);
+        return { body: res.body && res.json(), end: (await startEnd('2026-11'))[1] };
+      };
+
+      const added = await change('POST', `/goals/${goalId}/entries`, entry('400'));
+      expect(added.end).toBe('4600.00');
+      const entryPath = `/entries/${added.body.entryId}`;
+      expect((await change('PUT', entryPath, entry('600'))).end).toBe('4400.00');
+      expect((await change('DELETE', entryPath)).end).toBe('5000.00');
+      expect((await change('POST', `${entryPath}/restore`)).end).toBe('4400.00');
+      expect((await change('DELETE', `/goals/${goalId}?withMoney=true`)).end).toBe('5000.00');
+      expect((await change('POST', `/goals/${goalId}/restore`)).end).toBe('4400.00');
+    });
+
+    it('keeps an imported month and an actual End, and starts the next months from them', async () => {
+      const goalId = await storeGoal();
+      await storeBalance(owner.ledgerId, '2026-10', '0.00', '-35.00');
+      for (const date of ['2026-10-05', '2026-11-05', '2026-12-05']) await storeSavingsEntry(goalId, date, '40.00');
+      expect(await startEnd('2026-10')).toEqual(['0.00', '-35.00']);
+      expect(await startEnd('2026-11')).toEqual(['-35.00', '4925.00']); // −35 + 5000 − 40
+
+      await storeActualEnd('2026-11', '120.00');
+      at = new Date('2026-12-10T10:00:00Z');
+      auth = await authHeader(app, owner, at);
+      expect(await startEnd('2026-11')).toEqual(['-35.00', '120.00']);
+      expect(await startEnd('2026-12')).toEqual(['120.00', '80.00']);
     });
   });
 

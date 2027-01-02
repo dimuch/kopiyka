@@ -6,12 +6,14 @@ import { kyivToday, monthOf, monthStart } from '../dates.js';
 import type { Db } from '../db.js';
 import { centsToString, SIGNED_AMOUNT_RE, toCents } from '../money.js';
 import { MonthParams } from '../monthChecks.js';
+import { savedRows } from '../savings/goals.js';
 import { incomeRows, spentRows } from '../summary/periodRows.js';
 import { carryBalance, type CarriedBalance, type KnownMonths, walkStart } from './carry.js';
 
 /**
- * A month's balances: signed decimal strings, '-180.00'. The month runs from opening to closing; `closingEur` is the
- * End the line shows, and `actual` says it was set by hand (brief 102).
+ * A month's balances, without the money in savings goals (brief 150): signed decimal strings, '-180.00'. The month
+ * runs from opening to closing; `closingEur` is the End the line shows, and `actual` says it was set by hand (brief
+ * 102).
  */
 export interface MonthBalanceDto {
   openingEur: string;
@@ -78,6 +80,10 @@ async function monthBalance(db: Db, ledgerId: number, month: string, now: Date):
     }
     for (const row of await spentRows(db, ledgerId, monthStart(start.from), monthStart(month))) {
       addFlow(row.month, -toCents(row.spent_eur));
+    }
+    // Added less used: money put into a goal leaves the month, and an expense paid from a goal took nothing from it.
+    for (const row of await savedRows(db, ledgerId, monthStart(start.from), monthStart(month))) {
+      addFlow(row.month, -toCents(row.saved_eur));
     }
   }
   return carryBalance(month, start, known, flows);

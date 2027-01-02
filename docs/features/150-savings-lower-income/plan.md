@@ -151,7 +151,7 @@ No migration, so rollback works after each part.
     `leftAfterSavingsEur` while `leftEur` stays income − spent (installed apps); for one month `incomeAfterSavingsEur`
     equals the income endpoint's; a €1,000 expense paid from a goal leaves `leftAfterSavingsEur` unchanged, one not paid
     from it lowers it by €1,000. `demoIncome.test.ts` → the month field.
-- [ ] 1.3. Leave money put into savings out of a month's End (~110 lines)
+- [x] 1.3. Leave money put into savings out of a month's End (~110 lines)
   - Files: apps/api/src/balances/routes.ts, comments in balances/carry.ts, summary/periodRows.ts, savings/routes.ts and
     savings/entryRoutes.ts; .claude/skills/kopiyka-conventions/SKILL.md and its copy from `yarn skills:build`; tests
   - Change: `monthBalance` also subtracts each `savedRows` row's `saved_eur` from that month's flow. Conventions §3 then

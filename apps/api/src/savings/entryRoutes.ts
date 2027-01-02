@@ -64,8 +64,9 @@ async function loadEntry(
 }
 
 /**
- * The money added to savings goals (brief 139b). Any member writes any entry. An ended month takes no new or changed one,
- * but its entries can be deleted and restored: that moves only what was saved (brief 146).
+ * The money added to savings goals (brief 139b). Any member writes any entry. An ended month takes no new or changed
+ * one, but its entries can be deleted and restored: that moves what was saved, and with it the income, left, Start
+ * and End (briefs 146, 150), never what was spent.
  */
 export async function savingsEntryRoutes(app: FastifyInstance, deps: AppDeps): Promise<void> {
   const { db, now } = deps;

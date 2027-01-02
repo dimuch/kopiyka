@@ -66,7 +66,7 @@ export function CategoryForm({
           overIncome ??
           (code && nameRefusedText(code, fields.name, month, current?.displayName ?? null)) ??
           'Couldn’t save. Check your connection and try again.';
-        // The month ended, or the edited category left it, meanwhile: saving again can't help.
+        // The month ended, or the edited category left it, meanwhile.
         return { text, isGone: code === 'month_ended' || (code === 'not_found' && current !== null) };
       },
     );

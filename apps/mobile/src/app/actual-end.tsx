@@ -79,7 +79,7 @@ function ActualEndForm({ month, balance, busy, setBusy }: { month: string; balan
         closeToBudget(month);
       },
       (err) => {
-        // The month lost its line meanwhile: saving again can't help.
+        // The month lost its line meanwhile.
         const noBalance = err instanceof ApiError && err.code === 'no_balance';
         return { text: noBalance ? noBalanceText(month) : failed, isGone: noBalance };
       },

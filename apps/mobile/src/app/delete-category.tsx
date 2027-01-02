@@ -99,7 +99,7 @@ function Confirm({
             : code === 'not_found'
               ? notInMonthText(displayName, month)
               : 'Couldn’t remove. Check your connection and try again.';
-        // The month ended, or the category left it meanwhile: pressing again can't help.
+        // The month ended, or the category left it meanwhile.
         return { text, isGone: code === 'month_ended' || code === 'not_found' };
       },
     );

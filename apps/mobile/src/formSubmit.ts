@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react';
 import { useAnnouncedError } from '@/announcedError';
 
-/** Why an action didn't go through, for the form that ran it. */
 interface Refusal {
   /** Shown and announced; null when the form opened another screen instead. */
   text: string | null;

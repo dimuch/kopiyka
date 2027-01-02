@@ -92,7 +92,7 @@ function GoalForm({
           pushOnce({ pathname: '/delete-goal', params: { goalId: current.goalId, ...(month && { month }) } });
           return { text: null, isGone: false };
         }
-        // The goal was deleted meanwhile: saving again can't help.
+        // The goal was deleted meanwhile.
         return { text: goalRefusedText(code) ?? failed, isGone: code === 'not_found' };
       },
     );

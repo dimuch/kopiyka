@@ -25,6 +25,8 @@ Each validating save starts with `if (locked) return;` (`busy || gone` in `Categ
 
 - Two presses before a re-render run the same closure, so they read the same fields. A valid pair passes validation twice
   and `runAction` drops the second; an invalid pair shows the error twice, as today.
+- Delete and then Save with an invalid field, in one tick, would now show the field's error too. Only a script can do that:
+  a re-render comes between real presses. No second request is sent.
 - After a re-render `locked` is already true, so a late Return can't put a field error on a form that is saving.
 
 The delete and clear handlers need no guard of their own. `savings-entry`'s `remove` must **not** get `locked`: that
@@ -208,16 +210,16 @@ A second tab has no helper, so its changes are real requests and aren't delayed.
 
 ## AC → evidence
 
-| AC                                                | Evidence                                                                                                                                             |
-| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Seven forms use the hook, none has its `inFlight` | `rg -n "inFlight" apps/mobile/src` after slice 4; `rg -l "useFormSubmit" apps/mobile/src` lists the seven and the hook                               |
-| Checks, texts, `gone`, navigation, Undo unchanged | Browser check: the After column equals Base; a success stays locked: formSubmit.test "after a success a second call runs nothing" and browser step 1 |
-| A goal with money opens the warning               | Browser check, "Delete goal, goal has money"                                                                                                         |
-| Web check of each form at 390×844                 | Browser check, steps 1–3 for each row; two presses, one request                                                                                      |
-| `demo-modules.txt` changes only by the new module | `git diff origin/main -- apps/mobile/demo-modules.txt` is one added line; `check-builds` passes in slices 1 and 4                                    |
-| Short names clean                                 | `.claude/skills/kopiyka-refactoring/scripts/find-short-names.sh --diff origin/main` exits 0                                                          |
-| Existing tests pass unmodified                    | `git diff --stat origin/main -- 'apps/*/test'` lists only formSubmit.test.ts; app 682 → 687, API 790 + 2 skipped and mcp 333 unchanged               |
-| Version bumped one patch                          | slice 0                                                                                                                                              |
+| AC                                                | Evidence                                                                                                                                                                              |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Seven forms use the hook, none has its `inFlight` | `rg -n "inFlight" apps/mobile/src` after slice 4; `rg -l "useFormSubmit" apps/mobile/src` lists the seven and the hook                                                                |
+| Checks, texts, `gone`, navigation, Undo unchanged | Browser check: the scripted recordings of the old and new code are identical; a success stays locked: formSubmit.test "after a success a second call runs nothing" and browser step 1 |
+| A goal with money opens the warning               | Browser check, "Delete goal, goal has money"                                                                                                                                          |
+| Web check of each form at 390×844                 | Browser check, steps 1–3 for each row; two presses, one request                                                                                                                       |
+| `demo-modules.txt` changes only by the new module | `git diff origin/main -- apps/mobile/demo-modules.txt` is one added line; `check-builds` passes in slices 1 and 4                                                                     |
+| Short names clean                                 | `.claude/skills/kopiyka-refactoring/scripts/find-short-names.sh --diff origin/main` exits 0                                                                                           |
+| Existing tests pass unmodified                    | `git diff --stat origin/main -- 'apps/*/test'` lists only formSubmit.test.ts; app 682 → 687, API 790 + 2 skipped and mcp 333 unchanged                                                |
+| Version bumped one patch                          | slice 0                                                                                                                                                                               |
 
 ## Not doing (YAGNI)
 

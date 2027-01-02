@@ -58,7 +58,7 @@ function Confirm({ goal, month, busy, setBusy }: { goal: SavingsGoalEntries; mon
       (err) => {
         const code = err instanceof ApiError ? err.code : null;
         const text = goalRefusedText(code) ?? 'Couldn’t delete. Check your connection and try again.';
-        // The goal was deleted meanwhile: pressing again can't help.
+        // The goal was deleted meanwhile.
         return { text, isGone: code === 'not_found' };
       },
     );

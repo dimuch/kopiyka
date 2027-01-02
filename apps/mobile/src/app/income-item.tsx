@@ -149,7 +149,7 @@ function IncomeForm({
         const text =
           overIncome ??
           (code === 'month_ended' ? monthEndedText(month) : code === 'not_found' ? notListedText(month) : failed);
-        // The month ended, or the item left it meanwhile: saving again can't help.
+        // The month ended, or the item left it meanwhile.
         return { text, isGone: code === 'month_ended' || code === 'not_found' };
       },
     );

@@ -117,7 +117,7 @@ function EntryForm({
       (err) => {
         const code = err instanceof ApiError ? err.code : null;
         const text = entryRefusedText(code, day.slice(0, 7), !entry) ?? failed;
-        // The entry or its goal was deleted meanwhile: saving again can't help.
+        // The entry or its goal was deleted meanwhile.
         return { text, isGone: code === 'not_found' };
       },
     );

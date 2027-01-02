@@ -56,7 +56,7 @@ small screens. Both links and both ways to sign in exist today.
     `body`: `flex: 1` → `flexGrow: 1`. About 10 real lines; the rest is indentation (`git diff -w`).
   - Verify: web at 320 × 568 with an error showing: the title and the price can both be scrolled to. At 402 × 874 the
     screen looks as before, centred, with no scrollbar.
-- [ ] 2. Group "Try it now" and "Request access" in a card on the login screen
+- [x] 2. Group "Try it now" and "Request access" in a card on the login screen
   - Files: apps/mobile/src/app/login.tsx
   - Change:
     - `actions` keeps only the two sign-in buttons.
@@ -112,3 +112,5 @@ None.
 ## Deviations
 
 ## Consolidate
+
+Skipped: the branch adds no function, hook, component, route or query.

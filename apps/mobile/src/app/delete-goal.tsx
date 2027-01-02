@@ -1,7 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
-import { useAnnouncedError } from '@/announcedError';
 import { ApiError } from '@/api/apiError';
 import type { SavingsGoalEntries } from '@/api/types';
 import { useSession } from '@/auth/AuthContext';
@@ -15,6 +14,7 @@ import { deleteGoalWarning, goalRefusedText } from '@/data/goalForm';
 import { offerGoalUndo } from '@/data/goalUndo';
 import { deleteGoal } from '@/data/savings';
 import { useGoal } from '@/data/useGoal';
+import { useFormSubmit } from '@/formSubmit';
 import { parseIdParam, parseMonthParam } from '@/linkParams';
 import { savingsTab } from '@/savingsTab';
 import { space } from '@/theme';
@@ -45,29 +45,23 @@ function ConfirmLoader({ goalId, ...confirm }: { goalId: number; month: string |
 function Confirm({ goal, month, busy, setBusy }: { goal: SavingsGoalEntries; month: string | null } & Saving) {
   const { ledger } = useSession();
   const warning = deleteGoalWarning(goal);
-  const { error, showError, clearError } = useAnnouncedError();
-  // The goal was deleted meanwhile: pressing again can't help.
-  const [gone, setGone] = useState(false);
-  // `busy` disables the button only after a re-render; two presses in one tick would both get here.
-  const inFlight = useRef(false);
+  const { error, gone, runAction } = useFormSubmit(setBusy);
 
   async function remove() {
-    if (inFlight.current) return;
-    inFlight.current = true;
-    setBusy(true);
-    clearError();
-    try {
-      await deleteGoal(ledger.ledgerId, goal.goalId, true);
-      offerGoalUndo(ledger.ledgerId, goal);
-      // Past the goal's form and page, which have nothing left to show.
-      router.dismissTo(savingsTab(month));
-    } catch (err) {
-      const code = err instanceof ApiError ? err.code : null;
-      setGone(code === 'not_found');
-      showError(goalRefusedText(code) ?? 'Couldn’t delete. Check your connection and try again.');
-      inFlight.current = false;
-      setBusy(false);
-    }
+    await runAction(
+      async () => {
+        await deleteGoal(ledger.ledgerId, goal.goalId, true);
+        offerGoalUndo(ledger.ledgerId, goal);
+        // Past the goal's form and page, which have nothing left to show.
+        router.dismissTo(savingsTab(month));
+      },
+      (err) => {
+        const code = err instanceof ApiError ? err.code : null;
+        const text = goalRefusedText(code) ?? 'Couldn’t delete. Check your connection and try again.';
+        // The goal was deleted meanwhile: pressing again can't help.
+        return { text, isGone: code === 'not_found' };
+      },
+    );
   }
 
   return (

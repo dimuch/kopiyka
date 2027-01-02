@@ -1,8 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useAnnouncedError } from '@/announcedError';
 import { ApiError } from '@/api/apiError';
 import type { CategoryWithTotals } from '@/api/types';
 import { useThemedStyles } from '@/appearance/AppearanceContext';
@@ -19,6 +18,7 @@ import { removedMessage, removeWarning } from '@/data/categoryRemove';
 import { monthEndedText, restoreRefusedText } from '@/data/monthEnded';
 import { setPendingUndo } from '@/data/undo';
 import { useCategoryTotals } from '@/data/useCategoryTotals';
+import { useFormSubmit } from '@/formSubmit';
 import { parseIdParam, parseMonthParam } from '@/linkParams';
 import { type Palette, space } from '@/theme';
 
@@ -75,42 +75,34 @@ function Confirm({
 }: { category: CategoryWithTotals; month: string; ledgerId: number; toBudget: boolean } & Removing) {
   const styles = useThemedStyles(makeStyles);
   const warning = removeWarning(category, month);
-  const { error, showError, clearError } = useAnnouncedError();
-  // The month ended, or the category left it meanwhile: pressing again can't help.
-  const [gone, setGone] = useState(false);
-
-  // `busy` disables the button only after a re-render; two presses in one tick would both get here.
-  const inFlight = useRef(false);
+  const { error, gone, runAction } = useFormSubmit(setBusy);
 
   async function remove() {
-    if (inFlight.current) return;
-    inFlight.current = true;
-    setBusy(true);
-    clearError();
     const { categoryId, displayName, expenseCount } = category;
-    try {
-      await removeFromMonth(ledgerId, categoryId, month);
-      // The bar uses the confirmed count; the screen it returns to (Budget or Home) takes the offer when it gains focus.
-      setPendingUndo({
-        message: removedMessage(displayName, month, expenseCount),
-        restore: () => restoreToMonth(ledgerId, categoryId, month),
-        // The restore goes back into the removal month, so a month that ended meanwhile refuses it for good.
-        refusedText: (err) => (err instanceof ApiError ? restoreRefusedText(err.code, month) : null),
-      });
-      router.dismissTo(toBudget ? { pathname: '/budget', params: { month } } : '/');
-    } catch (err) {
-      const code = err instanceof ApiError ? err.code : null;
-      const message =
-        code === 'month_ended'
-          ? monthEndedText(month)
-          : code === 'not_found'
-            ? notInMonthText(displayName, month)
-            : 'Couldn’t remove. Check your connection and try again.';
-      setGone(code === 'month_ended' || code === 'not_found');
-      showError(message);
-      inFlight.current = false;
-      setBusy(false);
-    }
+    await runAction(
+      async () => {
+        await removeFromMonth(ledgerId, categoryId, month);
+        // The bar uses the confirmed count; the screen it returns to (Budget or Home) takes the offer when it gains focus.
+        setPendingUndo({
+          message: removedMessage(displayName, month, expenseCount),
+          restore: () => restoreToMonth(ledgerId, categoryId, month),
+          // The restore goes back into the removal month, so a month that ended meanwhile refuses it for good.
+          refusedText: (err) => (err instanceof ApiError ? restoreRefusedText(err.code, month) : null),
+        });
+        router.dismissTo(toBudget ? { pathname: '/budget', params: { month } } : '/');
+      },
+      (err) => {
+        const code = err instanceof ApiError ? err.code : null;
+        const text =
+          code === 'month_ended'
+            ? monthEndedText(month)
+            : code === 'not_found'
+              ? notInMonthText(displayName, month)
+              : 'Couldn’t remove. Check your connection and try again.';
+        // The month ended, or the category left it meanwhile: pressing again can't help.
+        return { text, isGone: code === 'month_ended' || code === 'not_found' };
+      },
+    );
   }
 
   return (

@@ -93,7 +93,7 @@ Why: §8b, "behaviour-preserving refactor" that touches shipped app code
     keeps both "a corrected save can still go through" comments.
   - Tests: overIncome.test, categoryForm.test and categoryName.test pass unmodified.
   - Verify: browser check, income item and category.
-- [ ] 3. Use the submit hook in the two delete confirmations (~105 lines)
+- [x] 3. Use the submit hook in the two delete confirmations (~105 lines)
   - Files: apps/mobile/src/app/delete-category.tsx, apps/mobile/src/app/delete-goal.tsx
   - Change: `remove` is one `runAction` call; `clearError` isn't taken from the hook, as nothing else uses it.
   - Tests: categoryRemove.test, goalForm.test and monthEnded.test pass unmodified.

@@ -2,9 +2,9 @@ import { monthOf, nextMonthStart } from '../dates.js';
 
 /**
  * How a month's Start and End are worked out (brief 102), in cents. A month imported from Notion (brief 085) keeps
- * its stored numbers. Any other month starts at the previous month's End and ends at Start + its income − its spent;
- * the ledger's first month starts at €0. A month's actual End, set by hand, replaces its End either way, so the next
- * month starts from it. Months are 'YYYY-MM'.
+ * its stored numbers. Any other month starts at the previous month's End and ends at Start + its income − its spent −
+ * what it put into savings (brief 150); the ledger's first month starts at €0. A month's actual End, set by hand,
+ * replaces its End either way, so the next month starts from it. Months are 'YYYY-MM'.
  */
 
 export interface MonthBalanceCents {
@@ -52,8 +52,8 @@ export function walkStart(month: string, firstMonth: string, known: KnownMonths)
 }
 
 /**
- * `month`'s Start and End, walking from `start` (`walkStart`). `flows` holds each month's income − spent in cents; a
- * month missing from it had neither.
+ * `month`'s Start and End, walking from `start` (`walkStart`). `flows` holds each month's income − spent − saved in
+ * cents; a month missing from it had neither.
  */
 export function carryBalance(
   month: string,

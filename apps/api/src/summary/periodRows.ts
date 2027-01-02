@@ -4,7 +4,8 @@ import { toCents } from '../money.js';
 
 /**
  * A ledger's income and spent rows for months `first…last` ('YYYY-MM-01' each, both included). Statistics (brief 089)
- * and the month balances (brief 102) read the same rows, so a month's income − spent is one figure in both.
+ * and the month balances (brief 102) read the same rows, so a month's income − spent is one figure in both. What it
+ * saved comes from savings/goals.ts's `savedRows`.
  */
 
 /** `{ month: 'YYYY-MM', income_eur }`, one row per month with income; every member's items count. */

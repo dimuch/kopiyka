@@ -798,7 +798,7 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
       }
     });
 
-    it('changes no figure of income, budgets, expenses, the summary or the month balances', async () => {
+    it('changes no income item, budget or expense, nor what the summary says was earned, spent and left', async () => {
       await storeMonthList(db, owner.ledgerId, '2026-10', []);
       await storeMonthList(db, owner.ledgerId, '2026-11', []);
       await db.query(
@@ -810,7 +810,7 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
          SELECT category_id, '2026-11-20', 'Shop', '30.00', ? FROM categories WHERE ledger_id = ? AND tech_name = 'rent'`,
         [owner.userId, owner.ledgerId],
       );
-      // The figures that count savings do change (income.int.test.ts, summary.int.test.ts), so they are left out here.
+      // The figures that count savings do change (income, summary and balances tests), so they are left out here.
       const savingsFields = [
         'savedEur',
         'goals',
@@ -826,9 +826,7 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
             'categories?month=2026-11',
             'expenses?month=2026-11',
             'summary?from=2026-11&to=2026-11',
-            'months/2026-11/balance',
             'summary?from=2026-10&to=2026-11',
-            'months/2026-10/balance',
           ].map(async (path) => {
             const url = `/api/ledgers/${owner.ledgerId}/${path}`;
             const res = await app.inject({ method: 'GET', url, headers: auth });
@@ -837,8 +835,7 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
           }),
         );
       const before = await figures();
-      expect(before[4]).toMatchObject({ balance: { closingEur: '1970.00' } });
-      expect(before[6]).toMatchObject({ balance: { closingEur: '0.00' } });
+      expect(before[3]).toMatchObject({ totals: { incomeEur: '2000.00', spentEur: '30.00', leftEur: '1970.00' } });
 
       const added = await add(await storeGoal('Vacation'), { amount: '100' });
       expect(added.statusCode).toBe(201);

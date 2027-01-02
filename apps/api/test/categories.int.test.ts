@@ -1597,7 +1597,11 @@ describe.skipIf(!(await testDbReachable()))('categories API (MySQL)', () => {
 
     it('holds a raise and an add to the income after savings', async () => {
       await storeIncome('2026-11', '14599.00');
-      await insertSavingsEntry(db, await insertGoal(db, owner.ledgerId), '2026-11-02', '4400.00', owner.userId);
+      const school = await insertGoal(db, owner.ledgerId);
+      await insertSavingsEntry(db, school, '2026-11-02', '4400.00', owner.userId);
+      // Paid from the goal: it uses what was saved, so it gives the month no more to plan.
+      const fee = await addSpend('rent', '2026-11-03', '1000.00');
+      await db.query('UPDATE expenses SET savings_goal_id = ? WHERE expense_id = ?', [school, fee]);
 
       const raise = await planNovember('rent', '10199.01');
       const refusal = [409, { error: 'over_income', overEur: '0.01', incomeAfterSavingsEur: '10199.00' }];

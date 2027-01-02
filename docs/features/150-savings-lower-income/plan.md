@@ -216,7 +216,7 @@ No migration, so rollback works after each part.
 
 ### Part 3: the plan limit and Undo
 
-- [ ] 3.0. Bump version to 1.51.0
+- [x] 3.0. Bump version to 1.51.0
   - Files: package.json, apps/mobile/app.json
   - Change: set both to 1.51.0
 - [x] 3.1. (shipped on its own as brief 151, #259) Let Undo bring back a category in a month planned above its income (~95 lines, mostly deleted)

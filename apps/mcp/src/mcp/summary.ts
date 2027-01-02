@@ -11,22 +11,33 @@ interface ExpenseAmount {
   amountEur: string;
 }
 
-interface IncomeAmount {
-  amountEur: string;
+/** A month's income totals, as the API works them out. */
+export interface ApiIncomeTotals {
+  earnedEur: string;
+  addedToSavingsEur: string;
+  /** Earned − added to savings; may be negative. */
+  incomeAfterSavingsEur: string;
 }
 
-export const sumCents = (amounts: { amountEur: string }[]) =>
-  amounts.reduce((total, { amountEur }) => total + toCents(amountEur), 0n);
+/** The income totals as the tools answer with them. `total` is what the app shows as the month's income. */
+export function incomeTotals({ earnedEur, addedToSavingsEur, incomeAfterSavingsEur }: ApiIncomeTotals) {
+  return {
+    earned: eur(toCents(earnedEur)),
+    addedToSavings: eur(toCents(addedToSavingsEur)),
+    total: eur(toCents(incomeAfterSavingsEur)),
+  };
+}
 
-/** A month as the Budget and Expenses tabs show it: `left` is planned − spent, `leftToPlan` is income − planned. */
-export function monthSummary(categories: ApiCategory[], expenses: ExpenseAmount[], income: IncomeAmount[]) {
+const sumCents = (amounts: ExpenseAmount[]) => amounts.reduce((total, { amountEur }) => total + toCents(amountEur), 0n);
+
+/** A month's figures: `left` is planned − spent, `leftToPlan` is income after savings − planned. */
+export function monthSummary(categories: ApiCategory[], expenses: ExpenseAmount[], income: ApiIncomeTotals) {
   const rows = categories.map(({ categoryId, displayName, plannedEur }) => {
     const ofCategory = expenses.filter((expense) => expense.categoryId === categoryId);
     return { categoryId, name: displayName, planned: toCents(plannedEur), spent: sumCents(ofCategory), ofCategory };
   });
   const planned = rows.reduce((total, row) => total + row.planned, 0n);
   const spent = rows.reduce((total, row) => total + row.spent, 0n);
-  const incomeTotal = sumCents(income);
 
   return {
     categories: rows.map((row) => ({
@@ -38,6 +49,6 @@ export function monthSummary(categories: ApiCategory[], expenses: ExpenseAmount[
       expenseCount: row.ofCategory.length,
     })),
     totals: { planned: eur(planned), spent: eur(spent), left: eur(planned - spent) },
-    income: { total: eur(incomeTotal), leftToPlan: eur(incomeTotal - planned) },
+    income: { ...incomeTotals(income), leftToPlan: eur(toCents(income.incomeAfterSavingsEur) - planned) },
   };
 }

@@ -58,7 +58,8 @@ function api(call: RecordedCall): Answer {
   if (call.path === '/api/ledgers/1/months/2026-10/income' && call.method === 'POST') {
     return { status: 201, json: { incomeId: 5, title: INCOME_TITLE, amountEur: INCOME_AMOUNT, addedBy: 'olena' } };
   }
-  return { json: { items: [] } };
+  // The only other call: month_summary's read of the month's income.
+  return { json: { items: [], earnedEur: '0.00', addedToSavingsEur: '0.00', incomeAfterSavingsEur: '0.00' } };
 }
 
 describe('the whole connection', () => {

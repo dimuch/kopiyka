@@ -257,15 +257,15 @@ function PeriodMenu({
   );
 }
 
-/** The period's figures: income, planned, spent and what's left; with savings, also what was saved and what's free. */
+/** The period's figures: income after savings, planned, spent and what's left to spend; with savings, also what was saved. */
 function TotalsCard({ totals, savings }: { totals: SummaryTotals; savings: PeriodSavings | null }) {
   const styles = useThemedStyles(makeStyles);
   const figures = [
-    { name: 'Income', cents: toCents(totals.incomeEur) },
+    { name: 'Income', cents: toCents(totals.incomeAfterSavingsEur) },
     { name: 'Planned', cents: toCents(totals.plannedEur) },
     { name: 'Spent', cents: toCents(totals.spentEur) },
-    { name: 'Left', cents: toCents(totals.leftEur) },
-    ...(savings ? [savedFigure(savings.savedCents), { name: 'Free', cents: savings.freeCents }] : []),
+    { name: 'Left', cents: toCents(totals.leftAfterSavingsEur) },
+    ...(savings ? [savedFigure(savings.savedCents)] : []),
   ];
   return (
     <Card padding="none" style={styles.totals}>
@@ -275,7 +275,7 @@ function TotalsCard({ totals, savings }: { totals: SummaryTotals; savings: Perio
           <Text variant="bodyMedium" style={styles.grow}>
             {name}
           </Text>
-          {/* Only Left and Free can be negative: more spent, or set apart, than came in. */}
+          {/* Only Income and Left can be negative: more saved, or spent, than came in. */}
           <Text variant="amount" color={cents < 0 ? 'danger' : 'text'}>
             {eur(cents)}
           </Text>
@@ -419,7 +419,7 @@ function GoalRows({ goals }: { goals: PeriodGoal[] }) {
   );
 }
 
-/** Each month of a longer period, with its income, spent and what's left; in a period with savings, also what's saved. */
+/** Each month of a longer period, with its figures as in the totals card; in a period with savings, also what's saved. */
 function MonthRows({ months, withSaved }: { months: SummaryMonth[]; withSaved: boolean }) {
   const styles = useThemedStyles(makeStyles);
   return (
@@ -429,9 +429,9 @@ function MonthRows({ months, withSaved }: { months: SummaryMonth[]; withSaved: b
       </Text>
       <View style={styles.list}>
         {months.map((month) => {
-          const income = eur(toCents(month.incomeEur));
+          const income = eur(toCents(month.incomeAfterSavingsEur));
           const spent = eur(toCents(month.spentEur));
-          const leftCents = toCents(month.leftEur);
+          const leftCents = toCents(month.leftAfterSavingsEur);
           const label = shortMonthLabel(month.month);
           const figure = withSaved && month.savedEur ? savedFigure(toCents(month.savedEur)) : null;
           const saved = figure && `${figure.name} ${eur(figure.cents)}`;

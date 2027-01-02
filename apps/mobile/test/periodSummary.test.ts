@@ -68,18 +68,18 @@ describe('isEmptySummary', () => {
 
 describe('periodSavings', () => {
   it.each([
-    ['€200 added', [goal('200.00', '0.00')], [], { savedCents: 20000, freeCents: 30000 }],
-    ['€300 used', [goal('0.00', '300.00')], [], { savedCents: -30000, freeCents: 80000 }],
-    // Left €500 is all free: nothing more was set apart than before.
-    ['as much used as added', [goal('100.00', '100.00')], [], { savedCents: 0, freeCents: 50000 }],
+    ['€200 added', [goal('200.00', '0.00')], [], { savedCents: 20000 }],
+    ['€300 used', [goal('0.00', '300.00')], [], { savedCents: -30000 }],
+    // Still an object: the period had savings.
+    ['as much used as added', [goal('100.00', '100.00')], [], { savedCents: 0 }],
     // 0.10 + 150.20 − 30.05
     [
       'more goals, one deleted since',
       [goal('0.10', '0.00'), goal('150.20', '0.00')],
       [goal('0.00', '30.05')],
-      { savedCents: 12025, freeCents: 37975 },
+      { savedCents: 12025 },
     ],
-  ])('%s, with €500 left', (_case, goals, deletedGoals, expected) => {
+  ])('%s', (_case, goals, deletedGoals, expected) => {
     expect(periodSavings(summary({ incomeEur: '2000.00', leftEur: '500.00' }, { goals, deletedGoals }))).toEqual(
       expected,
     );

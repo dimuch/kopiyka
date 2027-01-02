@@ -201,7 +201,7 @@ No migration, so rollback works after each part.
   - Tests: `demoIncome.test.ts` and `demoBalance.test.ts` still pass, unchanged by this slice | Verify: web → €10,199 / €3,790 / €6,409 and the caption; −€ in red when saved past the plan; no change in a month
     without savings; add, edit, delete and Undo an entry, then switch tabs; leave a goal's page during its delete (slowed
     network) and Undo on Budget and on Home.
-- [ ] 2.4. Use income and left after savings in Statistics, without Free (~65 lines)
+- [x] 2.4. Use income and left after savings in Statistics, without Free (~65 lines)
   - Files: data/periodSummary.ts, app/(tabs)/statistics.tsx, periodSummary.test.ts
   - Change: the totals card and "By month" read the new fields; `freeCents` and the Free line go; Saved or Used from
     savings stays. Update the comments this makes stale in statistics.tsx: the card's "what's saved and what's free", and

@@ -22,23 +22,20 @@ export function isEmptySummary(summary: PeriodSummary): boolean {
 
 /** What a period did to the ledger's savings (brief 139i), in integer cents. */
 export interface PeriodSavings {
-  /** Added less used; negative when more was used. */
+  /** Added less used; negative when more was used. An object, so that €0 saved isn't taken for no savings. */
   savedCents: number;
-  /** What's left of the period's income once savings are set apart: left − saved. */
-  freeCents: number;
 }
 
 /**
  * The period's savings, or null when no money was added or used in it: Statistics then shows nothing of savings. An
  * older API sends no goals, which is null too. Goals deleted since count.
  */
-export function periodSavings({ totals, goals = [], deletedGoals = [] }: PeriodSummary): PeriodSavings | null {
+export function periodSavings({ goals = [], deletedGoals = [] }: PeriodSummary): PeriodSavings | null {
   const { addedCents, usedCents } = savingsTotals({ goals, deletedGoals });
   // Not savedCents: €100 added and €100 used is €0 saved, in a period that had savings.
   if (addedCents === 0 && usedCents === 0) return null;
   // The period's own; `savingsTotals`' savedCents is what all goals hold.
-  const savedCents = addedCents - usedCents;
-  return { savedCents, freeCents: toCents(totals.leftEur) - savedCents };
+  return { savedCents: addedCents - usedCents };
 }
 
 /** Added less used, named so that the amount is never negative: 'Saved' €200, or 'Used from savings' €300. */

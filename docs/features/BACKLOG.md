@@ -324,6 +324,8 @@ Each row's outcome is in its brief's folder, `docs/features/<brief>-<slug>/outco
 
 ### Small follow-ups (no brief needed until one is picked)
 
+- Undo of a category removal shows the generic "Couldn’t undo" with Retry when another category in the month now has the name. It could
+  say so (151).
 - Back on a category page opened from a link goes to Expenses on the current month; it could pass the page's month (148).
 - At 320pt, a long Savings figure on Home (`€1,234.56 short`) is cut with "…", which can hide "short" (148).
 - At 320pt, three five-digit amounts with cents (`€22,743.98`) run about 10pt past the card's edge on Expenses and on a category's

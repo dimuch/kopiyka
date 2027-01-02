@@ -3,8 +3,8 @@
 A snapshot so work can pick up in any tool (Claude Code or Copilot) without the chat history.
 Update it when a brief ships, is planned or is dropped.
 
-Snapshot: 2027-01-02, `main` at v1.51.0 (`e56c85ba`, after PR #263: brief 150 is done). Last deploy:
-v1.48.1 (`f60a3d31`), 2027-01-02.
+Snapshot: 2027-01-02, `main` at v1.51.1 (`80513727`, after PR #265: brief 152 is done). Last deploy:
+v1.51.0 (`36f0cc0e`), 2027-01-02.
 
 ## In progress
 
@@ -14,6 +14,11 @@ All nine parts are merged and live. The deploy ran migrations 022 and 023 (the A
 deleting an ordinary expense once in production, and the iPhone and VoiceOver checks in the test plans of #229, #231, #237 and #239.
 
 ## Recently finished
+
+### 152 · Group the login screen: sign in above, try the app below (done: #265, v1.51.1)
+
+Brief and outcome: `docs/features/152-login-groups/`. Signing in is on top, and a "New to Kopiyka?" card below holds "Try it now" and, on
+the web, "Request access". The price line is gone, and the screen scrolls when it doesn't fit. Checked on the iPhone.
 
 ### 150 · Money put into savings lowers the month's income and its End (done: #260, #262, #263, v1.51.0)
 

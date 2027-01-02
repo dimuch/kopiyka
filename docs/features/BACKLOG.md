@@ -13,6 +13,11 @@ v1.47.0 (`847328ad`), 2027-01-01.
 All nine parts are merged and live. The deploy ran migrations 022 and 023 (the API only starts after them). Left: saving, editing and
 deleting an ordinary expense once in production, and the iPhone and VoiceOver checks in the test plans of #229, #231, #237 and #239.
 
+### 151 · Undo a category removal even above the month's income (v1.48.1)
+
+Brief and plan: `docs/features/151-undo-above-income/`. Undo of a category removal no longer checks the month's income, so the
+category, its amount and its expenses always come back. It came from 149's follow-up.
+
 ## Recently finished
 
 ### 149 · Budget: copy last month's planned amounts with its categories (done: #257, v1.48.0)
@@ -319,8 +324,6 @@ Each row's outcome is in its brief's folder, `docs/features/<brief>-<slug>/outco
 
 ### Small follow-ups (no brief needed until one is picked)
 
-- While a month is planned above its income, Undo of removing a category with a planned amount is refused, and its expenses can't come
-  back in the app, although the confirmation says "You can undo right after." Allow that Undo, or change the text (149).
 - Back on a category page opened from a link goes to Expenses on the current month; it could pass the page's month (148).
 - At 320pt, a long Savings figure on Home (`€1,234.56 short`) is cut with "…", which can hide "short" (148).
 - At 320pt, three five-digit amounts with cents (`€22,743.98`) run about 10pt past the card's edge on Expenses and on a category's

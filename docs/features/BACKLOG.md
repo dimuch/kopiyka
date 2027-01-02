@@ -11,7 +11,7 @@ v1.48.0 (`1c96092e`), 2027-01-02.
 ### 150 · Money put into savings lowers the month's income and its End
 
 Brief and plan: `docs/features/150-savings-lower-income/`. Three PRs: the API's figures, End and the connector (v1.49.0), the app's
-screens (v1.50.0), then the plan limit and Undo of a removed category (v1.51.0). Deploy once, after the third.
+screens (v1.50.0), then the plan limit (v1.51.0). Undo of a removed category, once planned for the third, shipped as 151. Deploy once, after the third.
 
 ### 139 · Savings: checks left for the user
 

@@ -219,7 +219,7 @@ No migration, so rollback works after each part.
 - [ ] 3.0. Bump version to 1.51.0
   - Files: package.json, apps/mobile/app.json
   - Change: set both to 1.51.0
-- [ ] 3.1. Let Undo bring back a category in a month planned above its income (~95 lines, mostly deleted)
+- [x] 3.1. (shipped on its own as brief 151, #259) Let Undo bring back a category in a month planned above its income (~95 lines, mostly deleted)
   - Files: apps/api/src/categories/{monthLists,routes}.ts, apps/mobile/src/app/delete-category.tsx,
     apps/mobile/src/demo/categoryRoutes.ts, tests
   - Change: `restoreToMonth` no longer checks income, so its result type, the route and the Undo bar's text lose that case.
@@ -300,6 +300,8 @@ No migration, so rollback works after each part.
 
 ## Deviations
 
+- 3.1 is dropped from part 3: brief 151 (#259, v1.48.1) shipped the same change first. Part 1 is rebased onto it and stays
+  1.49.0; part 3 is now only the plan limit, still minor for the new field in the `over_income` reply.
 - 1.4: `apps/mcp/test/flow.test.ts` also changed: its fake income reply needed the three totals.
 
 ## Consolidate

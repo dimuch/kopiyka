@@ -1,7 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
-import { useAnnouncedError } from '@/announcedError';
 import { ApiError } from '@/api/apiError';
 import type { MonthBalance } from '@/api/types';
 import { useColors, useThemedStyles } from '@/appearance/AppearanceContext';
@@ -15,6 +14,7 @@ import { Text } from '@/components/Text';
 import { fieldStyle, TextField } from '@/components/TextField';
 import { clearActualEnd, setActualEnd } from '@/data/actualEnd';
 import { useMonthBalance } from '@/data/useMonthBalance';
+import { useFormSubmit } from '@/formSubmit';
 import { eur, monthLabel, normalizeBalance, shiftMonth, toCents } from '@/format';
 import { parseMonthParam } from '@/linkParams';
 import { type Palette, space } from '@/theme';
@@ -68,32 +68,26 @@ function ActualEndForm({ month, balance, busy, setBusy }: { month: string; balan
   const styles = useThemedStyles(makeStyles);
   const { ledger } = useSession();
   const [amountText, setAmountText] = useState(balance.closingEur);
-  const { error, showError, clearError } = useAnnouncedError();
-  // The month lost its line meanwhile: saving again can't help.
-  const [gone, setGone] = useState(false);
-  // `busy` disables the buttons only after a re-render; two presses in one tick would both get here.
-  const inFlight = useRef(false);
+  const { error, showError, clearError, gone, runAction } = useFormSubmit(setBusy);
   const locked = busy || gone;
 
   /** Runs a save or a clear, then closes; a refusal or failure keeps the form with its text and its reason. */
   async function run(action: () => Promise<void>, failed: string) {
-    inFlight.current = true;
-    setBusy(true);
-    clearError();
-    try {
-      await action();
-      closeToBudget(month);
-    } catch (err) {
-      const noBalance = err instanceof ApiError && err.code === 'no_balance';
-      setGone(noBalance);
-      showError(noBalance ? noBalanceText(month) : failed);
-      inFlight.current = false;
-      setBusy(false);
-    }
+    await runAction(
+      async () => {
+        await action();
+        closeToBudget(month);
+      },
+      (err) => {
+        // The month lost its line meanwhile.
+        const noBalance = err instanceof ApiError && err.code === 'no_balance';
+        return { text: noBalance ? noBalanceText(month) : failed, isGone: noBalance };
+      },
+    );
   }
 
   async function save() {
-    if (inFlight.current || gone) return;
+    if (locked) return;
     const amount = normalizeBalance(amountText);
     if (amount === null) {
       showError('Enter an amount in euros, like 120 or −35.50.');
@@ -106,7 +100,6 @@ function ActualEndForm({ month, balance, busy, setBusy }: { month: string; balan
   }
 
   async function clearToCalculated() {
-    if (inFlight.current || gone) return;
     await run(() => clearActualEnd(ledger.ledgerId, month), 'Couldn’t clear. Check your connection and try again.');
   }
 

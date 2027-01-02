@@ -1,7 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
 import { ScrollView, StyleSheet, type TextInputInstance, View } from 'react-native';
-import { useAnnouncedError } from '@/announcedError';
 import { ApiError } from '@/api/apiError';
 import type { SavingsGoalEntries } from '@/api/types';
 import { useColors, useThemedStyles } from '@/appearance/AppearanceContext';
@@ -19,6 +18,7 @@ import { changedGoalFields, checkGoal, goalRefusedText } from '@/data/goalForm';
 import { offerGoalUndo } from '@/data/goalUndo';
 import { addGoal, deleteGoal, editGoal } from '@/data/savings';
 import { useGoal } from '@/data/useGoal';
+import { useFormSubmit } from '@/formSubmit';
 import { parseIdParam, parseMonthParam } from '@/linkParams';
 import { usePushOnce } from '@/pushOnce';
 import { savingsTab } from '@/savingsTab';
@@ -73,37 +73,33 @@ function GoalForm({
   const [nameText, setNameText] = useState(current?.name ?? '');
   const [startingText, setStartingText] = useState(current?.startingEur ?? '');
   const [icon, setIcon] = useState(current?.icon ?? null);
-  const { error, showError, clearError } = useAnnouncedError();
-  // The goal was deleted meanwhile: saving again can't help.
-  const [gone, setGone] = useState(false);
-  // `busy` disables the button only after a re-render; two presses in one tick would both get here.
-  const inFlight = useRef(false);
+  const { error, showError, clearError, gone, runAction } = useFormSubmit(setBusy);
   const startingInput = useRef<TextInputInstance>(null);
   const locked = busy || gone;
 
   /** Runs a save or a delete, then leaves; a refusal or failure keeps the form open with its reason. */
   async function run(action: () => Promise<void>, failed: string, leave = () => backOr(tab)) {
-    inFlight.current = true;
-    setBusy(true);
-    clearError();
-    try {
-      await action();
-      leave();
-    } catch (err) {
-      // Adding names no goal: a not_found there is an API older than the app, so nothing is gone.
-      const code = err instanceof ApiError && current ? err.code : null;
-      setGone(code === 'not_found');
-      // Only a delete is refused so: the goal has money in it, or is short of it, and the next screen asks first.
-      if (current && code === 'goal_not_empty')
-        pushOnce({ pathname: '/delete-goal', params: { goalId: current.goalId, ...(month && { month }) } });
-      else showError(goalRefusedText(code) ?? failed);
-      inFlight.current = false;
-      setBusy(false);
-    }
+    await runAction(
+      async () => {
+        await action();
+        leave();
+      },
+      (err) => {
+        // Adding names no goal: a not_found there is an API older than the app, so nothing is gone.
+        const code = err instanceof ApiError && current ? err.code : null;
+        // Only a delete is refused so: the goal has money in it, or is short of it, and the next screen asks first.
+        if (current && code === 'goal_not_empty') {
+          pushOnce({ pathname: '/delete-goal', params: { goalId: current.goalId, ...(month && { month }) } });
+          return { text: null, isGone: false };
+        }
+        // The goal was deleted meanwhile.
+        return { text: goalRefusedText(code) ?? failed, isGone: code === 'not_found' };
+      },
+    );
   }
 
   async function save() {
-    if (inFlight.current || gone) return;
+    if (locked) return;
     const checked = checkGoal(nameText, startingText, current !== null);
     if ('error' in checked) {
       showError(checked.error);
@@ -119,7 +115,6 @@ function GoalForm({
 
   // At once, with Undo, when the goal is at €0. Otherwise the API refuses, and `run` opens the warning.
   async function remove(goal: SavingsGoalEntries) {
-    if (inFlight.current || gone) return;
     await run(
       async () => {
         await deleteGoal(ledger.ledgerId, goal.goalId);

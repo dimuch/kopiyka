@@ -134,7 +134,7 @@ No migration, so rollback works after each part.
 - [x] 1.0. Bump version to 1.49.0
   - Files: package.json, apps/mobile/app.json
   - Change: set both to 1.49.0
-- [ ] 1.1. Say what was earned and saved with a month's income (~85 lines)
+- [x] 1.1. Say what was earned and saved with a month's income (~85 lines)
   - Files: apps/api/src/savings/goals.ts, apps/api/src/income/routes.ts, apps/mobile/src/api/types.ts,
     apps/mobile/src/demo/incomeRoutes.ts, tests
   - Change: `savedRows` also selects `SUM(m.added_eur) AS added_eur`. The income GET adds the three totals. `MonthIncome`

@@ -810,8 +810,8 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
          SELECT category_id, '2026-11-20', 'Shop', '30.00', ? FROM categories WHERE ledger_id = ? AND tech_name = 'rent'`,
         [owner.userId, owner.ledgerId],
       );
-      // The summary's own savings figures do change (summary.int.test.ts), so they are left out here.
-      const savingsFields = ['savedEur', 'goals', 'deletedGoals'];
+      // The figures that count savings do change (income.int.test.ts, summary.int.test.ts), so they are left out here.
+      const savingsFields = ['savedEur', 'goals', 'deletedGoals', 'addedToSavingsEur', 'incomeAfterSavingsEur'];
       const figures = () =>
         Promise.all(
           [

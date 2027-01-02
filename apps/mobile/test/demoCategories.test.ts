@@ -318,6 +318,8 @@ const removeCategory = (api: ReturnType<typeof fixtureStore>, categoryId: number
   api(`/api/ledgers/1/categories/${categoryId}/months/${month}`, { method: 'DELETE' });
 const restoreCategory = (api: ReturnType<typeof fixtureStore>, categoryId: number, month: string) =>
   api(`/api/ledgers/1/categories/${categoryId}/months/${month}/restore`, { method: 'POST' });
+const changeIncome = (api: ReturnType<typeof fixtureStore>, amount: string) =>
+  api('/api/ledgers/1/income/20', { method: 'PUT', body: { title: 'Salary', amount } });
 const expenseIds = (api: ReturnType<typeof fixtureStore>, month: string) =>
   api<{ expenses: { expenseId: number }[] }>(`/api/ledgers/1/expenses?month=${month}`).then((reply) =>
     reply.expenses.map((expense) => expense.expenseId),
@@ -379,17 +381,52 @@ describe('demo categories, removing and restoring', () => {
     expect(await refusal(restoreCategory(api, 2, '2026-11'))).toEqual([409, 'name_taken', { error: 'name_taken' }]);
   });
 
-  it('refuses a restore that brings planned back above income', async () => {
+  // Brief 151: an Undo puts back what the removal took, whatever the month's income is by then.
+  it.each([
+    { when: 'the month has no income', hasIncome: false, change: null },
+    {
+      when: 'income was lowered since',
+      hasIncome: true,
+      change: (api: ReturnType<typeof fixtureStore>) => changeIncome(api, '120'),
+    },
+    {
+      when: 'another amount was raised since',
+      hasIncome: true,
+      change: (api: ReturnType<typeof fixtureStore>) => editCategory(api, 2, '2026-11', { amount: '120' }),
+    },
+  ])('restores above income when $when', async ({ hasIncome, change }) => {
+    const data = fixtureData();
+    if (!hasIncome) data.income = [];
+    const api = createStore(data, () => NOW);
+    await removeCategory(api, 1, '2026-11');
+    await change?.(api);
+
+    await expect(restoreCategory(api, 1, '2026-11')).resolves.toBeUndefined();
+
+    expect((await november(api))[0]).toMatchObject({ categoryId: 1, plannedEur: '100.00' });
+    expect(await expenseIds(api, '2026-11')).toEqual([11, 10]);
+  });
+
+  it('still refuses going further above income after such an Undo', async () => {
     const api = fixtureStore();
     await removeCategory(api, 1, '2026-11');
-    await api('/api/ledgers/1/income/20', { method: 'PUT', body: { title: 'Salary', amount: '120' } });
+    await changeIncome(api, '120');
+    await restoreCategory(api, 1, '2026-11');
 
-    // Food's €50 plus rent's €100 back would be €30 over €120.
-    expect(await refusal(restoreCategory(api, 1, '2026-11'))).toEqual([
-      409,
-      'over_income',
-      { error: 'over_income', overEur: '30.00' },
-    ]);
+    // 150 is planned against 120.
+    for (const [call, overEur] of [
+      [() => editCategory(api, 2, '2026-11', { amount: '51' }), '31.00'],
+      [() => addCategory(api, '2026-11', 'Gym', '10'), '40.00'],
+      [() => changeIncome(api, '110'), '40.00'],
+      [() => api('/api/ledgers/1/income/20', { method: 'DELETE' }), '150.00'],
+    ] as const) {
+      expect(await refusal(call())).toEqual([409, 'over_income', { error: 'over_income', overEur }]);
+    }
+
+    await expect(editCategory(api, 2, '2026-11', { amount: '40' })).resolves.toBeUndefined();
+    await expect(
+      api('/api/ledgers/1/months/2026-11/income', { method: 'POST', body: { title: 'Bonus', amount: '10' } }),
+    ).resolves.toMatchObject({ amountEur: '10.00' });
   });
 });
 

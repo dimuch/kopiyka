@@ -3,15 +3,10 @@
 A snapshot so work can pick up in any tool (Claude Code or Copilot) without the chat history.
 Update it when a brief ships, is planned or is dropped.
 
-Snapshot: 2027-01-02, `main` at v1.48.1 (`134e3149`, after PR #259: brief 151 is done). Last deploy:
-v1.48.0 (`1c96092e`), 2027-01-02.
+Snapshot: 2027-01-02, `main` at v1.51.0 (`e56c85ba`, after PR #263: brief 150 is done). Last deploy:
+v1.48.1 (`f60a3d31`), 2027-01-02.
 
 ## In progress
-
-### 150 · Money put into savings lowers the month's income and its End
-
-Brief and plan: `docs/features/150-savings-lower-income/`. Three PRs: the API's figures, End and the connector (v1.49.0), the app's
-screens (v1.50.0), then the plan limit (v1.51.0). Undo of a removed category, once planned for the third, shipped as 151. Deploy once, after the third.
 
 ### 139 · Savings: checks left for the user
 
@@ -19,6 +14,12 @@ All nine parts are merged and live. The deploy ran migrations 022 and 023 (the A
 deleting an ordinary expense once in production, and the iPhone and VoiceOver checks in the test plans of #229, #231, #237 and #239.
 
 ## Recently finished
+
+### 150 · Money put into savings lowers the month's income and its End (done: #260, #262, #263, v1.51.0)
+
+Brief and outcome: `docs/features/150-savings-lower-income/`. Income, Left and Start → End count only money outside savings, in the app,
+in Statistics and in Claude, and a month's plan is held to that income. Left: one deploy for all three; note December's and January's
+Start → End before it and compare after; enter again any End set by hand that included savings; the iPhone checks in #262 and #263.
 
 ### 151 · Undo a category removal even above the month's income (done: #259, v1.48.1)
 
@@ -329,6 +330,8 @@ Each row's outcome is in its brief's folder, `docs/features/<brief>-<slug>/outco
 
 ### Small follow-ups (no brief needed until one is picked)
 
+- Statistics' totals card shows only the net saved, so a month that used savings doesn't add up at a glance (€10,199 income, €4,595 spent,
+  €6,604 left). A "Used from savings" line would explain it (150).
 - Undo of a category removal shows the generic "Couldn’t undo" with Retry when another category in the month now has the name. It could
   say so (151).
 - Back on a category page opened from a link goes to Expenses on the current month; it could pass the page's month (148).

@@ -378,8 +378,8 @@ Each row's outcome is in its brief's folder, `docs/features/<brief>-<slug>/outco
 - `createUserWithLedger` in `admin.ts` runs its own `beginTransaction`, and its rollback isn't guarded like
   `withTransaction`'s, so a lost connection could hide the first error; it could use `withTransaction` (013, 051).
 - Settings still shows "Coming soon." from `PlaceholderPage` above the real settings (052).
-- Conventions §3 could state: from 2026-11, a write that raises a month's planned total or lowers its income checks
-  `checkIncome` under `lockLedger`; and list income among what an ended month refuses (058, 060).
+- Conventions §3 says a month's plan is held to its income after savings (150). It could also say: from 2026-11, checked under
+  `lockLedger`; and list income among what an ended month refuses (058, 060).
 - An expense added or edited while its NBU rate is fetched can land in a category removed from the month meanwhile: the category
   is checked only before the fetch. Both writes now have a locked transaction where a second check fits (139f).
 - Removing or restoring categories in two ledgers at the same moment can deadlock, and one answers 500: on a small table MySQL

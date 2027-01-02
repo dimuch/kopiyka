@@ -8,6 +8,8 @@ import {
   authHeader,
   badMonthReply,
   clearData,
+  insertGoal,
+  insertSavingsEntry,
   makeUser,
   resetSchema,
   storeMonthList,
@@ -71,22 +73,10 @@ describe.skipIf(!(await testDbReachable()))('GET /api/ledgers/:id/months/:month/
     return res.insertId;
   }
 
-  async function storeGoal(starting = '0.00'): Promise<number> {
-    const [res] = await db.query<ResultSetHeader>(
-      "INSERT INTO savings_goals (ledger_id, name, starting_eur) VALUES (?, 'School', ?)",
-      [owner.ledgerId, starting],
-    );
-    return res.insertId;
-  }
+  const storeGoal = (starting = '0.00') => insertGoal(db, owner.ledgerId, { starting });
 
-  async function storeSavingsEntry(goalId: number, date: string, amount: string): Promise<void> {
-    await db.query(
-      `INSERT INTO savings_entries (goal_id, entry_date, amount_eur, amount_uah, eur_uah_rate, entered_currency,
-                                    created_by)
-       VALUES (?, ?, ?, '0.00', '50.0000', 'EUR', ?)`,
-      [goalId, date, amount, owner.userId],
-    );
-  }
+  const storeSavingsEntry = (goalId: number, date: string, amount: string) =>
+    insertSavingsEntry(db, goalId, date, amount, owner.userId);
 
   const balance = (month: string, headers: Record<string, string> = auth, ledgerId = owner.ledgerId) =>
     app.inject({ method: 'GET', url: `/api/ledgers/${ledgerId}/months/${month}/balance`, headers });

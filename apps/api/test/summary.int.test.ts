@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import type { ResultSetHeader, RowDataPacket } from 'mysql2/promise';
+import type { RowDataPacket } from 'mysql2/promise';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
 import { createDb, type Db } from '../src/db.js';
@@ -9,6 +9,8 @@ import {
   authHeader,
   badMonthReply,
   clearData,
+  insertGoal,
+  insertSavingsEntry,
   makeUser,
   resetSchema,
   storeMonthList,
@@ -60,22 +62,11 @@ describe.skipIf(!(await testDbReachable()))('GET /api/ledgers/:id/summary (MySQL
     );
   }
 
-  async function storeGoal(name: string, { starting = '0.00', deleted = false, user = owner } = {}): Promise<number> {
-    const [res] = await db.query<ResultSetHeader>(
-      'INSERT INTO savings_goals (ledger_id, name, starting_eur, deleted_at) VALUES (?, ?, ?, ?)',
-      [user.ledgerId, name, starting, deleted ? clock : null],
-    );
-    return res.insertId;
-  }
+  const storeGoal = (name: string, { starting = '0.00', deleted = false, user = owner } = {}) =>
+    insertGoal(db, user.ledgerId, { name, starting, deletedAt: deleted ? clock : null });
 
-  async function save(goalId: number, date: string, amount: string, deleted = false): Promise<void> {
-    await db.query(
-      `INSERT INTO savings_entries (goal_id, entry_date, amount_eur, amount_uah, eur_uah_rate, entered_currency,
-                                    created_by, deleted_at)
-       VALUES (?, ?, ?, '0.00', '50.0000', 'EUR', ?, ?)`,
-      [goalId, date, amount, owner.userId, deleted ? clock : null],
-    );
-  }
+  const save = (goalId: number, date: string, amount: string, deleted = false) =>
+    insertSavingsEntry(db, goalId, date, amount, owner.userId, deleted ? clock : null);
 
   async function earn(month: string, amount: string, user = owner): Promise<void> {
     await db.query(

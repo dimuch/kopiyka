@@ -46,7 +46,7 @@ small screens. Both links and both ways to sign in exist today.
 
 ## Slices
 
-- [ ] 0. Bump version to 1.51.1
+- [x] 0. Bump version to 1.51.1
   - Files: package.json, apps/mobile/app.json
   - Change: set both to 1.51.1
 - [ ] 1. Let the login screen scroll when it doesn't fit

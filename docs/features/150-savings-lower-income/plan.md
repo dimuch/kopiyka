@@ -143,7 +143,7 @@ No migration, so rollback works after each part.
     the three; a starting amount, a deleted entry, another month's and another ledger's entry don't count; savings with no
     income give a negative total; the two `{ items: [] }` cases gain zeros. `savings.int.test.ts` "changes no figure…"
     leaves out the new fields. `demoIncome.test.ts` → totals with nothing saved.
-- [ ] 1.2. Give income and left after savings in the period summary (~95 lines)
+- [x] 1.2. Give income and left after savings in the period summary (~95 lines)
   - Files: apps/api/src/summary/routes.ts, apps/mobile/src/api/types.ts, apps/mobile/src/demo/incomeRoutes.ts, tests
   - Change: one helper works out income, spent, left, saved and the two new figures from the period's rows, for the totals
     and for each month; it replaces today's two copies of that.

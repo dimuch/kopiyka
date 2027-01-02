@@ -811,7 +811,14 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
         [owner.userId, owner.ledgerId],
       );
       // The figures that count savings do change (income.int.test.ts, summary.int.test.ts), so they are left out here.
-      const savingsFields = ['savedEur', 'goals', 'deletedGoals', 'addedToSavingsEur', 'incomeAfterSavingsEur'];
+      const savingsFields = [
+        'savedEur',
+        'goals',
+        'deletedGoals',
+        'addedToSavingsEur',
+        'incomeAfterSavingsEur',
+        'leftAfterSavingsEur',
+      ];
       const figures = () =>
         Promise.all(
           [

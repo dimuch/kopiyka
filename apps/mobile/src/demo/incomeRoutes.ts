@@ -39,9 +39,10 @@ export const incomeRoutes: Route[] = [
     pattern: /^\/api\/ledgers\/\d+\/summary$/,
     answer: (data, { query }) => {
       const to = query.get('to') ?? '';
-      const months: Pick<SummaryMonth, 'month' | 'incomeEur'>[] = [];
+      const months: Pick<SummaryMonth, 'month' | 'incomeEur' | 'incomeAfterSavingsEur'>[] = [];
       for (let month = query.get('from') ?? ''; month <= to; month = shiftMonth(month, 1)) {
-        months.push({ month, incomeEur: centsToInput(monthIncomeCents(data, month)) });
+        const incomeEur = centsToInput(monthIncomeCents(data, month));
+        months.push({ month, incomeEur, incomeAfterSavingsEur: incomeEur });
       }
       return { months };
     },

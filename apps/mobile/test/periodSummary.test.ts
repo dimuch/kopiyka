@@ -25,9 +25,10 @@ const summary = (
   savings?: Pick<PeriodSummary, 'goals' | 'deletedGoals'>,
 ): PeriodSummary => {
   const { incomeEur = '0.00', leftEur = incomeEur, categories = [] } = figures;
+  const afterSavings = { incomeAfterSavingsEur: incomeEur, leftAfterSavingsEur: leftEur };
   return {
-    totals: { incomeEur, plannedEur: '0.00', spentEur: '0.00', leftEur },
-    months: [{ month: '2026-11', incomeEur, spentEur: '0.00', leftEur }],
+    totals: { incomeEur, plannedEur: '0.00', spentEur: '0.00', leftEur, ...afterSavings },
+    months: [{ month: '2026-11', incomeEur, spentEur: '0.00', leftEur, ...afterSavings }],
     categories,
     ...savings,
   };

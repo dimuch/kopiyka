@@ -10,25 +10,31 @@ import { goalsInPeriod, savedRows } from '../savings/goals.js';
 import { addRows, incomeRows, spentRows } from './periodRows.js';
 
 /**
- * A period's figures in EUR, as decimal strings. `leftEur` is income − spent; `savedEur` is what was added to savings
- * goals less the expenses paid from them, which `spentEur` counts too. Both may be negative ('-12.50').
+ * What came in, went out and was saved, in EUR as decimal strings: over the period, or in one month of it ('0.00' when
+ * nothing happened). Left, saved and the two after savings may be negative ('-12.50').
  */
-export interface SummaryTotalsDto {
+interface SummaryFiguresDto {
   incomeEur: string;
-  plannedEur: string;
   spentEur: string;
+  /** Income − spent. Apps up to 1.48.0 take `savedEur` off this themselves, so it must not start counting savings. */
   leftEur: string;
+  /** Added to savings goals less the expenses paid from them, which `spentEur` counts too. */
   savedEur: string;
+  /** Income − added to savings (brief 150). */
+  incomeAfterSavingsEur: string;
+  /** Left − saved: what's free to spend, with expenses paid from a goal taken from savings instead (brief 150). */
+  leftAfterSavingsEur: string;
 }
 
-/** One month of the period; a month with nothing in it is all '0.00'. */
-export interface SummaryMonthDto {
+/** The period's figures. */
+export interface SummaryTotalsDto extends SummaryFiguresDto {
+  plannedEur: string;
+}
+
+/** One month of the period. */
+export interface SummaryMonthDto extends SummaryFiguresDto {
   /** 'YYYY-MM'. */
   month: string;
-  incomeEur: string;
-  spentEur: string;
-  leftEur: string;
-  savedEur: string;
 }
 
 /** A category's figures over the period. */
@@ -76,25 +82,27 @@ function periodMonths(from: string, to: string): string[] {
   });
 }
 
-/** Each month of `from…to` with its income, spent, left and saved; `income`, `spent` and `saved` are the period's rows. */
-function monthFigures(
-  from: string,
-  to: string,
-  income: RowDataPacket[],
-  spent: RowDataPacket[],
-  saved: RowDataPacket[],
-): SummaryMonthDto[] {
-  return periodMonths(from, to).map((month) => {
-    const monthIncome = addRows(income, 'income_eur', month);
-    const monthSpent = addRows(spent, 'spent_eur', month);
-    return {
-      month,
-      incomeEur: centsToString(monthIncome),
-      spentEur: centsToString(monthSpent),
-      leftEur: centsToString(monthIncome - monthSpent),
-      savedEur: centsToString(addRows(saved, 'saved_eur', month)),
-    };
-  });
+/** The period's income, spent and saved rows, which its totals and its months both add up. */
+interface PeriodRows {
+  income: RowDataPacket[];
+  spent: RowDataPacket[];
+  saved: RowDataPacket[];
+}
+
+/** The figures of all the rows, or with `month` only of that month's. */
+function figuresOf({ income, spent, saved }: PeriodRows, month?: string): SummaryFiguresDto {
+  const incomeCents = addRows(income, 'income_eur', month);
+  const spentCents = addRows(spent, 'spent_eur', month);
+  const savedCents = addRows(saved, 'saved_eur', month);
+  const leftCents = incomeCents - spentCents;
+  return {
+    incomeEur: centsToString(incomeCents),
+    spentEur: centsToString(spentCents),
+    leftEur: centsToString(leftCents),
+    savedEur: centsToString(savedCents),
+    incomeAfterSavingsEur: centsToString(incomeCents - addRows(saved, 'added_eur', month)),
+    leftAfterSavingsEur: centsToString(leftCents - savedCents),
+  };
 }
 
 /** The period's categories with their planned and spent figures, largest spent first. */
@@ -155,26 +163,22 @@ export async function summaryRoutes(app: FastifyInstance, { db }: AppDeps): Prom
         WHERE c.ledger_id = ? AND c.deleted_at IS NULL AND m.deleted_at IS NULL AND m.list_month BETWEEN ? AND ?`,
       [ledgerId, first, last],
     );
-    const spent = await spentRows(db, ledgerId, first, last);
-    const income = await incomeRows(db, ledgerId, first, last);
-    const saved = await savedRows(db, ledgerId, first, last);
-
-    const incomeCents = addRows(income, 'income_eur');
-    const spentCents = addRows(spent, 'spent_eur');
-    const totals: SummaryTotalsDto = {
-      incomeEur: centsToString(incomeCents),
-      plannedEur: centsToString(addRows(planned, 'planned_eur')),
-      spentEur: centsToString(spentCents),
-      leftEur: centsToString(incomeCents - spentCents),
-      savedEur: centsToString(addRows(saved, 'saved_eur')),
+    const rows: PeriodRows = {
+      income: await incomeRows(db, ledgerId, first, last),
+      spent: await spentRows(db, ledgerId, first, last),
+      saved: await savedRows(db, ledgerId, first, last),
     };
-    const months = monthFigures(from, to, income, spent, saved);
+    const totals: SummaryTotalsDto = {
+      ...figuresOf(rows),
+      plannedEur: centsToString(addRows(planned, 'planned_eur')),
+    };
+    const months = periodMonths(from, to).map((month): SummaryMonthDto => ({ month, ...figuresOf(rows, month) }));
     const [named] = await db.query<RowDataPacket[]>(
       `SELECT c.category_id, ${NAME_IN_MONTH} AS name, c.tech_name, c.sort_order FROM categories c
         WHERE c.ledger_id = ? AND c.deleted_at IS NULL`,
       [last, ledgerId],
     );
-    const categories = categoryFigures(named, planned, spent);
+    const categories = categoryFigures(named, planned, rows.spent);
     const { goals, deletedGoals } = await goalsInPeriod(db, ledgerId, first, last);
     return { totals, months, categories, goals, deletedGoals };
   });

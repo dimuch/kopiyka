@@ -104,13 +104,13 @@ describe('demo income summary', () => {
       api<{ months: unknown }>('/api/ledgers/1/summary?from=2026-09&to=2026-11').then((reply) => reply.months);
 
     expect(await months()).toEqual([
-      { month: '2026-09', incomeEur: '0.00' },
-      { month: '2026-10', incomeEur: '10.00' },
-      { month: '2026-11', incomeEur: '200.00' },
+      { month: '2026-09', incomeEur: '0.00', incomeAfterSavingsEur: '0.00' },
+      { month: '2026-10', incomeEur: '10.00', incomeAfterSavingsEur: '10.00' },
+      { month: '2026-11', incomeEur: '200.00', incomeAfterSavingsEur: '200.00' },
     ]);
 
     await api('/api/ledgers/1/months/2026-11/income', { method: 'POST', body: { title: 'Gift', amount: '35.5' } });
-    expect(await months()).toContainEqual({ month: '2026-11', incomeEur: '235.50' });
+    expect(await months()).toContainEqual({ month: '2026-11', incomeEur: '235.50', incomeAfterSavingsEur: '235.50' });
   });
 });
 

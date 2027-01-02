@@ -134,6 +134,10 @@ export interface SummaryTotals {
   plannedEur: string;
   spentEur: string;
   leftEur: string;
+  /** Income − added to savings goals (brief 150); may be negative. */
+  incomeAfterSavingsEur: string;
+  /** Left − saved, where an expense paid from a goal takes nothing (brief 150); may be negative. */
+  leftAfterSavingsEur: string;
 }
 
 /** One month of a period; a month with nothing in it is all '0.00'. `leftEur` may be negative. */
@@ -143,6 +147,10 @@ export interface SummaryMonth {
   incomeEur: string;
   spentEur: string;
   leftEur: string;
+  /** As in SummaryTotals. */
+  incomeAfterSavingsEur: string;
+  /** As in SummaryTotals. */
+  leftAfterSavingsEur: string;
   /** Added to savings goals less used from them (brief 139h), so it may be negative. An older API doesn't send it. */
   savedEur?: string;
 }

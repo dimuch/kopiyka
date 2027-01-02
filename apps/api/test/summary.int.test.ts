@@ -148,6 +148,8 @@ describe.skipIf(!(await testDbReachable()))('GET /api/ledgers/:id/summary (MySQL
       spentEur: await monthSum('/expenses?month=2026-10', 'expenses', 'amountEur'),
       leftEur: '1597.45',
       savedEur: '0.00',
+      incomeAfterSavingsEur: '1750.00',
+      leftAfterSavingsEur: '1597.45',
     });
     expect(res.json().totals).toEqual({
       incomeEur: '1750.00',
@@ -155,6 +157,8 @@ describe.skipIf(!(await testDbReachable()))('GET /api/ledgers/:id/summary (MySQL
       spentEur: '152.55',
       leftEur: '1597.45',
       savedEur: '0.00',
+      incomeAfterSavingsEur: '1750.00',
+      leftAfterSavingsEur: '1597.45',
     });
   });
 
@@ -211,9 +215,33 @@ describe.skipIf(!(await testDbReachable()))('GET /api/ledgers/:id/summary (MySQL
       expect(whole.totals[field], field).toBe(sum(months.map((m) => m.totals[field])));
     }
     expect(whole.months).toEqual([
-      { month: '2026-09', incomeEur: '1000.00', spentEur: '600.00', leftEur: '400.00', savedEur: '0.00' },
-      { month: '2026-10', incomeEur: '1200.00', spentEur: '100.00', leftEur: '1100.00', savedEur: '0.00' },
-      { month: '2026-11', incomeEur: '1100.50', spentEur: '1300.00', leftEur: '-199.50', savedEur: '0.00' },
+      {
+        month: '2026-09',
+        incomeEur: '1000.00',
+        spentEur: '600.00',
+        leftEur: '400.00',
+        savedEur: '0.00',
+        incomeAfterSavingsEur: '1000.00',
+        leftAfterSavingsEur: '400.00',
+      },
+      {
+        month: '2026-10',
+        incomeEur: '1200.00',
+        spentEur: '100.00',
+        leftEur: '1100.00',
+        savedEur: '0.00',
+        incomeAfterSavingsEur: '1200.00',
+        leftAfterSavingsEur: '1100.00',
+      },
+      {
+        month: '2026-11',
+        incomeEur: '1100.50',
+        spentEur: '1300.00',
+        leftEur: '-199.50',
+        savedEur: '0.00',
+        incomeAfterSavingsEur: '1100.50',
+        leftAfterSavingsEur: '-199.50',
+      },
     ]);
     expect(whole.totals).toEqual({
       incomeEur: '3300.50',
@@ -221,6 +249,8 @@ describe.skipIf(!(await testDbReachable()))('GET /api/ledgers/:id/summary (MySQL
       spentEur: '2000.00',
       leftEur: '1300.50',
       savedEur: '0.00',
+      incomeAfterSavingsEur: '3300.50',
+      leftAfterSavingsEur: '1300.50',
     });
   });
 
@@ -228,9 +258,33 @@ describe.skipIf(!(await testDbReachable()))('GET /api/ledgers/:id/summary (MySQL
     await earn('2026-06', '10.00');
     await spend('groceries', '2026-08-05', '4.00');
     expect((await summary('from=2026-06&to=2026-08')).json().months).toEqual([
-      { month: '2026-06', incomeEur: '10.00', spentEur: '0.00', leftEur: '10.00', savedEur: '0.00' },
-      { month: '2026-07', incomeEur: '0.00', spentEur: '0.00', leftEur: '0.00', savedEur: '0.00' },
-      { month: '2026-08', incomeEur: '0.00', spentEur: '4.00', leftEur: '-4.00', savedEur: '0.00' },
+      {
+        month: '2026-06',
+        incomeEur: '10.00',
+        spentEur: '0.00',
+        leftEur: '10.00',
+        savedEur: '0.00',
+        incomeAfterSavingsEur: '10.00',
+        leftAfterSavingsEur: '10.00',
+      },
+      {
+        month: '2026-07',
+        incomeEur: '0.00',
+        spentEur: '0.00',
+        leftEur: '0.00',
+        savedEur: '0.00',
+        incomeAfterSavingsEur: '0.00',
+        leftAfterSavingsEur: '0.00',
+      },
+      {
+        month: '2026-08',
+        incomeEur: '0.00',
+        spentEur: '4.00',
+        leftEur: '-4.00',
+        savedEur: '0.00',
+        incomeAfterSavingsEur: '0.00',
+        leftAfterSavingsEur: '-4.00',
+      },
     ]);
   });
 
@@ -351,6 +405,74 @@ describe.skipIf(!(await testDbReachable()))('GET /api/ledgers/:id/summary (MySQL
     expect((await summary('from=2026-10&to=2026-10')).json().totals).toMatchObject({
       leftEur: '500.00',
       savedEur: '200.00',
+    });
+  });
+
+  it('takes what was added to savings off income and left, in the totals and by month', async () => {
+    await plan('rent', '2026-10', '3790.00');
+    await earn('2026-10', '14599.00');
+    await spend('rent', '2026-10-03', '3595.00');
+    const school = await storeGoal('School', { starting: '250.00' });
+    await save(school, '2026-10-02', '4400.00');
+    await earn('2026-11', '100.00');
+    await save(school, '2026-11-02', '150.50');
+
+    const { totals, months } = (await summary('from=2026-10&to=2026-11')).json();
+    expect(months).toEqual([
+      {
+        month: '2026-10',
+        incomeEur: '14599.00',
+        spentEur: '3595.00',
+        leftEur: '11004.00', // income − spent, as apps up to 1.48.0 read it: they take savedEur off themselves
+        savedEur: '4400.00',
+        incomeAfterSavingsEur: '10199.00',
+        leftAfterSavingsEur: '6604.00',
+      },
+      {
+        month: '2026-11',
+        incomeEur: '100.00',
+        spentEur: '0.00',
+        leftEur: '100.00',
+        savedEur: '150.50',
+        incomeAfterSavingsEur: '-50.50',
+        leftAfterSavingsEur: '-50.50',
+      },
+    ]);
+    expect(totals).toEqual({
+      incomeEur: '14699.00',
+      plannedEur: '3790.00',
+      spentEur: '3595.00',
+      leftEur: '11104.00',
+      savedEur: '4550.50',
+      incomeAfterSavingsEur: '10148.50',
+      leftAfterSavingsEur: '6553.50',
+    });
+
+    // The Income and Budget tabs read the month's own endpoint, so the two have to agree.
+    const url = `/api/ledgers/${owner.ledgerId}/months/2026-10/income`;
+    const income = (await app.inject({ method: 'GET', url, headers: auth })).json();
+    expect(income.incomeAfterSavingsEur).toBe(months[0].incomeAfterSavingsEur);
+  });
+
+  it('keeps left after savings when a goal pays an expense, and lowers it when it doesn’t', async () => {
+    await earn('2026-10', '5000.00');
+    const school = await storeGoal('School');
+    await save(school, '2026-10-02', '1500.00');
+    const figures = async () => (await summary('from=2026-10&to=2026-10')).json().totals;
+    expect(await figures()).toMatchObject({ incomeAfterSavingsEur: '3500.00', leftAfterSavingsEur: '3500.00' });
+
+    await spend('fun', '2026-10-05', '1000.00', owner, { goalId: school });
+    expect(await figures()).toMatchObject({
+      spentEur: '1000.00',
+      incomeAfterSavingsEur: '3500.00',
+      leftAfterSavingsEur: '3500.00',
+    });
+
+    await spend('fun', '2026-10-06', '1000.00');
+    expect(await figures()).toMatchObject({
+      spentEur: '2000.00',
+      incomeAfterSavingsEur: '3500.00',
+      leftAfterSavingsEur: '2500.00',
     });
   });
 

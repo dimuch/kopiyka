@@ -172,7 +172,7 @@ No migration, so rollback works after each part.
 
 ### Part 2: the app's screens
 
-- [ ] 2.0. Bump version to 1.50.0
+- [x] 2.0. Bump version to 1.50.0
   - Files: package.json, apps/mobile/app.json
   - Change: set both to 1.50.0
 - [ ] 2.1. Load a month's income together with its totals (~45 lines, no visible change)

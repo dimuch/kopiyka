@@ -1,5 +1,6 @@
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import type { MonthIncome } from '@/api/types';
 import { useThemedStyles } from '@/appearance/AppearanceContext';
 import { useSession } from '@/auth/AuthContext';
 import { useCardStyle } from '@/components/Card';
@@ -13,7 +14,7 @@ import { ScreenHeader } from '@/components/ScreenHeader';
 import { useTabBarRoom } from '@/components/TabBar';
 import { Text } from '@/components/Text';
 import { copyPreviousIncome } from '@/data/income';
-import { incomeCents, incomeYearTotal } from '@/data/monthSummary';
+import { earnedText, incomeYearTotal } from '@/data/monthSummary';
 import { tabTitle } from '@/data/tabItems';
 import { useCopyPrevious } from '@/data/useCopyPrevious';
 import { useIncome } from '@/data/useIncome';
@@ -24,8 +25,9 @@ import { usePushOnce } from '@/pushOnce';
 import { type Palette, space } from '@/theme';
 
 /**
- * A month's income items from every member, and their total (brief 059); under them, the year's income from January
- * through that month (brief 138). The month lives in the route (`/income?month=2026-11`), like the Budget tab's.
+ * A month's income items from every member, and their total after savings (briefs 059, 150); under them, the year's
+ * from January through that month (brief 138). The month lives in the route (`/income?month=2026-11`), like the Budget
+ * tab's.
  */
 export default function Income() {
   const styles = useThemedStyles(makeStyles);
@@ -54,7 +56,6 @@ export default function Income() {
       year.reload();
     },
   });
-  const totalText = value ? eur(incomeCents(value.items)) : null;
   const canCopy = !ended && !!previous.value?.items.length && !hideCopy;
 
   return (
@@ -85,9 +86,11 @@ export default function Income() {
           loadMessage="Couldn’t load this month’s income. Check your connection and try again."
           spinnerStyle={styles.loading}
         >
-          {({ items }) => (
+          {(income) => (
             <>
-              {items.length === 0 ? (
+              {/* Also with savings but no income yet: the total is then below zero, as on Home and Budget. */}
+              {(income.items.length > 0 || earnedText(income)) && <MonthTotal income={income} />}
+              {income.items.length === 0 ? (
                 <>
                   <EmptyMonth
                     text={`No income for ${monthName(month)} yet`}
@@ -106,55 +109,44 @@ export default function Income() {
                   )}
                 </>
               ) : (
-                <>
-                  <View style={styles.sectionHead}>
-                    <Text variant="heading">Income</Text>
-                    <View accessible accessibilityLabel={`Total ${totalText}`}>
-                      {/* The month's total, as big and bold as the heading beside it (brief 107). */}
-                      <Text variant="heading" tabular>
-                        {totalText}
-                      </Text>
-                    </View>
-                  </View>
-                  <View style={styles.list}>
-                    {items.map((item) => {
-                      const amount = eur(toCents(item.amountEur));
-                      const label = `${item.title}, ${amount}, added by ${item.addedBy}`;
-                      const style = [rowCard, styles.row];
-                      const content = (
-                        <>
-                          <View style={styles.rowText}>
-                            <Text variant="bodyMedium">{item.title}</Text>
-                            <Text variant="caption" color="muted">
-                              Added by {item.addedBy}
-                            </Text>
-                          </View>
-                          <Text variant="amount">{amount}</Text>
-                        </>
-                      );
-                      // An ended month can't change, so its rows aren't buttons; either way, one stop for screen
-                      // readers instead of three.
-                      return ended ? (
-                        <View key={item.incomeId} accessible accessibilityLabel={label} style={style}>
-                          {content}
+                <View style={styles.list}>
+                  {income.items.map((item) => {
+                    const amount = eur(toCents(item.amountEur));
+                    const label = `${item.title}, ${amount}, added by ${item.addedBy}`;
+                    const style = [rowCard, styles.row];
+                    const content = (
+                      <>
+                        <View style={styles.rowText}>
+                          <Text variant="bodyMedium">{item.title}</Text>
+                          <Text variant="caption" color="muted">
+                            Added by {item.addedBy}
+                          </Text>
                         </View>
-                      ) : (
-                        <Pressable
-                          key={item.incomeId}
-                          accessibilityRole="button"
-                          accessibilityLabel={label}
-                          accessibilityHint="Edits the item"
-                          onPress={() =>
-                            pushOnce({ pathname: '/income-item', params: { month, incomeId: item.incomeId } })
-                          }
-                          style={style}
-                        >
-                          {content}
-                        </Pressable>
-                      );
-                    })}
-                  </View>
-                </>
+                        <Text variant="amount">{amount}</Text>
+                      </>
+                    );
+                    // An ended month can't change, so its rows aren't buttons; either way, one stop for screen
+                    // readers instead of three.
+                    return ended ? (
+                      <View key={item.incomeId} accessible accessibilityLabel={label} style={style}>
+                        {content}
+                      </View>
+                    ) : (
+                      <Pressable
+                        key={item.incomeId}
+                        accessibilityRole="button"
+                        accessibilityLabel={label}
+                        accessibilityHint="Edits the item"
+                        onPress={() =>
+                          pushOnce({ pathname: '/income-item', params: { month, incomeId: item.incomeId } })
+                        }
+                        style={style}
+                      >
+                        {content}
+                      </Pressable>
+                    );
+                  })}
+                </View>
               )}
               {/* After a failed refetch the error alone, rather than a total that may be out of date. */}
               <LoadState
@@ -165,7 +157,7 @@ export default function Income() {
                 spinnerStyle={null}
               >
                 {(summary) => {
-                  const total = incomeYearTotal(month, summary.months, items);
+                  const total = incomeYearTotal(month, summary.months, income);
                   return (
                     total && (
                       <View accessible accessibilityLabel={total.label} style={[styles.sectionHead, styles.yearTotal]}>
@@ -186,6 +178,32 @@ export default function Income() {
   );
 }
 
+/** The month's income after savings; when some was saved, also what was earned and what went to savings (brief 150). */
+function MonthTotal({ income }: { income: MonthIncome }) {
+  const styles = useThemedStyles(makeStyles);
+  const totalCents = toCents(income.incomeAfterSavingsEur);
+  const total = eur(totalCents);
+  const earned = earnedText(income);
+  return (
+    <View style={styles.monthTotal}>
+      <View style={styles.sectionHead}>
+        <Text variant="heading">Income</Text>
+        <View accessible accessibilityLabel={`Total ${total}`}>
+          {/* The month's total, as big and bold as the heading beside it (brief 107). */}
+          <Text variant="heading" color={totalCents < 0 ? 'danger' : 'text'} tabular>
+            {total}
+          </Text>
+        </View>
+      </View>
+      {earned && (
+        <Text variant="caption" color="muted" tabular style={styles.earned}>
+          {earned}
+        </Text>
+      )}
+    </View>
+  );
+}
+
 const makeStyles = (colors: Palette) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: colors.bg, paddingHorizontal: space.xl, paddingTop: space.xl },
@@ -200,6 +218,8 @@ const makeStyles = (colors: Palette) =>
       alignItems: 'baseline',
       paddingHorizontal: space.xs,
     },
+    monthTotal: { gap: space.xxs },
+    earned: { paddingHorizontal: space.xs },
     row: {
       flexDirection: 'row',
       alignItems: 'center',

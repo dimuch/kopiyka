@@ -32,9 +32,11 @@ export default function Home() {
   const savings = useSavings(ledger.ledgerId, month);
   // Shown as they load, with no loading or error block, like the figures.
   const invites = useInvites();
-  // A restore changes the month's figures, and what's saved if a savings goal paid the expense.
+  // A restore changes the month's figures, what's saved if a savings goal paid the expense, and the income if it brings
+  // savings back (brief 150).
   const toast = useUndoOffer(() => {
     reload();
+    income.reload();
     savings.reload();
   });
   const barRoom = useTabBarRoom();

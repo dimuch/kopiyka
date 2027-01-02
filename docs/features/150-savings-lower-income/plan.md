@@ -182,7 +182,7 @@ No migration, so rollback works after each part.
     it compares by identity only. The demo's Home passes the hook's result on, so it doesn't change.
   - Tests: `homeCards.test.ts` with the new shape and the same figures | Verify: typecheck; copying last month's income
     into an empty month.
-- [ ] 2.2. Show income after savings on Home and the Income tab (~120 lines)
+- [x] 2.2. Show income after savings on Home and the Income tab (~120 lines)
   - Files: data/monthSummary.ts, data/homeCards.ts, app/(tabs)/{index,income}.tsx, tests
   - Change: both totals are `incomeAfterSavingsEur`. The Income tab shows `earnedText` as a muted caption under its
     heading. In a month with savings but no income items, the heading, the negative total (such as −€100) and the caption

@@ -6,10 +6,11 @@ export interface Money {
   formatted: string;
 }
 
-/** '12.5' → 1250n. The API's amounts are positive, with 2 decimals at most. */
+/** '12.5' → 1250n, '-0.50' → -50n. The API's amounts have 2 decimals at most; income after savings can be negative. */
 export function toCents(amount: string): bigint {
-  const [whole, fraction = ''] = amount.split('.');
-  return BigInt(whole!) * 100n + BigInt(fraction.padEnd(2, '0'));
+  const [whole, fraction = ''] = amount.replace('-', '').split('.');
+  const cents = BigInt(whole!) * 100n + BigInt(fraction.padEnd(2, '0'));
+  return amount.startsWith('-') ? -cents : cents;
 }
 
 /** 1250n → '12.50' */

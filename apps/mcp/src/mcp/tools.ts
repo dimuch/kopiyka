@@ -2,7 +2,7 @@ import { McpServer, type CallToolResult } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { ApiError } from '../api.js';
 import { eur, toCents, uah } from '../money.js';
-import { monthSummary, sumCents, type ApiCategory } from './summary.js';
+import { incomeTotals, monthSummary, type ApiCategory, type ApiIncomeTotals } from './summary.js';
 import {
   ADD_INCOME_REFUSALS,
   addExpenseRefusals,
@@ -42,6 +42,10 @@ interface ApiIncomeItem {
   title: string;
   amountEur: string;
   addedBy: string;
+}
+
+interface ApiMonthIncome extends ApiIncomeTotals {
+  items: ApiIncomeItem[];
 }
 
 const DEFAULT_PAGE_SIZE = 25;
@@ -88,10 +92,9 @@ function incomeFields(item: ApiIncomeItem) {
   return { incomeId: item.incomeId, title: item.title, amount: eur(toCents(item.amountEur)), addedBy: item.addedBy };
 }
 
-/** A month's income items in a ledger, as the API lists them. */
-async function readIncome(scope: RequestScope, ledgerId: number, month: string): Promise<ApiIncomeItem[]> {
-  const { items } = await scope.read<{ items: ApiIncomeItem[] }>(`/api/ledgers/${ledgerId}/months/${month}/income`);
-  return items;
+/** A month's income items and totals in a ledger, as the API gives them. */
+function readIncome(scope: RequestScope, ledgerId: number, month: string): Promise<ApiMonthIncome> {
+  return scope.read<ApiMonthIncome>(`/api/ledgers/${ledgerId}/months/${month}/income`);
 }
 
 const errorResult = (text: string): CallToolResult => ({ content: [{ type: 'text', text }], isError: true });
@@ -152,36 +155,40 @@ export function buildServer(scope: RequestScope): McpServer {
     {
       description:
         'Sums up one month of a ledger: per category what was planned, spent and is left (negative = overspent), ' +
-        'the totals, the income, and what is left to plan. All amounts are in EUR. Months are YYYY-MM.',
+        'the totals, the income, and what is left to plan. The income total is what was earned less what was added ' +
+        'to savings goals in the month, and left to plan is that total less what was planned. All amounts are in ' +
+        'EUR. Months are YYYY-MM.',
       inputSchema: LedgerMonth,
       annotations: { readOnlyHint: true },
     },
     ({ ledgerId, month }) =>
       toolResult(scope, 'month_summary', async () => {
-        const [{ categories }, { expenses }, items] = await Promise.all([
+        const [{ categories }, { expenses }, income] = await Promise.all([
           scope.read<{ categories: ApiCategory[] }>(`/api/ledgers/${ledgerId}/categories?month=${month}`),
           scope.read<{ expenses: ApiExpense[] }>(`/api/ledgers/${ledgerId}/expenses?month=${month}`),
           readIncome(scope, ledgerId, month),
         ]);
-        return { ledgerId, month, currency: 'EUR', ...monthSummary(categories, expenses, items) };
+        return { ledgerId, month, currency: 'EUR', ...monthSummary(categories, expenses, income) };
       }),
   );
 
   server.registerTool(
     'list_income',
     {
-      description: 'Lists one month’s income in a ledger, with its total. All amounts are in EUR. Months are YYYY-MM.',
+      description:
+        'Lists one month’s income in a ledger, with its totals: what was earned (the items added up), what was added ' +
+        'to savings goals, and the total, earned less added to savings. All amounts are in EUR. Months are YYYY-MM.',
       inputSchema: LedgerMonth,
       annotations: { readOnlyHint: true },
     },
     ({ ledgerId, month }) =>
       toolResult(scope, 'list_income', async () => {
-        const items = await readIncome(scope, ledgerId, month);
+        const income = await readIncome(scope, ledgerId, month);
         return {
           ledgerId,
           month,
-          total: eur(sumCents(items)),
-          items: items.map(incomeFields),
+          ...incomeTotals(income),
+          items: income.items.map(incomeFields),
         };
       }),
   );
@@ -419,7 +426,7 @@ export function buildServer(scope: RequestScope): McpServer {
         'delete_income',
         async () => {
           // There's no single-item read and the delete answers 204, so find the item in its month first.
-          const items = await readIncome(scope, ledgerId, month);
+          const { items } = await readIncome(scope, ledgerId, month);
           const item = items.find((candidate) => candidate.incomeId === incomeId);
           if (!item) throw new ApiError(404, 'not_found');
           await scope.write('DELETE', `/api/ledgers/${ledgerId}/income/${incomeId}`);

@@ -11,7 +11,7 @@ const expenses = [
   { categoryId: 2, amountEur: '80.10' },
   { categoryId: 3, amountEur: '62.30' },
 ];
-const income = [{ amountEur: '2500.00' }, { amountEur: '300.00' }];
+const income = { earnedEur: '2800.00', addedToSavingsEur: '0.00', incomeAfterSavingsEur: '2800.00' };
 
 const money = (amount: string, formatted: string) => ({ amount, formatted });
 
@@ -60,17 +60,47 @@ describe('monthSummary', () => {
   });
 
   it('compares income with the plan, not with the spending', () => {
-    // 2500.00 + 300.00 = 2800.00; 2800.00 − 1250.00 = 1550.00.
-    expect(summary.income).toEqual({ total: money('2800.00', '€2,800.00'), leftToPlan: money('1550.00', '€1,550.00') });
+    // 2800.00 − 1250.00 = 1550.00.
+    expect(summary.income).toEqual({
+      earned: money('2800.00', '€2,800.00'),
+      addedToSavings: money('0.00', '€0.00'),
+      total: money('2800.00', '€2,800.00'),
+      leftToPlan: money('1550.00', '€1,550.00'),
+    });
+  });
+
+  it('plans from the income after savings', () => {
+    const planned = [{ categoryId: 1, displayName: 'Rent', plannedEur: '3790.00' }];
+    const saving = { earnedEur: '14599.00', addedToSavingsEur: '4400.00', incomeAfterSavingsEur: '10199.00' };
+
+    // 10199.00 − 3790.00 = 6409.00.
+    expect(monthSummary(planned, [], saving).income).toEqual({
+      earned: money('14599.00', '€14,599.00'),
+      addedToSavings: money('4400.00', '€4,400.00'),
+      total: money('10199.00', '€10,199.00'),
+      leftToPlan: money('6409.00', '€6,409.00'),
+    });
+  });
+
+  it('goes below zero when more was saved than earned', () => {
+    const saving = { earnedEur: '0.00', addedToSavingsEur: '100.50', incomeAfterSavingsEur: '-100.50' };
+
+    // −100.50 − 1250.00 = −1350.50.
+    expect(monthSummary(categories, [], saving).income).toMatchObject({
+      total: money('-100.50', '-€100.50'),
+      leftToPlan: money('-1350.50', '-€1,350.50'),
+    });
   });
 
   it('gives zeros for an empty month', () => {
     const zero = money('0.00', '€0.00');
 
-    expect(monthSummary([], [], [])).toEqual({
+    const nothing = { earnedEur: '0.00', addedToSavingsEur: '0.00', incomeAfterSavingsEur: '0.00' };
+
+    expect(monthSummary([], [], nothing)).toEqual({
       categories: [],
       totals: { planned: zero, spent: zero, left: zero },
-      income: { total: zero, leftToPlan: zero },
+      income: { earned: zero, addedToSavings: zero, total: zero, leftToPlan: zero },
     });
   });
 });

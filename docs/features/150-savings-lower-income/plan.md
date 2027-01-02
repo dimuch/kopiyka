@@ -161,7 +161,7 @@ No migration, so rollback works after each part.
     from a goal leaves End, one not paid from it lowers End; a starting amount doesn't count; an imported month and an
     actual End keep their numbers with savings in them, and the month after starts from them. `savings.int.test.ts`
     "changes no figure…" keeps income items, budgets and expenses, and drops the balances.
-- [ ] 1.4. Tell Claude what was earned, saved and is left to plan (~110 lines)
+- [x] 1.4. Tell Claude what was earned, saved and is left to plan (~110 lines)
   - Files: apps/mcp/src/money.ts, apps/mcp/src/mcp/summary.ts, apps/mcp/src/mcp/tools.ts, tests
   - Change: both tools use the API's totals instead of adding up the items; their descriptions say that `total` is earned
     less what was added to savings. `delete_income` keeps reading `items`. `toCents` also

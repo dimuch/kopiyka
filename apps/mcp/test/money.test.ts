@@ -8,6 +8,8 @@ describe('money', () => {
     ['12', 1200n],
     ['0.05', 5n],
     ['0.00', 0n],
+    ['-100.50', -10050n],
+    ['-0.50', -50n],
   ])('reads %s as %s cents', (amount, cents) => {
     expect(toCents(amount)).toBe(cents);
   });

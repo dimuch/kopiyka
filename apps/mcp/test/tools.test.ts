@@ -40,6 +40,9 @@ function ledgerOne(call: RecordedCall): Answer {
           { incomeId: 3, title: 'Salary', amountEur: '1000.00', addedBy: 'olena' },
           { incomeId: 4, title: 'Bonus', amountEur: '250.50', addedBy: 'taras' },
         ],
+        earnedEur: '1250.50',
+        addedToSavingsEur: '200.00',
+        incomeAfterSavingsEur: '1050.50',
       },
     };
   }
@@ -107,8 +110,10 @@ describe('the budget tools', () => {
           left: { amount: '69.50', formatted: '€69.50' },
         },
         income: {
-          total: { amount: '1250.50', formatted: '€1,250.50' },
-          leftToPlan: { amount: '1150.50', formatted: '€1,150.50' },
+          earned: { amount: '1250.50', formatted: '€1,250.50' },
+          addedToSavings: { amount: '200.00', formatted: '€200.00' },
+          total: { amount: '1050.50', formatted: '€1,050.50' },
+          leftToPlan: { amount: '950.50', formatted: '€950.50' },
         },
       });
     });
@@ -144,13 +149,15 @@ describe('the budget tools', () => {
   });
 
   describe('list_income', () => {
-    it('lists the month with its total', async () => {
+    it('lists the month with what was earned, saved and left of it', async () => {
       const result = await callTool('list_income', { ledgerId: 1, month: '2026-10' });
 
       expect(toolData(result)).toEqual({
         ledgerId: 1,
         month: '2026-10',
-        total: { amount: '1250.50', formatted: '€1,250.50' },
+        earned: { amount: '1250.50', formatted: '€1,250.50' },
+        addedToSavings: { amount: '200.00', formatted: '€200.00' },
+        total: { amount: '1050.50', formatted: '€1,050.50' },
         items: [
           { incomeId: 3, title: 'Salary', amount: { amount: '1000.00', formatted: '€1,000.00' }, addedBy: 'olena' },
           { incomeId: 4, title: 'Bonus', amount: { amount: '250.50', formatted: '€250.50' }, addedBy: 'taras' },

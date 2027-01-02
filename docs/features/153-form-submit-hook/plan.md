@@ -74,7 +74,7 @@ Why: §8b, "behaviour-preserving refactor" that touches shipped app code
 
 ## Slices
 
-- [ ] 0. Bump version to 1.51.2
+- [x] 0. Bump version to 1.51.2
   - Files: package.json, apps/mobile/app.json
   - Change: set both to 1.51.2
 - **Before slice 1, no commit:** walk "Browser check" on the base code and fill the Base column. This is the

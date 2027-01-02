@@ -3,8 +3,8 @@
 A snapshot so work can pick up in any tool (Claude Code or Copilot) without the chat history.
 Update it when a brief ships, is planned or is dropped.
 
-Snapshot: 2027-01-02, `main` at v1.48.0 (`957dae1b`, after PR #257: brief 149 is done). Last deploy:
-v1.47.0 (`847328ad`), 2027-01-01.
+Snapshot: 2027-01-02, `main` at v1.48.1 (`134e3149`, after PR #259: brief 151 is done). Last deploy:
+v1.48.0 (`1c96092e`), 2027-01-02.
 
 ## In progress
 
@@ -13,12 +13,12 @@ v1.47.0 (`847328ad`), 2027-01-01.
 All nine parts are merged and live. The deploy ran migrations 022 and 023 (the API only starts after them). Left: saving, editing and
 deleting an ordinary expense once in production, and the iPhone and VoiceOver checks in the test plans of #229, #231, #237 and #239.
 
-### 151 · Undo a category removal even above the month's income (v1.48.1)
-
-Brief and plan: `docs/features/151-undo-above-income/`. Undo of a category removal no longer checks the month's income, so the
-category, its amount and its expenses always come back. It came from 149's follow-up.
-
 ## Recently finished
+
+### 151 · Undo a category removal even above the month's income (done: #259, v1.48.1)
+
+Brief and outcome: `docs/features/151-undo-above-income/`. Undo of a category removal no longer checks the month's income, so the
+category, its amount and its expenses always come back. Left: the iPhone check in #259's test plan.
 
 ### 149 · Budget: copy last month's planned amounts with its categories (done: #257, v1.48.0)
 

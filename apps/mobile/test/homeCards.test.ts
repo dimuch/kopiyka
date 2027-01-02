@@ -53,6 +53,32 @@ describe('moneyCards', () => {
       ],
     ],
     [
+      'savings, which income is shown after',
+      month,
+      {
+        value: { ...earned('14599.00'), addedToSavingsEur: '4400.00', incomeAfterSavingsEur: '10199.00' },
+        error: false,
+      },
+      [
+        ['Income', '€10,199', false],
+        ['Budget', '€150.50', false],
+        ['Expenses', '€12.50', false],
+      ],
+    ],
+    [
+      'savings before any income',
+      month,
+      {
+        value: { ...earned(), earnedEur: '0.00', addedToSavingsEur: '100.00', incomeAfterSavingsEur: '-100.00' },
+        error: false,
+      },
+      [
+        ['Income', '−€100', false],
+        ['Budget', '€150.50', false],
+        ['Expenses', '€12.50', false],
+      ],
+    ],
+    [
       'the month failed',
       { data: null, error: true },
       income,

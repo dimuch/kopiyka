@@ -1,4 +1,4 @@
-import type { Category, Expense, IncomeItem, SummaryMonth } from '@/api/types';
+import type { Category, Expense, IncomeItem, MonthIncome, SummaryMonth } from '@/api/types';
 import { eur, monthName, toCents, uah } from '@/format';
 
 /** The EUR spent over `expenses`, in integer cents. */
@@ -43,20 +43,31 @@ export function incomeCents(items: IncomeItem[]): number {
 }
 
 /**
- * The Income tab's year row (brief 138): the ledger's income from January through `month`, or null when nothing came
- * in. `items` are the month's own as the screen shows them, so its figure in `yearMonths` is ignored: that way the row
- * and the month's total always agree.
+ * Why a month's income is lower than its items add up to, '€14,599 earned − €4,400 to savings' (brief 150), or null when
+ * nothing was added to savings.
+ */
+export function earnedText({ earnedEur, addedToSavingsEur }: MonthIncome): string | null {
+  const addedCents = toCents(addedToSavingsEur);
+  return addedCents === 0 ? null : `${eur(toCents(earnedEur))} earned − ${eur(addedCents)} to savings`;
+}
+
+/**
+ * The Income tab's year row (brief 138): the ledger's income after savings from January through `month`, or null when
+ * nothing came in or was saved. `income` is the month's own as the screen shows it, so its figure in `yearMonths` is
+ * ignored: that way the row and the month's total always agree.
  */
 export function incomeYearTotal(
   month: string,
-  yearMonths: Pick<SummaryMonth, 'month' | 'incomeEur'>[],
-  items: IncomeItem[],
+  yearMonths: Pick<SummaryMonth, 'month' | 'incomeEur' | 'incomeAfterSavingsEur'>[],
+  income: MonthIncome,
 ): { title: string; amount: string; label: string } | null {
-  const earlierCents = yearMonths
-    .filter((earlier) => earlier.month < month)
-    .reduce((sum, earlier) => sum + toCents(earlier.incomeEur), 0);
-  const totalCents = earlierCents + incomeCents(items);
-  if (totalCents === 0) return null;
+  const earlier = yearMonths.filter((candidate) => candidate.month < month);
+  const totalCents = earlier.reduce(
+    (sum, { incomeAfterSavingsEur }) => sum + toCents(incomeAfterSavingsEur),
+    toCents(income.incomeAfterSavingsEur),
+  );
+  const earned = [income.earnedEur, ...earlier.map(({ incomeEur }) => incomeEur)].some((amount) => toCents(amount) > 0);
+  if (!earned && totalCents === 0) return null;
   const title = `Total ${month.slice(0, 4)}`;
   const amount = eur(totalCents);
   const months = month.endsWith('-01') ? 'January' : `January to ${monthName(month)}`;

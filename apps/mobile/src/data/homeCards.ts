@@ -1,8 +1,8 @@
 import type { MonthIncome } from '@/api/types';
 import type { HomeCard } from '@/components/HomeCards';
-import { incomeCents, plannedCents, sumCents } from '@/data/monthSummary';
+import { earnedText, plannedCents, sumCents } from '@/data/monthSummary';
 import type { MonthData } from '@/data/useMonth';
-import { eur } from '@/format';
+import { eur, toCents } from '@/format';
 
 /**
  * Home's Income, Budget and Expenses cards for one month: a null figure while its load is pending, `failed` when that
@@ -18,8 +18,12 @@ export function moneyCards(
       title: 'Income',
       href: '/income',
       icon: 'income',
-      // Like Budget's "Not set": no member has added income for the month yet.
-      figure: !income.value ? null : income.value.items.length === 0 ? 'Not set' : eur(incomeCents(income.value.items)),
+      // After savings (brief 150). Like Budget's "Not set": no member has added income for the month yet, or saved any.
+      figure: !income.value
+        ? null
+        : income.value.items.length === 0 && !earnedText(income.value)
+          ? 'Not set'
+          : eur(toCents(income.value.incomeAfterSavingsEur)),
       failed: income.error,
     },
     {

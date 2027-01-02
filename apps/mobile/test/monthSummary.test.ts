@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { Category, Expense, IncomeItem } from '@/api/types';
+import type { Category, Expense, IncomeItem, MonthIncome } from '@/api/types';
 import {
+  earnedText,
   expenseCount,
   expenseDays,
   groupByDay,
@@ -112,30 +113,48 @@ describe('incomeCents', () => {
   });
 });
 
+/** A month's income as the API totals it: what was earned in one item, if any, and what was added to savings. */
+const income = (earnedEur: string, addedToSavingsEur: string, incomeAfterSavingsEur: string): MonthIncome => ({
+  items: earnedEur === '0.00' ? [] : [{ incomeId: 1, title: 'Salary', amountEur: earnedEur, addedBy: 'dimuch' }],
+  earnedEur,
+  addedToSavingsEur,
+  incomeAfterSavingsEur,
+});
+
+describe('earnedText', () => {
+  it.each([
+    ['savings', income('14599.00', '4400.00', '10199.00'), '€14,599 earned − €4,400 to savings'],
+    ['savings but no income', income('0.00', '100.50', '-100.50'), '€0 earned − €100.50 to savings'],
+    ['no savings', income('14599.00', '0.00', '14599.00'), null],
+  ])('with %s', (_case, month, expected) => {
+    expect(earnedText(month)).toBe(expected);
+  });
+});
+
 describe('incomeYearTotal', () => {
-  const item = (amountEur: string, incomeId = 1): IncomeItem => ({
-    incomeId,
-    title: 'Salary',
-    amountEur,
-    addedBy: 'dimuch',
+  const figures = (month: string, incomeEur: string, incomeAfterSavingsEur = incomeEur) => ({
+    month,
+    incomeEur,
+    incomeAfterSavingsEur,
   });
 
-  it('adds the earlier months to the items on screen, not to their month’s own, older figure', () => {
+  it('adds the earlier months to the month on screen, not to its own, older figure, each after savings', () => {
     const months = [
-      { month: '2026-09', incomeEur: '1000.00' },
-      { month: '2026-10', incomeEur: '500.50' },
-      { month: '2026-11', incomeEur: '999.00' },
+      figures('2026-09', '1000.00'),
+      figures('2026-10', '500.50', '400.50'),
+      figures('2026-11', '999.00'),
     ];
-    expect(incomeYearTotal('2026-11', months, [item('300.00', 1), item('0.25', 2)])).toEqual({
+    // 1000 + 400.50 + 250.25
+    expect(incomeYearTotal('2026-11', months, income('300.25', '50.00', '250.25'))).toEqual({
       title: 'Total 2026',
-      amount: '€1,800.75',
-      label: 'Total 2026, January to November, €1,800.75',
+      amount: '€1,650.75',
+      label: 'Total 2026, January to November, €1,650.75',
     });
   });
 
   it('starts again in January, which is named alone', () => {
-    const months = [{ month: '2027-01', incomeEur: '10.00' }];
-    expect(incomeYearTotal('2027-01', months, [item('2500.00')])).toEqual({
+    const months = [figures('2027-01', '10.00')];
+    expect(incomeYearTotal('2027-01', months, income('2500.00', '0.00', '2500.00'))).toEqual({
       title: 'Total 2027',
       amount: '€2,500',
       label: 'Total 2027, January, €2,500',
@@ -143,12 +162,15 @@ describe('incomeYearTotal', () => {
   });
 
   it('counts the earlier months when this one has no income, and is null when none has', () => {
-    const months = (october: string) => [
-      { month: '2026-10', incomeEur: october },
-      { month: '2026-11', incomeEur: '0.00' },
-    ];
-    expect(incomeYearTotal('2026-11', months('500.50'), [])?.amount).toBe('€500.50');
-    expect(incomeYearTotal('2026-11', months('0.00'), [])).toBeNull();
+    const nothing = income('0.00', '0.00', '0.00');
+    const months = (october: string) => [figures('2026-10', october), figures('2026-11', '0.00')];
+    expect(incomeYearTotal('2026-11', months('500.50'), nothing)?.amount).toBe('€500.50');
+    expect(incomeYearTotal('2026-11', months('0.00'), nothing)).toBeNull();
+  });
+
+  it('shows a total below zero, and €0 when everything earned was saved', () => {
+    expect(incomeYearTotal('2027-01', [], income('0.00', '100.00', '-100.00'))?.amount).toBe('−€100');
+    expect(incomeYearTotal('2027-01', [], income('100.00', '100.00', '0.00'))?.amount).toBe('€0');
   });
 });
 

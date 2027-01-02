@@ -162,7 +162,7 @@ export default function Income() {
                     total && (
                       <View accessible accessibilityLabel={total.label} style={[styles.sectionHead, styles.yearTotal]}>
                         <Text variant="heading">{total.title}</Text>
-                        <Text variant="heading" tabular>
+                        <Text variant="heading" color={total.over ? 'danger' : 'text'} tabular>
                           {total.amount}
                         </Text>
                       </View>

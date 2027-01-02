@@ -49,13 +49,13 @@ export function earnedText({ earnedEur, addedToSavingsEur }: MonthIncome): strin
 /**
  * The Income tab's year row (brief 138): the ledger's income after savings from January through `month`, or null when
  * nothing came in or was saved. `income` is the month's own as the screen shows it, so its figure in `yearMonths` is
- * ignored: that way the row and the month's total always agree.
+ * ignored: that way the row and the month's total always agree. `over` colours a total below zero.
  */
 export function incomeYearTotal(
   month: string,
   yearMonths: Pick<SummaryMonth, 'month' | 'incomeEur' | 'incomeAfterSavingsEur'>[],
   income: MonthIncome,
-): { title: string; amount: string; label: string } | null {
+): { title: string; amount: string; over: boolean; label: string } | null {
   const earlier = yearMonths.filter((candidate) => candidate.month < month);
   const totalCents = earlier.reduce(
     (sum, { incomeAfterSavingsEur }) => sum + toCents(incomeAfterSavingsEur),
@@ -66,7 +66,7 @@ export function incomeYearTotal(
   const title = `Total ${month.slice(0, 4)}`;
   const amount = eur(totalCents);
   const months = month.endsWith('-01') ? 'January' : `January to ${monthName(month)}`;
-  return { title, amount, label: `${title}, ${months}, ${amount}` };
+  return { title, amount, over: totalCents < 0, label: `${title}, ${months}, ${amount}` };
 }
 
 /** '0 expenses', '1 expense', '23 expenses'. */

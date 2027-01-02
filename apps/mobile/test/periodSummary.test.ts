@@ -21,14 +21,15 @@ const category = (plannedEur: string, spentEur: string): SummaryCategory => ({
 
 /** A period's summary; without `savings` it's what an API before 139h sends. */
 const summary = (
-  figures: { incomeEur?: string; leftEur?: string; categories?: SummaryCategory[] },
+  figures: { incomeEur?: string; categories?: SummaryCategory[] },
   savings?: Pick<PeriodSummary, 'goals' | 'deletedGoals'>,
 ): PeriodSummary => {
-  const { incomeEur = '0.00', leftEur = incomeEur, categories = [] } = figures;
-  const afterSavings = { incomeAfterSavingsEur: incomeEur, leftAfterSavingsEur: leftEur };
+  const { incomeEur = '0.00', categories = [] } = figures;
+  // Nothing in these tests reads what's left.
+  const left = { leftEur: incomeEur, incomeAfterSavingsEur: incomeEur, leftAfterSavingsEur: incomeEur };
   return {
-    totals: { incomeEur, plannedEur: '0.00', spentEur: '0.00', leftEur, ...afterSavings },
-    months: [{ month: '2026-11', incomeEur, spentEur: '0.00', leftEur, ...afterSavings }],
+    totals: { incomeEur, plannedEur: '0.00', spentEur: '0.00', ...left },
+    months: [{ month: '2026-11', incomeEur, spentEur: '0.00', ...left }],
     categories,
     ...savings,
   };
@@ -80,9 +81,7 @@ describe('periodSavings', () => {
       { savedCents: 12025 },
     ],
   ])('%s', (_case, goals, deletedGoals, expected) => {
-    expect(periodSavings(summary({ incomeEur: '2000.00', leftEur: '500.00' }, { goals, deletedGoals }))).toEqual(
-      expected,
-    );
+    expect(periodSavings(summary({ incomeEur: '2000.00' }, { goals, deletedGoals }))).toEqual(expected);
   });
 
   it.each([
@@ -93,7 +92,7 @@ describe('periodSavings', () => {
       { goals: [goal('0.00', '0.00', '500.00')], deletedGoals: [goal('0.00', '0.00', '20.00')] },
     ],
   ])('is null with %s', (_case, savings) => {
-    expect(periodSavings(summary({ incomeEur: '2000.00', leftEur: '500.00' }, savings))).toBeNull();
+    expect(periodSavings(summary({ incomeEur: '2000.00' }, savings))).toBeNull();
   });
 });
 

@@ -159,6 +159,8 @@ describe('incomeYearTotal', () => {
       over: true,
     });
     expect(incomeYearTotal('2027-01', [], income('100.00', '100.00', '0.00'))?.amount).toBe('€0');
+    const earlier = [figures('2026-10', '100.00', '0.00')];
+    expect(incomeYearTotal('2026-11', earlier, income('0.00', '0.00', '0.00'))?.amount).toBe('€0');
   });
 });
 

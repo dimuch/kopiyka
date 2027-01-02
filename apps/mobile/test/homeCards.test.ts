@@ -4,17 +4,18 @@ import { moneyCards } from '@/data/homeCards';
 
 const category = (plannedEur: string) => ({ plannedEur }) as Category;
 const expense = (amountEur: string) => ({ amountEur }) as Expense;
-const earned = (...amounts: string[]): MonthIncome => ({
-  items: amounts.map((amountEur, index) => ({ incomeId: index + 1, title: 'Salary', amountEur, addedBy: 'dimuch' })),
-  earnedEur: '1750.00',
-  addedToSavingsEur: '0.00',
-  incomeAfterSavingsEur: '1750.00',
+/** A month's income as the API totals it, from one item, or none when nothing was earned. */
+const earned = (earnedEur: string, addedToSavingsEur = '0.00', incomeAfterSavingsEur = earnedEur): MonthIncome => ({
+  items: earnedEur === '0.00' ? [] : [{ incomeId: 1, title: 'Salary', amountEur: earnedEur, addedBy: 'dimuch' }],
+  earnedEur,
+  addedToSavingsEur,
+  incomeAfterSavingsEur,
 });
 const month = {
   data: { categories: [category('100.00'), category('50.50')], expenses: [expense('12.50')] },
   error: false,
 };
-const income = { value: earned('1500.00', '250.00'), error: false };
+const income = { value: earned('1750.00'), error: false };
 
 type Args = Parameters<typeof moneyCards>;
 
@@ -35,7 +36,7 @@ describe('moneyCards', () => {
     [
       'nothing set',
       { data: { categories: [], expenses: [] }, error: false },
-      { value: { ...earned(), earnedEur: '0.00', incomeAfterSavingsEur: '0.00' }, error: false },
+      { value: earned('0.00'), error: false },
       [
         ['Income', 'Not set', false],
         ['Budget', 'Not set', false],
@@ -56,7 +57,7 @@ describe('moneyCards', () => {
       'savings, which income is shown after',
       month,
       {
-        value: { ...earned('14599.00'), addedToSavingsEur: '4400.00', incomeAfterSavingsEur: '10199.00' },
+        value: earned('14599.00', '4400.00', '10199.00'),
         error: false,
       },
       [
@@ -69,7 +70,7 @@ describe('moneyCards', () => {
       'savings before any income',
       month,
       {
-        value: { ...earned(), earnedEur: '0.00', addedToSavingsEur: '100.00', incomeAfterSavingsEur: '-100.00' },
+        value: earned('0.00', '100.00', '-100.00'),
         error: false,
       },
       [

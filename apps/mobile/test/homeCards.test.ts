@@ -1,15 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import type { Category, Expense, IncomeItem } from '@/api/types';
+import type { Category, Expense, MonthIncome } from '@/api/types';
 import { moneyCards } from '@/data/homeCards';
 
 const category = (plannedEur: string) => ({ plannedEur }) as Category;
 const expense = (amountEur: string) => ({ amountEur }) as Expense;
-const item = (amountEur: string) => ({ amountEur }) as IncomeItem;
+const earned = (...amounts: string[]): MonthIncome => ({
+  items: amounts.map((amountEur, index) => ({ incomeId: index + 1, title: 'Salary', amountEur, addedBy: 'dimuch' })),
+  earnedEur: '1750.00',
+  addedToSavingsEur: '0.00',
+  incomeAfterSavingsEur: '1750.00',
+});
 const month = {
   data: { categories: [category('100.00'), category('50.50')], expenses: [expense('12.50')] },
   error: false,
 };
-const income = { items: [item('1500.00'), item('250.00')], error: false };
+const income = { value: earned('1500.00', '250.00'), error: false };
 
 type Args = Parameters<typeof moneyCards>;
 
@@ -20,7 +25,7 @@ describe('moneyCards', () => {
     [
       'loading',
       { data: null, error: false },
-      { items: null, error: false },
+      { value: null, error: false },
       [
         ['Income', null, false],
         ['Budget', null, false],
@@ -30,7 +35,7 @@ describe('moneyCards', () => {
     [
       'nothing set',
       { data: { categories: [], expenses: [] }, error: false },
-      { items: [], error: false },
+      { value: { ...earned(), earnedEur: '0.00', incomeAfterSavingsEur: '0.00' }, error: false },
       [
         ['Income', 'Not set', false],
         ['Budget', 'Not set', false],
@@ -60,7 +65,7 @@ describe('moneyCards', () => {
     [
       'income failed',
       month,
-      { items: null, error: true },
+      { value: null, error: true },
       [
         ['Income', null, true],
         ['Budget', '€150.50', false],

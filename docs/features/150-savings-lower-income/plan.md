@@ -175,7 +175,7 @@ No migration, so rollback works after each part.
 - [x] 2.0. Bump version to 1.50.0
   - Files: package.json, apps/mobile/app.json
   - Change: set both to 1.50.0
-- [ ] 2.1. Load a month's income together with its totals (~45 lines, no visible change)
+- [x] 2.1. Load a month's income together with its totals (~45 lines, no visible change)
   - Files: data/useIncome.ts, data/homeCards.ts, app/(tabs)/{index,income,budget}.tsx, app/income-item.tsx
     (apps/mobile/src), homeCards.test.ts
   - Change: the hook returns the whole reply; callers read `value.items`. `useCopyPrevious` gets `value` as `current`, which

@@ -14,17 +14,17 @@ Two groups, in this order:
 
 1. **Sign in**, on the page as today: username, password, the error line, "Sign in", "Sign in with passkey".
 2. **Try the app**, in one card below: a muted, centred line "New to Kopiyka?", then "Try it now" and "Request access"
-   side by side, then "Full access: €5 a month", centred.
+   side by side. The price line "Full access: €5 a month" goes (the user's call on 2027-01-02, after seeing the card).
 
 The card uses the app's existing card look and design tokens. The user picked this layout (B, a card) on 2027-01-02 over
 a thin line between the groups.
 
 ## Acceptance criteria
 
-- [ ] On web, the card holds "New to Kopiyka?", "Try it now", "Request access" and the price, and nothing about trying
-      the app is outside it. Everything about signing in is above it.
-- [ ] On iOS, the card holds only "New to Kopiyka?" and "Try it now"; "Request access" and the price stay web-only
-      (brief 087: store payment rules).
+- [ ] On web, the card holds "New to Kopiyka?", "Try it now" and "Request access", and nothing about trying the app is
+      outside it. Everything about signing in is above it. The price isn't shown anywhere.
+- [ ] On iOS, the card holds only "New to Kopiyka?" and "Try it now"; "Request access" stays web-only (brief 087:
+      store payment rules).
 - [ ] With passkeys off, the sign-in group ends at "Sign in", with no empty space left for the passkey button.
 - [ ] Both links keep their address, link role, name and 44pt touch target.
 - [ ] Signing in by password and by passkey, the busy state and the errors work as before.
@@ -33,7 +33,7 @@ a thin line between the groups.
 
 ## Out of scope
 
-- New wording for the existing links and price.
+- New wording for the existing links.
 - A sign-up form, or any change to how sign-in works.
 - The missing VoiceOver announcement of the sign-in error (a follow-up in BACKLOG.md, from 127).
 

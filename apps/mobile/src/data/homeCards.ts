@@ -1,4 +1,4 @@
-import type { IncomeItem } from '@/api/types';
+import type { MonthIncome } from '@/api/types';
 import type { HomeCard } from '@/components/HomeCards';
 import { incomeCents, plannedCents, sumCents } from '@/data/monthSummary';
 import type { MonthData } from '@/data/useMonth';
@@ -10,7 +10,7 @@ import { eur } from '@/format';
  */
 export function moneyCards(
   month: { data: MonthData | null; error: boolean },
-  income: { items: IncomeItem[] | null; error: boolean },
+  income: { value: MonthIncome | null; error: boolean },
 ): HomeCard[] {
   const { data, error } = month;
   return [
@@ -19,7 +19,7 @@ export function moneyCards(
       href: '/income',
       icon: 'income',
       // Like Budget's "Not set": no member has added income for the month yet.
-      figure: !income.items ? null : income.items.length === 0 ? 'Not set' : eur(incomeCents(income.items)),
+      figure: !income.value ? null : income.value.items.length === 0 ? 'Not set' : eur(incomeCents(income.value.items)),
       failed: income.error,
     },
     {

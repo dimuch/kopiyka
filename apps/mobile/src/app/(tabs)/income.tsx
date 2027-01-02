@@ -34,7 +34,7 @@ export default function Income() {
   const pushOnce = usePushOnce();
   const { ledger } = useSession();
   const { month, thisMonth, setMonth } = useRouteMonth();
-  const { items, error, reload } = useIncome(ledger.ledgerId, month);
+  const { value, error, reload } = useIncome(ledger.ledgerId, month);
   const ended = month < thisMonth;
   const previousMonth = shiftMonth(month, -1);
   const previous = useIncome(ledger.ledgerId, previousMonth);
@@ -46,7 +46,7 @@ export default function Income() {
     ledgerId: ledger.ledgerId,
     month,
     copy: copyPreviousIncome,
-    current: items,
+    current: value,
     reload,
     // A refused copy means the previous month changed elsewhere, and the year's total counts it too.
     reloadPrevious: () => {
@@ -54,8 +54,8 @@ export default function Income() {
       year.reload();
     },
   });
-  const totalText = items ? eur(incomeCents(items)) : null;
-  const canCopy = !ended && !!previous.items?.length && !hideCopy;
+  const totalText = value ? eur(incomeCents(value.items)) : null;
+  const canCopy = !ended && !!previous.value?.items.length && !hideCopy;
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
@@ -63,7 +63,7 @@ export default function Income() {
         title={<MonthSwitcher title={tabTitle('income')} month={month} onChange={setMonth} />}
         trailing={
           // Like Budget's "+"; an ended month can't change, and nothing shows before the month loads.
-          items && !ended ? (
+          value && !ended ? (
             <IconButton
               icon="plus"
               label={`Add income to ${monthName(month)}`}
@@ -76,7 +76,7 @@ export default function Income() {
 
       <ScrollView style={[styles.scroll, { marginBottom: barRoom }]} contentContainerStyle={styles.content}>
         <LoadState
-          data={items}
+          data={value}
           error={error}
           onRetry={() => {
             reload();
@@ -85,7 +85,7 @@ export default function Income() {
           loadMessage="Couldn’t load this month’s income. Check your connection and try again."
           spinnerStyle={styles.loading}
         >
-          {(items) => (
+          {({ items }) => (
             <>
               {items.length === 0 ? (
                 <>
@@ -98,7 +98,7 @@ export default function Income() {
                     }
                     note={note}
                   />
-                  {!ended && !previous.items && previous.error && (
+                  {!ended && !previous.value && previous.error && (
                     <LoadError
                       message={`Couldn’t check ${monthName(previousMonth)}’s income. Check your connection and try again.`}
                       onRetry={previous.reload}

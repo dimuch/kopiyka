@@ -72,8 +72,8 @@ function EditLoader({ month, incomeId, busy, setBusy }: { month: string; incomeI
   const colors = useColors();
   const styles = useThemedStyles(makeStyles);
   const { ledger } = useSession();
-  const { items, error, reload } = useIncome(ledger.ledgerId, month);
-  if (!items) {
+  const { value, error, reload } = useIncome(ledger.ledgerId, month);
+  if (!value) {
     return (
       <View style={styles.body}>
         {error ? (
@@ -87,7 +87,7 @@ function EditLoader({ month, incomeId, busy, setBusy }: { month: string; incomeI
       </View>
     );
   }
-  const item = items.find((candidate) => candidate.incomeId === incomeId);
+  const item = value.items.find((candidate) => candidate.incomeId === incomeId);
   if (!item) {
     return (
       <View style={styles.body}>

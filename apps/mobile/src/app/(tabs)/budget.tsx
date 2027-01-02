@@ -151,10 +151,10 @@ export default function Budget() {
                 </>
               ) : (
                 <>
-                  {income.items ? (
+                  {income.value ? (
                     <>
                       <IncomeFigures
-                        incomeCents={incomeCents(income.items)}
+                        incomeCents={incomeCents(income.value.items)}
                         plannedCents={plannedCents(data.categories)}
                       />
                       {income.error && (

@@ -1,19 +1,22 @@
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise';
 import { monthStart } from '../dates.js';
 import { centsToString, toCents } from '../money.js';
+import { savedRows } from '../savings/goals.js';
+import { addRows } from '../summary/periodRows.js';
 
-/** The first 'YYYY-MM' month whose planned total may not exceed its income total (brief 060). */
+/** The first 'YYYY-MM' month whose planned total may not exceed its income, after savings since brief 150 (brief 060). */
 export const INCOME_RULE_START = '2026-11';
 
-/** A month's totals, or a change to them, in EUR cents. */
+/** A month's totals, its income after savings, or a change to them, in EUR cents. */
 export interface MonthTotals {
   plannedCents: bigint;
   incomeCents: bigint;
 }
 
-/** A change the rule refused: it would leave planned this many cents above income. */
+/** A change the rule refused: it would leave planned `overCents` above an income of `incomeCents`, after savings. */
 export interface OverIncome {
   overCents: bigint;
+  incomeCents: bigint;
 }
 
 /**
@@ -28,15 +31,24 @@ export function overIncomeBy(month: string, before: MonthTotals, after: MonthTot
   return over > 0n ? over : 0n;
 }
 
-/** The 409 body: by how much, in euros. */
-export function overIncomeError(over: OverIncome): { error: 'over_income'; overEur: string } {
-  return { error: 'over_income', overEur: centsToString(over.overCents) };
+/** The 409 body, in euros: by how much, and the income the change would leave the month with (apps from 1.51.0 name it). */
+export function overIncomeError({ overCents, incomeCents }: OverIncome): {
+  error: 'over_income';
+  overEur: string;
+  incomeAfterSavingsEur: string;
+} {
+  return {
+    error: 'over_income',
+    overEur: centsToString(overCents),
+    incomeAfterSavingsEur: centsToString(incomeCents),
+  };
 }
 
 /**
  * Reads the month's planned total (category_budgets of live categories with a live row in the month's list) and
- * income total, applies `delta`, and returns the refusal or null. Runs inside a transaction whose first statement
- * was lockLedger, so the sums see every change committed before it.
+ * income after savings, applies `delta`, and returns the refusal or null. Runs inside a transaction whose first
+ * statement was lockLedger, so the sums see every change committed before it, savings included: their writes take the
+ * same lock. Those never call this: saving isn't refused, even when it takes the income below the plan.
  */
 export async function checkIncome(
   conn: PoolConnection,
@@ -62,14 +74,15 @@ export async function checkIncome(
          WHERE ledger_id = ? AND income_month = ?) AS income_eur`,
     [ledgerId, first, ledgerId, first],
   );
+  const addedCents = addRows(await savedRows(conn, ledgerId, first, first), 'added_eur');
   const before: MonthTotals = {
     plannedCents: toCents(rows[0]!.planned_eur),
-    incomeCents: toCents(rows[0]!.income_eur),
+    incomeCents: toCents(rows[0]!.income_eur) - addedCents,
   };
   const after: MonthTotals = {
     plannedCents: before.plannedCents + delta.plannedCents,
     incomeCents: before.incomeCents + delta.incomeCents,
   };
   const overCents = overIncomeBy(month, before, after);
-  return overCents > 0n ? { overCents } : null;
+  return overCents > 0n ? { overCents, incomeCents: after.incomeCents } : null;
 }

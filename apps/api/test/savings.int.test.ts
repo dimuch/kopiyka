@@ -784,6 +784,26 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
       }
     });
 
+    it('is never refused, however far it takes the month below its plan', async () => {
+      await storeMonthList(db, owner.ledgerId, '2026-11', []);
+      await db.query(
+        'INSERT INTO income_items (ledger_id, income_month, title, amount_eur, created_by) VALUES (?, ?, ?, ?, ?)',
+        [owner.ledgerId, '2026-11-01', 'Salary', '100.00', owner.userId],
+      );
+      await db.query(
+        `INSERT INTO category_budgets (category_id, budget_month, planned_eur)
+         SELECT category_id, '2026-11-01', '100.00' FROM categories WHERE ledger_id = ? AND tech_name = 'rent'`,
+        [owner.ledgerId],
+      );
+
+      const added = await add(await storeGoal('School'), { amount: '50' });
+      expect(added.statusCode).toBe(201);
+      const { entryId } = added.json();
+      expect((await editEntry(entryId, { amount: '500' })).statusCode).toBe(200);
+      expect((await removeEntry(entryId)).statusCode).toBe(204);
+      expect((await restoreEntry(entryId)).statusCode).toBe(200);
+    });
+
     it('changes no income item, budget or expense, nor what the summary says was earned, spent and left', async () => {
       await storeMonthList(db, owner.ledgerId, '2026-10', []);
       await storeMonthList(db, owner.ledgerId, '2026-11', []);

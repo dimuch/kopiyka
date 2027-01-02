@@ -275,7 +275,7 @@ describe('demo categories, adding and editing', () => {
     expect(await refusal(addCategory(fixtureStore(), '2026-11', 'Gym', '60'))).toEqual([
       409,
       'over_income',
-      { error: 'over_income', overEur: '10.00' },
+      { error: 'over_income', overEur: '10.00', incomeAfterSavingsEur: '200.00' },
     ]);
   });
 
@@ -285,7 +285,7 @@ describe('demo categories, adding and editing', () => {
     expect(await refusal(editCategory(api, 2, '2026-11', { name: 'Groceries', amount: '120' }))).toEqual([
       409,
       'over_income',
-      { error: 'over_income', overEur: '20.00' },
+      { error: 'over_income', overEur: '20.00', incomeAfterSavingsEur: '200.00' },
     ]);
     expect((await november(api))[1]).toMatchObject({ displayName: 'food', plannedEur: '50.00' });
   });
@@ -414,13 +414,17 @@ describe('demo categories, removing and restoring', () => {
     await restoreCategory(api, 1, '2026-11');
 
     // 150 is planned against 120.
-    for (const [call, overEur] of [
-      [() => editCategory(api, 2, '2026-11', { amount: '51' }), '31.00'],
-      [() => addCategory(api, '2026-11', 'Gym', '10'), '40.00'],
-      [() => changeIncome(api, '110'), '40.00'],
-      [() => api('/api/ledgers/1/income/20', { method: 'DELETE' }), '150.00'],
+    for (const [call, overEur, incomeAfterSavingsEur] of [
+      [() => editCategory(api, 2, '2026-11', { amount: '51' }), '31.00', '120.00'],
+      [() => addCategory(api, '2026-11', 'Gym', '10'), '40.00', '120.00'],
+      [() => changeIncome(api, '110'), '40.00', '110.00'],
+      [() => api('/api/ledgers/1/income/20', { method: 'DELETE' }), '150.00', '0.00'],
     ] as const) {
-      expect(await refusal(call())).toEqual([409, 'over_income', { error: 'over_income', overEur }]);
+      expect(await refusal(call())).toEqual([
+        409,
+        'over_income',
+        { error: 'over_income', overEur, incomeAfterSavingsEur },
+      ]);
     }
 
     await expect(editCategory(api, 2, '2026-11', { amount: '40' })).resolves.toBeUndefined();
@@ -458,7 +462,11 @@ describe('demo categories, copying a month', () => {
       ['food', '50.00'],
     ]);
     const raise = api('/api/ledgers/1/categories/1/months/2026-12', { method: 'PATCH', body: { amount: '101' } });
-    expect(await refusal(raise)).toEqual([409, 'over_income', { error: 'over_income', overEur: '151.00' }]);
+    expect(await refusal(raise)).toEqual([
+      409,
+      'over_income',
+      { error: 'over_income', overEur: '151.00', incomeAfterSavingsEur: '0.00' },
+    ]);
   });
 
   it('copy clears removed rows, so their Undo is 404', async () => {

@@ -485,7 +485,10 @@ describe.skipIf(!(await testDbReachable()))('income items (MySQL)', () => {
       // Another ledger's November income doesn't count here.
       await storeItem(member.ledgerId, member, '2026-11', 'Their salary', '1000.00');
       const refused = await edit(itemA, { title: 'Salary', amount: '59.99' });
-      expect([refused.statusCode, refused.json()]).toEqual([409, { error: 'over_income', overEur: '0.01' }]);
+      expect([refused.statusCode, refused.json()]).toEqual([
+        409,
+        { error: 'over_income', overEur: '0.01', incomeAfterSavingsEur: '99.99' },
+      ]);
       expect(await storedItem(itemA)).toEqual({ title: 'Salary', amount_eur: '60.00', created_by: owner.userId });
 
       expect((await edit(itemA, { title: 'Main job', amount: '60' })).statusCode).toBe(204);
@@ -495,7 +498,10 @@ describe.skipIf(!(await testDbReachable()))('income items (MySQL)', () => {
 
     it('refuses a delete that cuts income below planned until the plan comes down', async () => {
       const refused = await remove(itemB, memberAuth);
-      expect([refused.statusCode, refused.json()]).toEqual([409, { error: 'over_income', overEur: '40.00' }]);
+      expect([refused.statusCode, refused.json()]).toEqual([
+        409,
+        { error: 'over_income', overEur: '40.00', incomeAfterSavingsEur: '60.00' },
+      ]);
       expect(await storedItem(itemB)).toBeDefined();
 
       await storePlan('rent', '60.00');
@@ -515,6 +521,30 @@ describe.skipIf(!(await testDbReachable()))('income items (MySQL)', () => {
     it('lets a month that is already over gain income', async () => {
       await storePlan('rent', '150.00');
       expect((await edit(itemA, { title: 'Salary', amount: '61' })).statusCode).toBe(204);
+    });
+
+    it('compares with the income after savings, where a starting amount doesn’t count', async () => {
+      await storePlan('rent', '70.00');
+      await storeSavingsEntry(await storeGoal(owner, '500.00'), '2026-11-02', '20.00');
+
+      // 80 is left after savings: 60 + 40 − 20. Down to 70 is fine; 69.99 would still fit what was earned.
+      const refused = await edit(itemA, { title: 'Salary', amount: '49.99' });
+      expect([refused.statusCode, refused.json()]).toEqual([
+        409,
+        { error: 'over_income', overEur: '0.01', incomeAfterSavingsEur: '69.99' },
+      ]);
+      expect((await edit(itemA, { title: 'Salary', amount: '50' })).statusCode).toBe(204);
+    });
+
+    it('lets a month that savings took below its plan gain income', async () => {
+      await storeSavingsEntry(await storeGoal(owner), '2026-11-02', '150.00');
+
+      expect((await edit(itemA, { title: 'Salary', amount: '61' })).statusCode).toBe(204);
+      const refused = await remove(itemB);
+      expect([refused.statusCode, refused.json()]).toEqual([
+        409,
+        { error: 'over_income', overEur: '189.00', incomeAfterSavingsEur: '-89.00' },
+      ]);
     });
 
     it('leaves months before November 2026 unchecked', async () => {

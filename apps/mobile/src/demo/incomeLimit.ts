@@ -23,6 +23,10 @@ function monthTotals(data: StoreData, month: string): MonthTotals {
 export function refuseOverIncome(data: StoreData, month: string, change: MonthTotals): void {
   if (change.plannedCents <= 0 && change.incomeCents >= 0) return;
   const before = monthTotals(data, month);
-  const overCents = before.plannedCents + change.plannedCents - (before.incomeCents + change.incomeCents);
-  if (overCents > 0) refuse(409, 'over_income', { overEur: centsToInput(overCents) });
+  const incomeCents = before.incomeCents + change.incomeCents;
+  const overCents = before.plannedCents + change.plannedCents - incomeCents;
+  if (overCents > 0) {
+    // The demo has no savings, so its income after them is all of it.
+    refuse(409, 'over_income', { overEur: centsToInput(overCents), incomeAfterSavingsEur: centsToInput(incomeCents) });
+  }
 }

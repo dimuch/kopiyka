@@ -226,7 +226,7 @@ No migration, so rollback works after each part.
   - Tests: `categories.int.test.ts` → "refuses an Undo…" becomes: a month planned above its income gives back the category,
     its amount and its expenses; the €0 and before-the-rule cases it covers go. `name_taken` and `month_ended` still refuse.
     `demoCategories.test.ts` → the same flip.
-- [ ] 3.2. Hold a month's plan to its income after savings (~125 lines)
+- [x] 3.2. Hold a month's plan to its income after savings (~125 lines)
   - Files: apps/api/src/income/limit.ts, apps/mobile/src/data/overIncome.ts, apps/mobile/src/demo/incomeLimit.ts, tests
   - Change: `checkIncome` takes `savedRows`' `added_eur` off the month's income, on the same connection under the ledger
     lock, which every savings write takes too. The 409 and the message name the income.

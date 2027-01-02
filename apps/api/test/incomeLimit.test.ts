@@ -28,8 +28,16 @@ describe('overIncomeBy', () => {
 });
 
 describe('overIncomeError', () => {
-  it('says by how much in euros', () => {
-    expect(overIncomeError({ overCents: 1n })).toEqual({ error: 'over_income', overEur: '0.01' });
-    expect(overIncomeError({ overCents: 150000n })).toEqual({ error: 'over_income', overEur: '1500.00' });
+  it('says by how much, and what the income is, in euros', () => {
+    expect(overIncomeError({ overCents: 1n, incomeCents: 1019900n })).toEqual({
+      error: 'over_income',
+      overEur: '0.01',
+      incomeAfterSavingsEur: '10199.00',
+    });
+    expect(overIncomeError({ overCents: 150000n, incomeCents: -10050n })).toEqual({
+      error: 'over_income',
+      overEur: '1500.00',
+      incomeAfterSavingsEur: '-100.50',
+    });
   });
 });

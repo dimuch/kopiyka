@@ -133,12 +133,13 @@ describe.skipIf(!(await testDbReachable()))('categories API (MySQL)', () => {
   const expense = (method: 'GET' | 'DELETE' | 'POST', expenseId: number, path = '') =>
     app.inject({ method, url: `/api/ledgers/${owner.ledgerId}/expenses/${expenseId}${path}`, headers: auth });
 
-  /** Stores a month's income item with raw SQL, as the owner (brief 060's rule sums it). */
-  async function storeIncome(month: string, amount: string): Promise<void> {
-    await db.query(
+  /** Stores a month's income item with raw SQL, as the owner (brief 060's rule sums it). Returns its id. */
+  async function storeIncome(month: string, amount: string): Promise<number> {
+    const [res] = await db.query<ResultSetHeader>(
       'INSERT INTO income_items (ledger_id, income_month, title, amount_eur, created_by) VALUES (?, ?, ?, ?, ?)',
       [owner.ledgerId, `${month}-01`, 'Salary', amount, owner.userId],
     );
+    return res.insertId;
   }
 
   async function idOf(techName: string, ledgerId = owner.ledgerId): Promise<number> {
@@ -746,7 +747,7 @@ describe.skipIf(!(await testDbReachable()))('categories API (MySQL)', () => {
       expect(budgets).toEqual([{ month: '2026-10', planned_eur: '70.00' }]);
     });
 
-    // Brief 149: the copy is the one way past the income rule (brief 060), which holds again right after it.
+    // Brief 149: the copy goes past the income rule (brief 060), which holds again right after it.
     it.each([
       { income: null, over: '200.01' },
       { income: '100.00', over: '100.01' },
@@ -1444,6 +1445,14 @@ describe.skipIf(!(await testDbReachable()))('categories API (MySQL)', () => {
       return row!.deleted_at;
     }
 
+    const changeIncome = (incomeId: number, amount: string) =>
+      app.inject({
+        method: 'PUT',
+        url: `/api/ledgers/${owner.ledgerId}/income/${incomeId}`,
+        payload: { title: 'Salary', amount },
+        headers: auth,
+      });
+
     beforeEach(async () => {
       await storeMonthList(db, owner.ledgerId, '2026-11', []);
     });
@@ -1608,32 +1617,67 @@ describe.skipIf(!(await testDbReachable()))('categories API (MySQL)', () => {
       expect([ended.statusCode, ended.json()]).toEqual([409, { error: 'month_ended' }]);
     });
 
-    it('refuses an Undo that brings a plan back above income, writing nothing', async () => {
-      await storeIncome('2026-11', '100.00');
-      expect((await planNovember('rent', '80')).statusCode).toBe(204);
-      const rentSpend = await addSpend('rent', '2026-11-02', '80.00');
+    // Brief 151: an Undo puts back what the removal took, whatever the month's income is by then.
+    it.each([
+      { when: 'the month has no income', income: null, change: null },
+      {
+        when: 'another amount was raised since',
+        income: '100.00',
+        change: () => planNovember('groceries', '50'),
+      },
+      {
+        when: 'income was lowered since',
+        income: '100.00',
+        change: (incomeId: number) => changeIncome(incomeId, '50'),
+      },
+    ])('restores a category, its amount and its expenses above income when $when', async ({ income, change }) => {
+      const incomeId = income ? await storeIncome('2026-11', income) : 0;
+      await storePlan('rent', '80.00');
+      const removedWithRent = await addSpend('rent', '2026-11-02', '80.00');
+      const deletedBefore = await addSpend('rent', '2026-11-03', '5.00');
+      expect((await expense('DELETE', deletedBefore)).statusCode).toBe(204);
+      const rent = await idOf('rent');
+      // A later stamp than the expense's own, or the Undo would take both for its removal's.
+      now = new Date(clock.getTime() + 5 * 60_000);
+      expect((await removeFrom(rent, auth, owner.ledgerId, '2026-11')).statusCode).toBe(204);
+      if (change) expect((await change(incomeId)).statusCode).toBe(204);
+
+      expect((await restoreTo(rent, auth, owner.ledgerId, '2026-11')).statusCode).toBe(204);
+
+      expect(await listOf('2026-11')).toContain('rent');
+      expect(await fieldsIn(rent, '2026-11')).toEqual({ displayName: 'rent', plannedEur: '80.00' });
+      expect((await expense('GET', removedWithRent)).statusCode).toBe(200);
+      expect((await expense('GET', deletedBefore)).statusCode).toBe(404);
+    });
+
+    it('still refuses going further above income after such an Undo', async () => {
+      const incomeId = await storeIncome('2026-11', '100.00');
+      await storePlan('rent', '80.00');
       const rent = await idOf('rent');
       expect((await removeFrom(rent, auth, owner.ledgerId, '2026-11')).statusCode).toBe(204);
-      const [[before]] = await db.query<RowDataPacket[]>(
-        "SELECT deleted_at FROM category_months WHERE category_id = ? AND list_month = '2026-11-01'",
-        [rent],
-      );
       expect((await planNovember('groceries', '50')).statusCode).toBe(204);
-
-      const refused = await restoreTo(rent, auth, owner.ledgerId, '2026-11');
-      expect([refused.statusCode, refused.json()]).toEqual([409, { error: 'over_income', overEur: '30.00' }]);
-      expect(await listOf('2026-11')).not.toContain('rent');
-      const [[after]] = await db.query<RowDataPacket[]>(
-        "SELECT deleted_at FROM category_months WHERE category_id = ? AND list_month = '2026-11-01'",
-        [rent],
-      );
-      expect(after!.deleted_at).toEqual(before!.deleted_at);
-      expect((await expense('GET', rentSpend)).statusCode).toBe(404);
-
-      expect((await planNovember('groceries', '20')).statusCode).toBe(204);
       expect((await restoreTo(rent, auth, owner.ledgerId, '2026-11')).statusCode).toBe(204);
-      expect(await storedPlan('rent')).toBe('80.00');
-      expect((await expense('GET', rentSpend)).statusCode).toBe(200);
+
+      // 130 is planned against 100.
+      const incomeUrl = `/api/ledgers/${owner.ledgerId}/income/${incomeId}`;
+      for (const [call, overEur] of [
+        [() => planNovember('groceries', '51'), '31.00'],
+        [() => addNovember('pets', '10'), '40.00'],
+        [() => changeIncome(incomeId, '90'), '40.00'],
+        [() => app.inject({ method: 'DELETE', url: incomeUrl, headers: auth }), '130.00'],
+      ] as const) {
+        const refused = await call();
+        expect([refused.statusCode, refused.json()]).toEqual([409, { error: 'over_income', overEur }]);
+      }
+
+      expect((await planNovember('groceries', '40')).statusCode).toBe(204);
+      const added = await app.inject({
+        method: 'POST',
+        url: `/api/ledgers/${owner.ledgerId}/months/2026-11/income`,
+        payload: { title: 'Bonus', amount: '10' },
+        headers: auth,
+      });
+      expect(added.statusCode).toBe(201);
     });
 
     it('restores a €0 category into a month that is already over', async () => {
@@ -1650,18 +1694,24 @@ describe.skipIf(!(await testDbReachable()))('categories API (MySQL)', () => {
       expect((await restoreTo(rent)).statusCode).toBe(204);
     });
 
-    it('answers name_taken and month_ended before over_income on an Undo', async () => {
+    it('still refuses an Undo above income when the name is taken or the month has ended, writing nothing', async () => {
       await storePlan('rent', '80.00');
+      const spend = await addSpend('rent', '2026-11-02', '80.00');
       const rent = await idOf('rent');
       expect((await removeFrom(rent, auth, owner.ledgerId, '2026-11')).statusCode).toBe(204);
+      const stamp = await removedAt(rent);
       expect((await rename(await idOf('gym'), auth, owner.ledgerId, '2026-11', 'rent')).statusCode).toBe(204);
       const taken = await restoreTo(rent, auth, owner.ledgerId, '2026-11');
       expect([taken.statusCode, taken.json()]).toEqual([409, { error: 'name_taken' }]);
+      expect(await removedAt(rent)).toEqual(stamp);
+      expect((await expense('GET', spend)).statusCode).toBe(404);
 
       now = new Date('2026-11-30T22:00:00Z'); // 1 December in Kyiv: November has ended.
       auth = await authHeader(app, owner, now);
       const ended = await restoreTo(rent, auth, owner.ledgerId, '2026-11');
       expect([ended.statusCode, ended.json()]).toEqual([409, { error: 'month_ended' }]);
+      expect(await removedAt(rent)).toEqual(stamp);
+      expect((await expense('GET', spend)).statusCode).toBe(404);
     });
 
     it('holds when two members raise plans at once', async () => {

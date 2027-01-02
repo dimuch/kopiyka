@@ -41,7 +41,7 @@ client loses anything, and there is no migration, so rollback stays possible.
 
 ## Slices
 
-- [ ] 0. Bump version to 1.48.1
+- [x] 0. Bump version to 1.48.1
   - Files: package.json, apps/mobile/app.json
   - Change: set both to 1.48.1
 - [ ] 1. Let Undo bring a category back above the month's income (~105 lines)

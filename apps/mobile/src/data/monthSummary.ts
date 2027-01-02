@@ -1,4 +1,4 @@
-import type { Category, Expense, IncomeItem, MonthIncome, SummaryMonth } from '@/api/types';
+import type { Category, Expense, MonthIncome, SummaryMonth } from '@/api/types';
 import { eur, monthName, toCents, uah } from '@/format';
 
 /** The EUR spent over `expenses`, in integer cents. */
@@ -35,11 +35,6 @@ export function spendingFigures(
     over: remainingCents < 0,
     label: `Spent ${spent}, budgeted ${budgeted}, remaining ${remaining}`,
   };
-}
-
-/** The month's income over `items`, in integer cents. */
-export function incomeCents(items: IncomeItem[]): number {
-  return items.reduce((sum, item) => sum + toCents(item.amountEur), 0);
 }
 
 /**

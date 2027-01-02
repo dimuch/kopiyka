@@ -2,7 +2,7 @@ import { type Href } from 'expo-router';
 import { useRef, useState } from 'react';
 import { ScrollView, type ScrollViewInstance, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import type { Category } from '@/api/types';
+import type { Category, MonthIncome } from '@/api/types';
 import { useColors, useThemedStyles } from '@/appearance/AppearanceContext';
 import { useSession } from '@/auth/AuthContext';
 import { CategoryTile } from '@/components/CategoryTile';
@@ -22,7 +22,7 @@ import { Text } from '@/components/Text';
 import { UndoToast, useToastRoom } from '@/components/UndoToast';
 import { copyPreviousMonth } from '@/data/categories';
 import { balanceLine } from '@/data/monthBalance';
-import { incomeCents, plannedCents } from '@/data/monthSummary';
+import { earnedText, plannedCents } from '@/data/monthSummary';
 import { tabTitle } from '@/data/tabItems';
 import { useUndoOffer } from '@/data/undo';
 import { useCategoryOrder } from '@/data/useCategoryOrder';
@@ -50,11 +50,14 @@ export default function Budget() {
   // How the month started and ended (briefs 090, 102): every month from the ledger's first up to now has a line.
   const monthBalance = useMonthBalance(ledger.ledgerId, month);
   const balance = monthBalance.status === 'ready' ? balanceLine(monthBalance.balance) : null;
+  // What the month may spend (brief 060): its income from every member, after savings, against what's planned.
+  const income = useIncome(ledger.ledgerId, month);
   // A removal started from this tab's category form comes back here with its Undo (brief 044). Restoring it brings
-  // expenses back, so the current month's End moves too.
+  // expenses back, so the current month's End moves too. Restored savings move it as well, and the income (brief 150).
   const toast = useUndoOffer(() => {
     reload();
     monthBalance.reload();
+    income.reload();
   });
   const barRoom = useTabBarRoom();
   const toastRoom = useToastRoom();
@@ -62,8 +65,6 @@ export default function Budget() {
   const previousMonth = shiftMonth(month, -1);
   const previous = useMonthCategories(ledger.ledgerId, previousMonth);
   const ended = month < thisMonth;
-  // What the month may spend (brief 060): its income from every member, against what's planned.
-  const income = useIncome(ledger.ledgerId, month);
   // My order of the month's rows, changed by long-press and drag (brief 092).
   const order = useCategoryOrder(ledger.ledgerId, data?.categories ?? null, reload);
   const [dragging, setDragging] = useState(false);
@@ -153,10 +154,7 @@ export default function Budget() {
                 <>
                   {income.value ? (
                     <>
-                      <IncomeFigures
-                        incomeCents={incomeCents(income.value.items)}
-                        plannedCents={plannedCents(data.categories)}
-                      />
+                      <IncomeFigures income={income.value} plannedCents={plannedCents(data.categories)} />
                       {income.error && (
                         <LoadError
                           message="Couldn’t refresh. Check your connection and try again."
@@ -269,27 +267,39 @@ function BudgetRow({
   );
 }
 
-/** The month's income, budgeted total and what remains; below zero reads in the danger colour. */
-function IncomeFigures({ incomeCents, plannedCents }: { incomeCents: number; plannedCents: number }) {
+/**
+ * The month's income after savings, budgeted total and what remains; below zero reads in the danger colour. When some was
+ * saved, a line under them says what was earned and what went to savings (brief 150).
+ */
+function IncomeFigures({ income, plannedCents }: { income: MonthIncome; plannedCents: number }) {
   const styles = useThemedStyles(makeStyles);
-  const left = incomeCents - plannedCents;
-  const income = eur(incomeCents);
+  const afterSavingsCents = toCents(income.incomeAfterSavingsEur);
+  const left = afterSavingsCents - plannedCents;
+  const total = eur(afterSavingsCents);
   const planned = eur(plannedCents);
   const leftText = eur(left);
+  const earned = earnedText(income);
   return (
     <Card
       padding="padded"
       accessible
-      accessibilityLabel={`Income ${income}, budgeted ${planned}, remaining ${leftText}`}
-      style={styles.figures}
+      accessibilityLabel={`Income ${total}, budgeted ${planned}, remaining ${leftText}` + (earned ? `, ${earned}` : '')}
+      style={styles.incomeCard}
     >
-      <FigureRow
-        figures={[
-          { label: 'Income', value: income },
-          { label: 'Budgeted', value: planned },
-          { label: 'Remaining', value: leftText, over: left < 0 },
-        ]}
-      />
+      <View style={styles.figures}>
+        <FigureRow
+          figures={[
+            { label: 'Income', value: total, over: afterSavingsCents < 0 },
+            { label: 'Budgeted', value: planned },
+            { label: 'Remaining', value: leftText, over: left < 0 },
+          ]}
+        />
+      </View>
+      {earned && (
+        <Text variant="caption" color="muted" tabular>
+          {earned}
+        </Text>
+      )}
     </Card>
   );
 }
@@ -324,6 +334,7 @@ const makeStyles = (colors: Palette) =>
       paddingVertical: space.md,
       paddingHorizontal: space.md,
     },
+    incomeCard: { gap: space.sm },
     // Like the Expenses card: Income at the left edge, Budgeted centred, Remaining at the right edge.
     figures: { flexDirection: 'row', justifyContent: 'space-between', gap: space.sm },
     openRow: { flexDirection: 'row', alignItems: 'center' },

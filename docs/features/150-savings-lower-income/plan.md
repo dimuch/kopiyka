@@ -192,7 +192,7 @@ No migration, so rollback works after each part.
     `homeCards.test.ts` → €10,199, 'Not set', and no items with €100 saved (−€100) | Verify: web at 320pt and 390pt, a
     month with and one without savings, loading and offline; a month with €100 saved and no income items shows −€100 above
     "No income … yet" on the Income tab, and −€100 on Home.
-- [ ] 2.3. Show income after savings on the Budget tab (~60 lines)
+- [x] 2.3. Show income after savings on the Budget tab (~60 lines)
   - Files: app/(tabs)/budget.tsx, data/monthSummary.ts, demo/state.ts, monthSummary.test.ts
   - Change: `IncomeFigures` takes the `MonthIncome`. The figures keep their row, with the caption under it only when there
     are savings; the card's screen-reader label includes it. Undo also reloads income. Delete

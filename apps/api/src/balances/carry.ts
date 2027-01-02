@@ -53,7 +53,7 @@ export function walkStart(month: string, firstMonth: string, known: KnownMonths)
 
 /**
  * `month`'s Start and End, walking from `start` (`walkStart`). `flows` holds each month's income − spent − saved in
- * cents; a month missing from it had neither.
+ * cents; a month missing from it had none of them.
  */
 export function carryBalance(
   month: string,

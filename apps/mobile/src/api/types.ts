@@ -59,7 +59,10 @@ export interface Category {
   icon: string | null;
 }
 
-/** A month's balances (briefs 090, 102): signed decimal strings, '-180.00'. The month runs from opening to closing. */
+/**
+ * A month's balances (briefs 090, 102): signed decimal strings, '-180.00'. The month runs from opening to closing.
+ * Money in savings goals isn’t in them (brief 150).
+ */
 export interface MonthBalance {
   openingEur: string;
   /** The End the line shows: an actual End set by hand, else the stored or worked-out one (brief 102). */

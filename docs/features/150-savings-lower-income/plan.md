@@ -208,7 +208,7 @@ No migration, so rollback works after each part.
     "Only Left and Free can be negative" (now Income and Left).
   - Tests: `periodSummary.test.ts` → `periodSavings` without `freeCents`, still an object at €0 saved | Verify: web, a month
     and a year with savings; the month's Income equals Budget's and the Income tab's.
-- [ ] 2.5. Ask for free money only on the "Actual end" form (~10 lines)
+- [x] 2.5. Ask for free money only on the "Actual end" form (~10 lines)
   - Files: app/actual-end.tsx
   - Change: "Enter what it really ended with" becomes "Enter the free money it really ended with, not counting any savings".
     One sentence for both apps: it also holds in the demo, which has no savings, so it needs no condition.

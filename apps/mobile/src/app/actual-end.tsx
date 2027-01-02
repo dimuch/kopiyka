@@ -113,8 +113,8 @@ function ActualEndForm({ month, balance, busy, setBusy }: { month: string; balan
   return (
     <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
       <Text variant="labelRegular" color="muted">
-        {monthLabel(month)} started at {eur(toCents(balance.openingEur))}. Enter what it really ended with;{' '}
-        {monthLabel(shiftMonth(month, 1))} starts from it.
+        {monthLabel(month)} started at {eur(toCents(balance.openingEur))}. Enter the free money it really ended with,
+        not counting any savings; {monthLabel(shiftMonth(month, 1))} starts from it.
       </Text>
 
       <View style={styles.group}>

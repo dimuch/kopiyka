@@ -4,7 +4,7 @@ import { centsToString, toCents } from '../money.js';
 import { savedRows } from '../savings/goals.js';
 import { addRows } from '../summary/periodRows.js';
 
-/** The first 'YYYY-MM' month whose planned total may not exceed its income, after savings since brief 150 (brief 060). */
+/** The first 'YYYY-MM' month whose planned total may not exceed its income (brief 060), counted after savings (brief 150). */
 export const INCOME_RULE_START = '2026-11';
 
 /** A month's totals, its income after savings, or a change to them, in EUR cents. */

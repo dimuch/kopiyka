@@ -6,7 +6,7 @@ const INCOME_EUR = /^-?\d+\.\d{2}$/;
 
 /**
  * What a screen says when the API refused a change because it would plan the month above its income after savings
- * (briefs 060, 150), naming that income as Budget shows it; null for any other code. It takes the error's code and
+ * (briefs 060, 150), naming the income the change would leave; null for any other code. It takes the error's code and
  * body, not the error, so it's testable without the client.
  */
 export function overIncomeText(code: string, body: Record<string, unknown>): string | null {

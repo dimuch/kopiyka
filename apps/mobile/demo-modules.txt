@@ -155,6 +155,7 @@ src/demo/session.ts
 src/demo/state.ts
 src/demo/store.ts
 src/demo/tabItems.ts
+src/formSubmit.ts
 src/format.ts
 src/linkParams.ts
 src/pushOnce.ts

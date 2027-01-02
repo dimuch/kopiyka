@@ -79,7 +79,7 @@ Why: §8b, "behaviour-preserving refactor" that touches shipped app code
   - Change: set both to 1.51.2
 - **Before slice 1, no commit:** walk "Browser check" on the base code and fill the Base column. This is the
   characterization step: the forms have no automated tests. Commit the filled column with slice 1.
-- [ ] 1. Add useFormSubmit and use it in the actual end form (~150 lines)
+- [x] 1. Add useFormSubmit and use it in the actual end form (~150 lines)
   - Files: apps/mobile/src/formSubmit.ts, apps/mobile/src/app/actual-end.tsx, apps/mobile/demo-modules.txt,
     apps/mobile/test/formSubmit.test.ts
   - Change: the hook; `run` calls `runAction`; `save` starts with `if (locked) return;`; `clearToCalculated` drops its
@@ -127,6 +127,12 @@ a server render is dropped, so `gone` and `error` as shown are left to the brows
 - a `null` text announces nothing and still unlocks: the next call runs its action
 
 ## Browser check
+
+**Done on 2027-01-02, by script.** The steps below ran as a script in the browser, each form in its own 390×844 frame,
+against the local API and dev database with the throwaway user: 13 cases, 74 recorded steps (requests, texts, button and
+field states, where the form goes, Undo). Two recordings of the old code and two of the new are byte-identical, so the
+Base and After columns stay empty. With the lock removed from the hook, two presses in one tick send two requests instead
+of one. Cases that go Back ran alone: frames in one tab share its history, so one case's Back moved another's page.
 
 **Where.** Local API and dev database only, never production. Check that `DATABASE_URL` points at 127.0.0.1 before
 starting, and use a fresh user from
@@ -248,4 +254,12 @@ A second tab has no helper, so its changes are real requests and aren't delayed.
 
 ## Deviations
 
+- The browser check ran once on the finished forms, before the commits, instead of after each slice: no two slices change
+  the same form.
+
 ## Consolidate
+
+CONSOLIDATE: nothing to reuse or extract beyond the hook itself.
+
+- LEAVE `goal/[goalId].tsx` and `members.tsx`: same lock, but they unlock after a success or can be left during a delete.
+- LEAVE the forms' small `run` wrappers: each leaves its screen and words its refusals differently.

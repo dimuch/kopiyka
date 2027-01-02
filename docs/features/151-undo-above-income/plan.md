@@ -83,7 +83,7 @@ client loses anything, and there is no migration, so rollback stays possible.
     - Budget's Remaining is below zero in the danger colour.
     - Raising an amount still shows "Planned would exceed income by …".
     - The same Undo works after a removal that returns to Home.
-- [ ] 3. Update the backlog for Undo above income (~8 lines)
+- [x] 3. Update the backlog for Undo above income (~8 lines)
   - Files: docs/features/BACKLOG.md
   - Change: remove the follow-up "While a month is planned above its income, Undo of removing a category…" (149), and add
     151 with its version and folder under "In progress".

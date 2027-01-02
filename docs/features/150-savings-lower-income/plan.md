@@ -298,6 +298,10 @@ No migration, so rollback works after each part.
 - `storeGoal` and a savings-entry insert are written in four API integration test files. Part 3 changes some of them again:
   move both to `test/helpers.ts` there (review of part 1).
 
+- In a month with expenses paid from savings, Statistics' figures don't add up at a glance: €10,199 income, €4,595 spent, but
+  €6,604 left, because €1,000 was used from savings while "Saved" shows only the net €3,400. The By goal table has the
+  used amount. Showing it in the totals card would be a small follow-up (seen in part 2's browser check).
+
 ## Deviations
 
 - 3.1 is dropped from part 3: brief 151 (#259, v1.48.1) shipped the same change first. Part 1 is rebased onto it and stays
@@ -314,3 +318,11 @@ CONSOLIDATE: reused 0 · extracted 1 · left 2
 - Left: earned − added to savings in the income route and in `figuresOf`, two one-line subtractions over `savedRows`, with a
   test that they agree (see Not doing).
 - Left: `toCents` in `apps/mcp` and in `apps/api`, a copy on purpose, because the connector can't import from the API.
+
+### Part 2
+
+CONSOLIDATE: reused 1 · extracted 1 · left 1
+
+- Reused: `useFocusLoad`'s own result in `useIncome`, as `useSavings` does.
+- Extracted within 2.2: `earnedText`, which Home, Income and Budget all ask whether anything was saved.
+- Left: the small layouts around it, a heading with a caption on Income and a card with a caption on Budget: two screens, two shapes.

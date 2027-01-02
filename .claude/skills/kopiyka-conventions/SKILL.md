@@ -138,6 +138,8 @@ rule, refusal or DTO in `categories`, `expenses`, `income` or `rates` changes `s
   expense paid from a goal counts as Spent, also against its category's plan,
   but lowers neither End nor `leftAfterSavingsEur`. `savedRows` (`savings/goals.ts`) is
   the one definition; a goal's starting amount counts in no month.
+  A month's plan is held to that lowered Income (`checkIncome`), but saving is
+  never refused, even when it takes the Income below the plan.
 - **Errors**: API replies `{ error: 'snake_case_code' }`; Zod errors become
   400 via the global handler; the app maps codes to human text at the screen
   (`errorText`).

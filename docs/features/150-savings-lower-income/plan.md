@@ -295,9 +295,7 @@ No migration, so rollback works after each part.
 ## Follow-ups
 
 - The follow-up from 149 in BACKLOG.md (Undo above income) closes with part 3.
-- `storeGoal` and a savings-entry insert are written in four API integration test files. Part 3 changes some of them again:
-  move both to `test/helpers.ts` there (review of part 1).
-
+- The savings inserts repeated in four API integration test files: done in part 3 (`insertGoal`, `insertSavingsEntry`).
 - In a month with expenses paid from savings, Statistics' figures don't add up at a glance: €10,199 income, €4,595 spent, but
   €6,604 left, because €1,000 was used from savings while "Saved" shows only the net €3,400. The By goal table has the
   used amount. Showing it in the totals card would be a small follow-up (seen in part 2's browser check).
@@ -326,3 +324,12 @@ CONSOLIDATE: reused 1 · extracted 1 · left 1
 - Reused: `useFocusLoad`'s own result in `useIncome`, as `useSavings` does.
 - Extracted within 2.2: `earnedText`, which Home, Income and Budget all ask whether anything was saved.
 - Left: the small layouts around it, a heading with a caption on Income and a card with a caption on Budget: two screens, two shapes.
+
+### Part 3
+
+CONSOLIDATE: reused 2 · extracted 2 · left 1
+
+- Reused: `savedRows` and `addRows` for the limit's income, so it can't differ from the one the screens show.
+- Extracted: `insertGoal` and `insertSavingsEntry` in `test/helpers.ts`, for four integration test files and then a fifth.
+- Left: earned − added to savings, now a third one-line subtraction over `savedRows` (see Not doing); the limit's has the
+  change to the month applied to it.

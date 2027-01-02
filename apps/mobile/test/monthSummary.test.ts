@@ -131,6 +131,7 @@ describe('incomeYearTotal', () => {
     expect(incomeYearTotal('2026-11', months, income('300.25', '50.00', '250.25'))).toEqual({
       title: 'Total 2026',
       amount: '€1,650.75',
+      over: false,
       label: 'Total 2026, January to November, €1,650.75',
     });
   });
@@ -140,6 +141,7 @@ describe('incomeYearTotal', () => {
     expect(incomeYearTotal('2027-01', months, income('2500.00', '0.00', '2500.00'))).toEqual({
       title: 'Total 2027',
       amount: '€2,500',
+      over: false,
       label: 'Total 2027, January, €2,500',
     });
   });
@@ -152,7 +154,10 @@ describe('incomeYearTotal', () => {
   });
 
   it('shows a total below zero, and €0 when everything earned was saved', () => {
-    expect(incomeYearTotal('2027-01', [], income('0.00', '100.00', '-100.00'))?.amount).toBe('−€100');
+    expect(incomeYearTotal('2027-01', [], income('0.00', '100.00', '-100.00'))).toMatchObject({
+      amount: '−€100',
+      over: true,
+    });
     expect(incomeYearTotal('2027-01', [], income('100.00', '100.00', '0.00'))?.amount).toBe('€0');
   });
 });

@@ -20,6 +20,18 @@ describe('demo income', () => {
     expect(await items(api, '2026-10')).toEqual([]);
   });
 
+  it('gives what was earned as the month’s income, since the demo has no savings', async () => {
+    const data = fixtureData();
+    data.income.push({ incomeId: 30, month: '2026-11', title: 'Bonus', amountEur: '20.50', addedBy: 'anna' });
+    const api = createStore(data, () => NOW);
+
+    expect(await api('/api/ledgers/1/months/2026-11/income')).toMatchObject({
+      earnedEur: '220.50',
+      addedToSavingsEur: '0.00',
+      incomeAfterSavingsEur: '220.50',
+    });
+  });
+
   it('adds with the amount normalized and the demo user as the one who added it', async () => {
     const api = fixtureStore();
 

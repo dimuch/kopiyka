@@ -1,4 +1,4 @@
-import type { IncomeItem, SummaryMonth } from '@/api/types';
+import type { IncomeItem, MonthIncome, SummaryMonth } from '@/api/types';
 import { centsToInput, shiftMonth, toCents } from '@/format';
 import { refuseOverIncome } from './incomeLimit';
 import {
@@ -49,12 +49,19 @@ export const incomeRoutes: Route[] = [
   {
     method: 'GET',
     pattern: MONTH_INCOME,
-    answer: (data, _request, [month]) => ({
-      items: data.income
-        .filter((item) => item.month === month)
-        .sort((left, right) => left.incomeId - right.incomeId)
-        .map(toDto),
-    }),
+    answer: (data, _request, [month = '']): MonthIncome => {
+      const earnedEur = centsToInput(monthIncomeCents(data, month));
+      return {
+        items: data.income
+          .filter((item) => item.month === month)
+          .sort((left, right) => left.incomeId - right.incomeId)
+          .map(toDto),
+        earnedEur,
+        // The demo has no savings.
+        addedToSavingsEur: '0.00',
+        incomeAfterSavingsEur: earnedEur,
+      };
+    },
   },
   {
     method: 'POST',

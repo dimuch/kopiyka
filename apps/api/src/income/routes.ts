@@ -7,6 +7,8 @@ import { withTransaction } from '../db.js';
 import { lockLedger } from '../ledgers/lock.js';
 import { centsToString, isPositiveAmount, toCents } from '../money.js';
 import { checkMonthOpen, MonthParams } from '../monthChecks.js';
+import { savedRows } from '../savings/goals.js';
+import { addRows } from '../summary/periodRows.js';
 import { checkIncome, overIncomeError, type OverIncome } from './limit.js';
 
 export interface IncomeItemDto {
@@ -16,6 +18,17 @@ export interface IncomeItemDto {
   amountEur: string;
   /** Username of the member who added it; an edit by someone else doesn't change it. */
   addedBy: string;
+}
+
+/** A month's items and totals, as decimal strings (brief 150). */
+export interface MonthIncomeDto {
+  items: IncomeItemDto[];
+  /** What the items add up to. */
+  earnedEur: string;
+  /** Added to savings goals in the month; a starting amount isn't. */
+  addedToSavingsEur: string;
+  /** Earned − added to savings; negative when more was saved than earned. */
+  incomeAfterSavingsEur: string;
 }
 
 const IncomeParams = z.object({ incomeId: z.coerce.number().int().positive() });
@@ -61,17 +74,26 @@ export async function incomeRoutes(app: FastifyInstance, { db, now }: AppDeps): 
     return { month, amountCents: toCents(item.amount_eur) };
   }
 
-  app.get('/api/ledgers/:id/months/:month/income', guards, async (req) => {
+  app.get('/api/ledgers/:id/months/:month/income', guards, async (req): Promise<MonthIncomeDto> => {
     const { month } = MonthParams.parse(req.params);
+    const ledgerId = req.ledger!.ledgerId;
+    const first = monthStart(month);
     const [rows] = await db.query<RowDataPacket[]>(
       `SELECT i.income_id, i.title, i.amount_eur, u.username AS added_by
          FROM income_items i
          JOIN users u ON u.user_id = i.created_by
         WHERE i.ledger_id = ? AND i.income_month = ?
         ORDER BY i.income_id`,
-      [req.ledger!.ledgerId, monthStart(month)],
+      [ledgerId, first],
     );
-    return { items: rows.map(toDto) };
+    const earnedCents = addRows(rows, 'amount_eur');
+    const addedCents = addRows(await savedRows(db, ledgerId, first, first), 'added_eur');
+    return {
+      items: rows.map(toDto),
+      earnedEur: centsToString(earnedCents),
+      addedToSavingsEur: centsToString(addedCents),
+      incomeAfterSavingsEur: centsToString(earnedCents - addedCents),
+    };
   });
 
   // An ended month is read-only, so it's refused before anything is written.

@@ -44,6 +44,23 @@ describe.skipIf(!(await testDbReachable()))('income items (MySQL)', () => {
     return res.insertId;
   }
 
+  async function storeGoal(user: TestUser, starting = '0.00'): Promise<number> {
+    const [res] = await db.query<ResultSetHeader>(
+      "INSERT INTO savings_goals (ledger_id, name, starting_eur) VALUES (?, 'School', ?)",
+      [user.ledgerId, starting],
+    );
+    return res.insertId;
+  }
+
+  async function storeSavingsEntry(goalId: number, date: string, amount: string, deleted = false): Promise<void> {
+    await db.query(
+      `INSERT INTO savings_entries (goal_id, entry_date, amount_eur, amount_uah, eur_uah_rate, entered_currency,
+                                    created_by, deleted_at)
+       VALUES (?, ?, ?, '0.00', '50.0000', 'EUR', ?, ?)`,
+      [goalId, date, amount, owner.userId, deleted ? clock : null],
+    );
+  }
+
   /** The stored row of an item, or undefined once it's gone. */
   async function storedItem(incomeId: number): Promise<RowDataPacket | undefined> {
     const [rows] = await db.query<RowDataPacket[]>(
@@ -76,6 +93,9 @@ describe.skipIf(!(await testDbReachable()))('income items (MySQL)', () => {
     const [rows] = await db.query<RowDataPacket[]>('SELECT COUNT(*) AS n FROM income_items');
     return rows[0]!.n;
   }
+
+  /** The totals of a month with no income and no savings. */
+  const NO_INCOME = { earnedEur: '0.00', addedToSavingsEur: '0.00', incomeAfterSavingsEur: '0.00' };
 
   /** Bodies POST and PUT refuse with 400 `invalid_request`. */
   const INVALID_BODIES: object[] = [
@@ -123,13 +143,69 @@ describe.skipIf(!(await testDbReachable()))('income items (MySQL)', () => {
     it('answers an empty list for a month with no items', async () => {
       const res = await list('2026-10');
       expect(res.statusCode).toBe(200);
-      expect(res.json()).toEqual({ items: [] });
+      expect(res.json()).toEqual({ items: [], ...NO_INCOME });
+    });
+
+    describe('with savings', () => {
+      /** The month's three totals, without its items. */
+      const totals = async (month: string) => {
+        const { items: _items, ...rest } = (await list(month)).json();
+        return rest;
+      };
+
+      it('takes what was added to savings in the month off what was earned', async () => {
+        await storeItem(owner.ledgerId, owner, '2026-10', 'Salary', '10200.00');
+        await storeItem(owner.ledgerId, member, '2026-10', 'Salary', '4399.00');
+        const goalId = await storeGoal(owner);
+        await storeSavingsEntry(goalId, '2026-10-01', '4000.00');
+        await storeSavingsEntry(goalId, '2026-10-31', '400.00');
+
+        expect(await totals('2026-10')).toEqual({
+          earnedEur: '14599.00',
+          addedToSavingsEur: '4400.00',
+          incomeAfterSavingsEur: '10199.00',
+        });
+      });
+
+      it('counts only live entries of this month and ledger: no starting amount, nor an expense paid from a goal', async () => {
+        await storeItem(owner.ledgerId, owner, '2026-10', 'Salary', '1000.00');
+        const goalId = await storeGoal(owner, '700.00');
+        await storeSavingsEntry(goalId, '2026-10-05', '100.00');
+        await storeSavingsEntry(goalId, '2026-10-05', '11.00', true);
+        await storeSavingsEntry(goalId, '2026-09-30', '12.00');
+        await storeSavingsEntry(goalId, '2026-11-01', '13.00');
+        const stranger = await makeUser(db, config, 'stranger');
+        await storeSavingsEntry(await storeGoal(stranger), '2026-10-05', '14.00');
+        await db.query(
+          `INSERT INTO expenses (category_id, expense_date, name, amount_eur, created_by, savings_goal_id)
+           SELECT category_id, '2026-10-06', 'Books', '60.00', ?, ? FROM categories
+            WHERE ledger_id = ? AND tech_name = 'car'`,
+          [owner.userId, goalId, owner.ledgerId],
+        );
+
+        expect(await totals('2026-10')).toEqual({
+          earnedEur: '1000.00',
+          addedToSavingsEur: '100.00',
+          incomeAfterSavingsEur: '900.00',
+        });
+      });
+
+      it('goes below zero when more was saved than earned', async () => {
+        await storeSavingsEntry(await storeGoal(owner), '2026-10-05', '100.50');
+
+        expect((await list('2026-10')).json()).toEqual({
+          items: [],
+          earnedEur: '0.00',
+          addedToSavingsEur: '100.50',
+          incomeAfterSavingsEur: '-100.50',
+        });
+      });
     });
 
     it("never shows another ledger's items", async () => {
       const stranger = await makeUser(db, config, 'stranger');
       await storeItem(stranger.ledgerId, stranger, '2026-10', 'Salary', '9000.00');
-      expect((await list('2026-10')).json()).toEqual({ items: [] });
+      expect((await list('2026-10')).json()).toEqual({ items: [], ...NO_INCOME });
     });
 
     it('rejects a malformed month', async () => {

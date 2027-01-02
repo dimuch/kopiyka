@@ -109,12 +109,14 @@ export async function goalsInPeriod(
 }
 
 /**
- * `{ month: 'YYYY-MM', saved_eur }`, one row per month of `first…last` in which money moved: added less used, over all
- * of the ledger's goals, ones deleted at €0 too. The rows go with summary/periodRows.ts's, and `addRows` sums them.
+ * `{ month: 'YYYY-MM', added_eur, saved_eur }`, one row per month of `first…last` in which money moved: what was added,
+ * and that less what was used, over all of the ledger's goals, ones deleted at €0 too. This is the one place that says
+ * what a month put into savings (brief 150). The rows go with summary/periodRows.ts's, and `addRows` sums them.
  */
 export async function savedRows(db: Db, ledgerId: number, first: string, last: string): Promise<RowDataPacket[]> {
   const [saved] = await db.query<RowDataPacket[]>(
-    `SELECT DATE_FORMAT(m.moved_on, '%Y-%m') AS month, SUM(m.added_eur - m.used_eur) AS saved_eur
+    `SELECT DATE_FORMAT(m.moved_on, '%Y-%m') AS month, SUM(m.added_eur) AS added_eur,
+            SUM(m.added_eur - m.used_eur) AS saved_eur
        FROM savings_goals g JOIN ${GOAL_MOVES} m ON m.goal_id = g.goal_id
       WHERE g.ledger_id = ? AND NOT ${GOAL_IS_GONE} AND m.moved_on BETWEEN ? AND LAST_DAY(?)
       GROUP BY month`,

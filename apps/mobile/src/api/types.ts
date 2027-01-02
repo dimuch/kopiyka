@@ -78,6 +78,17 @@ export interface IncomeItem {
   addedBy: string;
 }
 
+/** GET /api/ledgers/:id/months/:month/income (brief 150). The totals are decimal strings. */
+export interface MonthIncome {
+  items: IncomeItem[];
+  /** What the items add up to. */
+  earnedEur: string;
+  /** Added to savings goals in the month; a goal's starting amount isn't. */
+  addedToSavingsEur: string;
+  /** Earned − added to savings; negative when more was saved than earned. */
+  incomeAfterSavingsEur: string;
+}
+
 /** One category with its live expenses in one month, and whether that month's list has it (GET one ?month=). */
 export interface CategoryWithTotals extends Category {
   expenseCount: number;

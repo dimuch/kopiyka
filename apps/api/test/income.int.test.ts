@@ -9,6 +9,8 @@ import {
   authHeader,
   badMonthReply,
   clearData,
+  insertGoal,
+  insertSavingsEntry,
   makeUser,
   resetSchema,
   storeMonthList,
@@ -44,22 +46,10 @@ describe.skipIf(!(await testDbReachable()))('income items (MySQL)', () => {
     return res.insertId;
   }
 
-  async function storeGoal(user: TestUser, starting = '0.00'): Promise<number> {
-    const [res] = await db.query<ResultSetHeader>(
-      "INSERT INTO savings_goals (ledger_id, name, starting_eur) VALUES (?, 'School', ?)",
-      [user.ledgerId, starting],
-    );
-    return res.insertId;
-  }
+  const storeGoal = (user: TestUser, starting = '0.00') => insertGoal(db, user.ledgerId, { starting });
 
-  async function storeSavingsEntry(goalId: number, date: string, amount: string, deleted = false): Promise<void> {
-    await db.query(
-      `INSERT INTO savings_entries (goal_id, entry_date, amount_eur, amount_uah, eur_uah_rate, entered_currency,
-                                    created_by, deleted_at)
-       VALUES (?, ?, ?, '0.00', '50.0000', 'EUR', ?, ?)`,
-      [goalId, date, amount, owner.userId, deleted ? clock : null],
-    );
-  }
+  const storeSavingsEntry = (goalId: number, date: string, amount: string, deleted = false) =>
+    insertSavingsEntry(db, goalId, date, amount, owner.userId, deleted ? clock : null);
 
   /** The stored row of an item, or undefined once it's gone. */
   async function storedItem(incomeId: number): Promise<RowDataPacket | undefined> {

@@ -10,6 +10,8 @@ import {
   authHeader,
   badMonthReply,
   clearData,
+  insertGoal,
+  insertSavingsEntry,
   makeUser,
   resetSchema,
   storeMonthList,
@@ -31,27 +33,11 @@ describe.skipIf(!(await testDbReachable()))('savings goals (MySQL)', () => {
   /** The NBU's answer; a test may swap it. */
   let fetchRate: RateFetcher;
 
-  async function storeGoal(
-    name: string,
-    { starting = '0.00', deleted = false, withMoney = false, user = owner } = {},
-  ): Promise<number> {
-    const [res] = await db.query<ResultSetHeader>(
-      `INSERT INTO savings_goals (ledger_id, name, icon, starting_eur, deleted_at, deleted_with_money)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-      [user.ledgerId, name, null, starting, deleted ? clock : null, withMoney],
-    );
-    return res.insertId;
-  }
+  const storeGoal = (name: string, { starting = '0.00', deleted = false, withMoney = false, user = owner } = {}) =>
+    insertGoal(db, user.ledgerId, { name, starting, deletedAt: deleted ? clock : null, withMoney });
 
-  async function storeEntry(goalId: number, date: string, amount: string, deleted = false): Promise<number> {
-    const [res] = await db.query<ResultSetHeader>(
-      `INSERT INTO savings_entries (goal_id, entry_date, amount_eur, amount_uah, eur_uah_rate, entered_currency,
-                                    created_by, deleted_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [goalId, date, amount, '0.00', '50.0000', 'EUR', owner.userId, deleted ? clock : null],
-    );
-    return res.insertId;
-  }
+  const storeEntry = (goalId: number, date: string, amount: string, deleted = false) =>
+    insertSavingsEntry(db, goalId, date, amount, owner.userId, deleted ? clock : null);
 
   /** An expense in the owner's 'car', paid from the goal, written as SQL so that any date can be used. */
   async function storeExpense(goalId: number, date: string, amount: string, deleted = false): Promise<number> {

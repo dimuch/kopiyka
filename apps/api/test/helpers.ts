@@ -126,6 +126,42 @@ export async function storeMonthList(db: Db, ledgerId: number, month: string, wi
   );
 }
 
+/** A savings goal stored with raw SQL; returns its id. `withMoney` is how a goal deleted with its money is marked. */
+export async function insertGoal(
+  db: Db,
+  ledgerId: number,
+  {
+    name = 'School',
+    starting = '0.00',
+    deletedAt = null,
+    withMoney = false,
+  }: { name?: string; starting?: string; deletedAt?: Date | null; withMoney?: boolean } = {},
+): Promise<number> {
+  const [res] = await db.query<mysql.ResultSetHeader>(
+    'INSERT INTO savings_goals (ledger_id, name, starting_eur, deleted_at, deleted_with_money) VALUES (?, ?, ?, ?, ?)',
+    [ledgerId, name, starting, deletedAt, withMoney],
+  );
+  return res.insertId;
+}
+
+/** Money added to a goal on `date`, stored with raw SQL, so that any date can be used; returns the entry's id. */
+export async function insertSavingsEntry(
+  db: Db,
+  goalId: number,
+  date: string,
+  amount: string,
+  userId: number,
+  deletedAt: Date | null = null,
+): Promise<number> {
+  const [res] = await db.query<mysql.ResultSetHeader>(
+    `INSERT INTO savings_entries (goal_id, entry_date, amount_eur, amount_uah, eur_uah_rate, entered_currency,
+                                  created_by, deleted_at)
+     VALUES (?, ?, ?, '0.00', '50.0000', 'EUR', ?, ?)`,
+    [goalId, date, amount, userId, deletedAt],
+  );
+  return res.insertId;
+}
+
 /** Logs in as a native client and returns the bearer header for later requests. */
 export async function authHeader(app: FastifyInstance, user: TestUser, now: Date): Promise<{ authorization: string }> {
   const res = await app.inject({

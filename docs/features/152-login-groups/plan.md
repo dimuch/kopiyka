@@ -111,6 +111,10 @@ None.
 
 ## Deviations
 
+- After slice 2: the price line is removed, at the user's request on seeing the card. "Request access" is then the only
+  web-only part, so its check is inline again instead of a constant. Web heights above drop by 18,
+  and by 12 more as the links reach into the card's bottom padding, which left them sitting high.
+
 ## Consolidate
 
 Skipped: the branch adds no function, hook, component, route or query.

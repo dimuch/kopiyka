@@ -21,10 +21,6 @@ const DEMO_URL = 'https://demo.kopiyka.englishplus.com.ua';
 /** Brief 087: a new email asking for a real account, written already encoded. */
 const ACCESS_REQUEST_URL = 'mailto:dmytro.kostylov@gmail.com?subject=Kopiyka%20access%20request';
 
-/** Web only (brief 087): the store builds may not point to paying outside their own billing (Apple 3.1.1, 3.1.3; Google
- *  Play), and a price beside a contact link can read as that. */
-const OFFERS_ACCESS = Platform.OS === 'web';
-
 export default function Login() {
   const colors = useColors();
   const styles = useThemedStyles(makeStyles);
@@ -135,7 +131,9 @@ export default function Login() {
                   </Text>
                 </Pressable>
               </Link>
-              {OFFERS_ACCESS ? (
+              {/* Web only (brief 087): the store builds may not point to paying outside their own billing (Apple 3.1.1,
+                  3.1.3; Google Play), and full access is paid. */}
+              {Platform.OS === 'web' ? (
                 <Link href={ACCESS_REQUEST_URL} asChild>
                   <Pressable accessibilityRole="link" accessibilityLabel="Request access" style={styles.link}>
                     <Text variant="bodyStrong" color="accent">
@@ -145,11 +143,6 @@ export default function Login() {
                 </Link>
               ) : null}
             </View>
-            {OFFERS_ACCESS ? (
-              <Text variant="label" color="muted" style={styles.centred}>
-                Full access: €5 a month
-              </Text>
-            ) : null}
           </Card>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -177,7 +170,8 @@ const makeStyles = (colors: Palette) =>
     actions: { gap: space.sm },
     passkey: { alignSelf: 'center' },
     centred: { textAlign: 'center' },
-    links: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' },
+    // The links' 44pt boxes leave 12 under their text, so they reach into the card's padding: the same space as on top.
+    links: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', marginBottom: -space.md },
     // A 44pt touch target, as the conventions ask.
     link: {
       minHeight: size.iconButton,

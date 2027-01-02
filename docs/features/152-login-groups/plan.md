@@ -49,7 +49,7 @@ small screens. Both links and both ways to sign in exist today.
 - [x] 0. Bump version to 1.51.1
   - Files: package.json, apps/mobile/app.json
   - Change: set both to 1.51.1
-- [ ] 1. Let the login screen scroll when it doesn't fit
+- [x] 1. Let the login screen scroll when it doesn't fit
   - Files: apps/mobile/src/app/login.tsx
   - Change: `KeyboardAvoidingView` gets `{ flex: 1 }`; inside it, a `ScrollView` with `contentContainerStyle={styles.body}`
     and `keyboardShouldPersistTaps="handled"` (without it, the first tap on "Sign in" would only close the keyboard).

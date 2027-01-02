@@ -3,8 +3,8 @@
 A snapshot so work can pick up in any tool (Claude Code or Copilot) without the chat history.
 Update it when a brief ships, is planned or is dropped.
 
-Snapshot: 2027-01-01, `main` at v1.47.0 (`8b260949`, after PR #255: brief 148 is done). Last deploy:
-v1.46.0 (`21716bfe`), 2027-01-01.
+Snapshot: 2027-01-02, `main` at v1.48.0 (`957dae1b`, after PR #257: brief 149 is done). Last deploy:
+v1.47.0 (`847328ad`), 2027-01-01.
 
 ## In progress
 
@@ -13,12 +13,12 @@ v1.46.0 (`21716bfe`), 2027-01-01.
 All nine parts are merged and live. The deploy ran migrations 022 and 023 (the API only starts after them). Left: saving, editing and
 deleting an ordinary expense once in production, and the iPhone and VoiceOver checks in the test plans of #229, #231, #237 and #239.
 
-### 149 · Budget: copy last month's planned amounts with its categories (v1.48.0)
-
-Brief and plan: `docs/features/149-copy-planned-amounts/`. The Budget tab's copy button brings each category's planned amount too, even
-above the month's income.
-
 ## Recently finished
+
+### 149 · Budget: copy last month's planned amounts with its categories (done: #257, v1.48.0)
+
+Brief and outcome: `docs/features/149-copy-planned-amounts/`. In an empty month, the Budget tab's copy button brings each category's
+planned amount too, even above the month's income. Left: the iPhone check in #257's test plan (the button and its label).
 
 ### 148 · Home: a month switcher and full-width cards (done: #255, v1.47.0)
 
